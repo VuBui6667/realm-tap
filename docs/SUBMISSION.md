@@ -9,7 +9,7 @@ client written in Gno verifies Bitcoin's proof-of-work inside a realm.
 **Type:** dApp + realm + package (DeFi / infrastructure)
 
 **Links**
-- GitHub: <public repo URL>
+- GitHub: https://github.com/VuBui6667/realm-tap
 - Demo video: <video URL>
 - Live swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3
 - Live relay (Bitcoin mainnet, real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
