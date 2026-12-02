@@ -19,7 +19,11 @@ import { cn } from "@/lib/utils"
 const byRate = (a: Order, b: Order) => rate(a.price_sats, a.ugnot) - rate(b.price_sats, b.ugnot) || a.id - b.id
 
 export function MarketPage({ sell }: { sell: boolean }) {
-  const { orders, relay, loading } = useChain()
+  const { orders, relay, loading, updatedAt } = useChain()
+  // Nothing read yet: show placeholders, not "0" and empty-state copy.
+  const initial = loading && updatedAt === null
+  const count = (n: number) => (initial ? <Skeleton className="inline-block h-3.5 w-3 align-middle" /> : n)
+  const rows = <div className="flex flex-col gap-2 p-4" aria-busy="true" aria-label="Loading orders">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
   const [filter, setFilter] = useState("")
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
@@ -45,7 +49,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="chain-h" className="text-[15px] font-semibold">Bitcoin blocks verified on Gno</h2>
             <span className="text-[13px] text-muted-foreground">
-              {networkLabel(relay?.network)} · payouts only count work in these headers
+              {relay ? networkLabel(relay.network) : <Skeleton className="inline-block h-3 w-14 align-middle" />} · payouts only count work in these headers
             </span>
           </div>
           <a href="#/how/work" className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
@@ -63,9 +67,9 @@ export function MarketPage({ sell }: { sell: boolean }) {
               <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3.5">
                 <h1 className="mr-1 text-lg font-semibold tracking-tight">Order book</h1>
                 <TabsList>
-                  <TabsTrigger value="open">Open <span className="text-muted-foreground tabular-nums">{open.length}</span></TabsTrigger>
-                  <TabsTrigger value="reserved">Reserved <span className="text-muted-foreground tabular-nums">{reserved.length}</span></TabsTrigger>
-                  <TabsTrigger value="filled">Settled <span className="text-muted-foreground tabular-nums">{filled.length}</span></TabsTrigger>
+                  <TabsTrigger value="open">Open <span className="text-muted-foreground tabular-nums">{count(open.length)}</span></TabsTrigger>
+                  <TabsTrigger value="reserved">Reserved <span className="text-muted-foreground tabular-nums">{count(reserved.length)}</span></TabsTrigger>
+                  <TabsTrigger value="filled">Settled <span className="text-muted-foreground tabular-nums">{count(filled.length)}</span></TabsTrigger>
                 </TabsList>
                 <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
                   <Input type="search" placeholder="Filter by seller" aria-label="Filter by seller" value={filter}
@@ -75,8 +79,8 @@ export function MarketPage({ sell }: { sell: boolean }) {
               </div>
 
               <TabsContent value="open">
-                {loading && !orders.length ? (
-                  <div className="flex flex-col gap-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
+                {initial ? (
+                  rows
                 ) : shownOpen.length === 0 ? (
                   <Empty action={false}>{filter ? "No open order from that seller." : "No open orders right now. Use Sell GNOT to start the book."}</Empty>
                 ) : (
@@ -135,7 +139,9 @@ export function MarketPage({ sell }: { sell: boolean }) {
               </TabsContent>
 
               <TabsContent value="reserved">
-                {reserved.filter(match).length === 0 ? (
+                {initial ? (
+                  rows
+                ) : reserved.filter(match).length === 0 ? (
                   <Empty action={false}>No order is reserved right now.</Empty>
                 ) : (
                   <Table className="tabular-nums">
@@ -163,7 +169,9 @@ export function MarketPage({ sell }: { sell: boolean }) {
               </TabsContent>
 
               <TabsContent value="filled">
-                {filled.filter(match).length === 0 ? (
+                {initial ? (
+                  rows
+                ) : filled.filter(match).length === 0 ? (
                   <Empty action={false}>No order has settled yet.</Empty>
                 ) : (
                   <Table className="tabular-nums">
@@ -201,7 +209,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
           </Card>
         </div>
         <div className="hidden flex-[1_1_320px] md:flex md:max-w-[380px]">
-          <BuyPanel order={selected} className="flex-1" label={selected && selected.id === open[0]?.id ? "Cheapest order" : "Selected order"} />
+          <BuyPanel order={selected} loading={initial} className="flex-1" label={selected && selected.id === open[0]?.id ? "Cheapest order" : "Selected order"} />
         </div>
       </div>
 

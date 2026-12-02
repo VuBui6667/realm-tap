@@ -5,6 +5,10 @@ import { useChain } from "@/hooks/use-chain"
 
 type WalletState = {
   account: string | null
+  /** True while a remembered Adena connection is being restored after a reload. */
+  restoring: boolean
+  /** True while Adena's connect prompt is open. */
+  connecting: boolean
   busy: string | null
   connect: () => Promise<string | null>
   disconnect: () => void
@@ -35,12 +39,18 @@ const remember = (on: boolean) => {
 export function WalletProvider({ children }: { children: ReactNode }) {
   const { refresh } = useChain()
   const [account, setAccount] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState(remembered)
+  const [connecting, setConnecting] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
 
   // Reconnect silently on load, and follow account switches made in Adena.
   useEffect(() => {
     let live = true
-    if (remembered()) silentAccount().then((a) => live && a && setAccount(a))
+    if (remembered()) {
+      silentAccount()
+        .then((a) => live && a && setAccount(a))
+        .finally(() => live && setRestoring(false))
+    }
     onAccountChange((a) => {
       if (live && remembered()) setAccount(a)
     })
@@ -50,6 +60,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const connect = useCallback(async () => {
+    setConnecting(true)
     try {
       const address = await connectAdena()
       remember(true)
@@ -63,6 +74,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         })
       } else toast.error((error as Error).message)
       return null
+    } finally {
+      setConnecting(false)
     }
   }, [])
 
@@ -93,7 +106,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [account, connect, refresh],
   )
 
-  const value = useMemo(() => ({ account, busy, connect, disconnect, call }), [account, busy, connect, disconnect, call])
+  const value = useMemo(() => ({ account, restoring, connecting, busy, connect, disconnect, call }), [account, restoring, connecting, busy, connect, disconnect, call])
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>
 }
 

@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChain } from "@/hooks/use-chain"
+import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPayment } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl, networkLabel } from "@/lib/config"
@@ -161,11 +162,12 @@ function PayView({ order }: { order: Order }) {
     { title: "GNOT released", note: `To ${shortAddress(r.buyer)}`, state: claimable ? "now" : "next" },
   ]
 
-  const claim = async () => {
+  const [claim, claiming] = usePending(async () => {
     if (!payment?.height) return
     const proof = await claimProof(relay!.network, payment.txid)
     await call(`Claim order ${order.id}`, "Claim", [order.id, proof.raw, payment.height, proof.proof, proof.index])
-  }
+  })
+  const [checkAgain, checking] = usePending(recheck)
 
   const status = !checked
     ? { tone: "brand", text: "Looking for the payment…" }
@@ -262,11 +264,11 @@ function PayView({ order }: { order: Order }) {
           </div>
 
           <div className="flex flex-col gap-2">
-            {claimable && <Button disabled={!!busy} onClick={claim}>Claim GNOT for the buyer</Button>}
+            {claimable && <Button disabled={!!busy} loading={claiming} onClick={claim}>Claim GNOT for the buyer</Button>}
             {expirable && !claimable && (
-              <Button variant="outline" disabled={!!busy} onClick={() => call(`Expire order ${order.id}`, "Expire", [order.id])}>Expire the reservation</Button>
+              <Button variant="outline" disabled={!!busy} loading={busy === `Expire order ${order.id}`} onClick={() => call(`Expire order ${order.id}`, "Expire", [order.id])}>Expire the reservation</Button>
             )}
-            <Button variant="ghost" size="sm" onClick={recheck}>Check again now</Button>
+            <Button variant="ghost" size="sm" loading={checking} onClick={checkAgain}>{checking ? "Checking…" : "Check again now"}</Button>
           </div>
 
           <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 px-1 text-[13px] tabular-nums">
