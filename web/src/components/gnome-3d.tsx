@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { GnomeTraits } from "@/lib/gnome-traits"
-import { buildScene, makeRenderer } from "@/lib/gnome-scene"
+import { buildScene, makeComposer, makeRenderer } from "@/lib/gnome-scene"
 import { cn } from "@/lib/utils"
 
-/** A live 3D gnome: drag to turn it, it bobs and its lantern flickers. */
+/** A live 3D gnome: drag to turn it; it bobs, blinks, its light flickers and fireflies drift. */
 export default function Gnome3D({ traits, className, autoRotate = true, label }: { traits: GnomeTraits; className?: string; autoRotate?: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -18,21 +18,26 @@ export default function Gnome3D({ traits, className, autoRotate = true, label }:
     const renderer = makeRenderer(canvas)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     const s = buildScene(traits, 1)
+    const { width: w0, height: h0 } = host.getBoundingClientRect()
+    const composer = makeComposer(renderer, s, Math.max(1, w0), Math.max(1, h0))
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+
     const controls = new OrbitControls(s.camera, canvas)
-    controls.target.set(0, 1.4, 0)
+    controls.target.set(0, 1.42, 0)
     controls.enablePan = false
     controls.enableZoom = false
     controls.enableDamping = true
-    controls.minPolarAngle = Math.PI * 0.32
-    controls.maxPolarAngle = Math.PI * 0.55
-    controls.autoRotate = autoRotate && !matchMedia("(prefers-reduced-motion: reduce)").matches
-    controls.autoRotateSpeed = 1.2
+    controls.minPolarAngle = Math.PI * 0.34
+    controls.maxPolarAngle = Math.PI * 0.54
+    controls.autoRotate = autoRotate && !reduced
+    controls.autoRotateSpeed = 0.9
     controls.update()
 
     const resize = () => {
       const { width, height } = host.getBoundingClientRect()
       if (!width || !height) return
       renderer.setSize(width, height, false)
+      composer.setSize(width, height)
       s.camera.aspect = width / height
       s.camera.updateProjectionMatrix()
     }
@@ -48,12 +53,9 @@ export default function Gnome3D({ traits, className, autoRotate = true, label }:
     const loop = () => {
       frame = requestAnimationFrame(loop)
       if (!visible) return
-      const t = clock.getElapsedTime()
-      s.gnome.position.y = Math.sin(t * 2) * 0.025
-      s.gnome.rotation.z = Math.sin(t * 1.3) * 0.015
-      for (const l of s.flicker) l.intensity = 2 + Math.sin(t * 13) * 0.25 + Math.sin(t * 7.3) * 0.2
+      if (!reduced) s.update(clock.getElapsedTime())
       controls.update()
-      renderer.render(s.scene, s.camera)
+      composer.render()
     }
     loop()
 
@@ -62,6 +64,7 @@ export default function Gnome3D({ traits, className, autoRotate = true, label }:
       ro.disconnect()
       io.disconnect()
       controls.dispose()
+      composer.dispose()
       s.dispose()
       renderer.dispose()
       canvas.remove()
