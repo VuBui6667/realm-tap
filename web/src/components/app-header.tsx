@@ -1,10 +1,12 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, ListIcon, MessageSquareTextIcon, SparklesIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, SparklesIcon } from "lucide-react"
+import { copy } from "@/components/copy-button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
 import { Mark } from "@/components/mark"
 import { useChain } from "@/hooks/use-chain"
-import type { Route } from "@/hooks/use-route"
+import { go, type Route } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
 import { CONFIG, networkLabel } from "@/lib/config"
 import { shortAddress } from "@/lib/format"
@@ -12,7 +14,7 @@ import { cn } from "@/lib/utils"
 
 const NAV = [
   { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
-  { page: "orders", href: "#/orders", label: "My orders", icon: ListIcon },
+  { page: "orders", href: "#/orders", label: "My activity", icon: ListIcon },
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
@@ -30,7 +32,7 @@ export function relayFresh(time?: number) {
 
 export function AppHeader({ route }: { route: Route }) {
   const { relay } = useChain()
-  const { account, connect } = useWallet()
+  const { account, connect, disconnect } = useWallet()
   const fresh = relayFresh(relay?.time)
   return (
     <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
@@ -62,9 +64,19 @@ export function AppHeader({ route }: { route: Route }) {
             Onyx · {networkLabel(relay?.network)}
           </ButtonLink>
           {account ? (
-            <Button variant="outline" size="sm" className="font-mono text-xs" title={account}>
-              {shortAddress(account)}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "font-mono text-xs")} title={account}>
+                <Dot className="bg-good" />
+                {shortAddress(account)}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuLabel className="font-mono text-xs font-normal break-all text-muted-foreground">{account}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => copy(account, "Address")}><CopyIcon />Copy address</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => go("/orders")}><ListIcon />My activity</DropdownMenuItem>
+                <DropdownMenuItem onSelect={disconnect}><LogOutIcon />Disconnect</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <Button size="sm" onClick={connect}>
               Connect wallet
@@ -97,7 +109,7 @@ export function TabBar({ route }: { route: Route }) {
             )}
           >
             <Icon className="size-5" aria-hidden="true" />
-            {item.label === "How it works" ? "Learn" : item.label === "My orders" ? "Orders" : item.label === "Build with it" ? "Build" : item.label}
+            {item.label === "How it works" ? "Learn" : item.label === "My activity" ? "Activity" : item.label === "Build with it" ? "Build" : item.label}
           </a>
         )
       })}
