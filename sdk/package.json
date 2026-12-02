@@ -1,0 +1,19 @@
+{
+  "name": "@realmtap/btcpay",
+  "version": "0.1.0",
+  "description": "Take bitcoin in any app through btcpay, a Bitcoin light-client realm on Gno.land. No dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist", "src", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "repository": { "type": "git", "url": "https://github.com/VuBui6667/realm-tap", "directory": "sdk" },
+  "keywords": ["bitcoin", "gno", "gno.land", "payments", "spv", "light-client"]
+}

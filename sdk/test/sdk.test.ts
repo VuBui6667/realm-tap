@@ -1,0 +1,58 @@
+// Offline tests always run; the live ones read Gno.land Onyx and mempool.space (skip with OFFLINE=1).
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { BtcPay, ONYX, parseBool, parseJSONString, parseString, parseUint } from "../src/index.ts"
+
+const live = process.env.OFFLINE ? test.skip : test
+
+test("parses what qeval prints", () => {
+  assert.equal(parseString('("open" string)\n\n'), "open")
+  assert.deepEqual(parseJSONString('("{\\"id\\":1,\\"memo\\":\\"a \\\\\\"b\\\\\\"\\"}" string)'), { id: 1, memo: 'a "b"' })
+  assert.equal(parseUint("(12 uint64)\n"), 12)
+  assert.equal(parseBool("(true bool)"), true)
+  assert.throws(() => parseUint('("x" string)'))
+})
+
+test("builds the call that opens an invoice", () => {
+  const pay = new BtcPay()
+  const msg = pay.openMsg("g1me", { btcAddress: "tb1qxyz", sats: 5000, memo: "order 42" })
+  assert.deepEqual(msg.value, { caller: "g1me", send: "", pkg_path: ONYX.btcpay, func: "Open", args: ["tb1qxyz", "5000", "order 42", "1"] })
+  assert.match(pay.openCommand("shop", { btcAddress: "tb1qxyz", sats: 5000, memo: "it's" }), /-args 'it'\\''s' -args 1 .* shop$/)
+  assert.throws(() => pay.openMsg("g1me", { btcAddress: "tb1q", sats: 999 }), /at least 1,000/)
+  assert.throws(() => pay.openMsg("g1me", { btcAddress: "tb1q", sats: 5000, confirmations: 7 }), /1 to 6/)
+  assert.equal(pay.checkoutUrl(7), ONYX.checkout + "7")
+})
+
+live("reads btcpay on Onyx", async () => {
+  const pay = new BtcPay()
+  const cfg = await pay.config()
+  assert.equal(cfg.network, "bitcoin-testnet4")
+  assert.equal(cfg.pay_window, 12)
+  const inv = await pay.invoice(1)
+  assert.ok(inv)
+  assert.equal(inv.merchant_pkg.endsWith("/testnet4/btcnames/v3"), true)
+  assert.equal(await pay.status(1), inv.status)
+  assert.equal(await pay.isPaid(1), inv.status === "paid")
+  assert.ok((await pay.blocksLeft(1)) <= 12)
+  assert.equal(await pay.invoice(999_999), null)
+  const list = await pay.invoices("", 5)
+  assert.ok(list.length >= 1 && list[0].id >= list[list.length - 1].id)
+  await assert.rejects(pay.status(999_999), /no such invoice/)
+})
+
+live("finds btcpay events in Gno blocks", async () => {
+  const v2 = new BtcPay({ btcpay: ONYX.btcpay.replace(/v3$/, "v2") })
+  const events = await v2.events(1568308, 1568308) // btcnames/v2 Register("realmtap")
+  assert.equal(events.length, 1)
+  assert.equal(events[0].type, "InvoiceOpened")
+  assert.equal(events[0].attrs.id, "1")
+  assert.equal(events[0].attrs.sats, "2000")
+  assert.ok((await v2.latestHeight()) > 1568308)
+})
+
+live("looks for the payment on Bitcoin", async () => {
+  const pay = new BtcPay()
+  const inv = (await pay.invoice(2))!
+  const p = await pay.payment(inv)
+  assert.ok(p === null || typeof p.txid === "string")
+})

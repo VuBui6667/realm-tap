@@ -38,6 +38,9 @@ say so instead of guessing.
 - Checkout page for the payer: \`${checkoutBase}#/pay/<invoice id>\` (QR code, exact amount, live status)
 - Example integration: btcnames, ${REPO}/blob/main/gno/r/btcnames/names.gno
 - Full guide: ${REPO}/blob/main/docs/INTEGRATING.md
+- TypeScript SDK (no dependencies, browser and Node): ${REPO}/tree/main/sdk. If my app is JavaScript or
+  TypeScript, prefer it: \`new BtcPay()\`, \`openWithAdena\`, \`checkoutUrl\`, \`watch\`, \`invoice\`, \`events\`.
+- MCP server for AI agents: ${REPO}/tree/main/mcp
 
 ## Rules
 

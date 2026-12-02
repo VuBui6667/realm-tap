@@ -127,6 +127,22 @@ If none of your logic lives on Gno.land, a Bitcoin payment processor is the simp
 earns its place when something on chain (a name, a token, an NFT, GNOT in escrow) should change
 because bitcoin was paid, with no one trusted in between.
 
+## Tools: a TypeScript SDK and an MCP server
+
+- [`sdk/`](../sdk): `@realmtap/btcpay`, a zero-dependency TypeScript client for browsers and Node.
+  It reads invoices, watches one until it is paid, reads events, looks for the payment on Bitcoin,
+  and opens invoices with Adena (or prints the `gnokey` command for a server).
+- [`mcp/`](../mcp): an MCP server built on it, so an AI agent can check invoices and payments and
+  prepare new invoices. It never holds a key. Add it to Claude Code with
+  `claude mcp add btcpay -- node /path/to/realm-tap/mcp/server.ts`.
+
+```ts
+import { BtcPay } from "@realmtap/btcpay"
+const pay = new BtcPay() // Onyx + testnet4
+const id = await pay.openWithAdena(window.adena, { btcAddress: "tb1q…", sats: 5_000, memo: "order 42" })
+pay.watch(id, (inv) => inv.status === "paid" && deliver(inv))
+```
+
 ## API
 
 | Function | Does |
