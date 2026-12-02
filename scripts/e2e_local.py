@@ -14,8 +14,8 @@ import sys
 
 gnokey, home, headers_json, txs_json = sys.argv[1:5]
 REMOTE = "tcp://127.0.0.1:26657"
-RELAY = "gno.land/r/orangetap/btcrelay"
-SWAP = "gno.land/r/orangetap/btcswap"
+RELAY = "gno.land/r/realmtap/btcrelay"
+SWAP = "gno.land/r/realmtap/btcswap"
 
 headers = {h["height"]: h["header"] for h in json.load(open(headers_json))["headers"]}
 txs = json.load(open(txs_json))

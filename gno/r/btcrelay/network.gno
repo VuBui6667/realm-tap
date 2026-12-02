@@ -1,6 +1,6 @@
 package btcrelay
 
-import btcspv "gno.land/p/orangetap/btcspv"
+import btcspv "gno.land/p/realmtap/btcspv"
 
 // Network: Bitcoin mainnet. scripts/deploy_onyx.sh replaces this file with
 // networks/<name>.gno.txt when deploying a relay for another network.

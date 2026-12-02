@@ -1,6 +1,6 @@
 package btcrelay
 
-import btcspv "gno.land/p/orangetap/btcspv"
+import btcspv "gno.land/p/realmtap/btcspv"
 
 // Network: Bitcoin testnet4 (BIP94). Deployed by scripts/deploy_onyx.sh with NETWORK=testnet4.
 //

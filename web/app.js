@@ -1,4 +1,4 @@
-// Orange Tap web client: reads the btcswap/btcrelay realms over the Gno RPC,
+// Realm Tap web client: reads the btcswap/btcrelay realms over the Gno RPC,
 // watches Bitcoin payments on mempool.space, and signs calls with Adena.
 // Override any setting with URL parameters, e.g. ?rpc=http://127.0.0.1:26657&chain=dev&ns=g1...
 "use strict";
@@ -8,7 +8,7 @@ const NS = params.get("ns") || "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma";
 const CFG = {
   rpc: params.get("rpc") || "https://rpc.onyx.testnets.gno.land:443",
   chainId: params.get("chain") || "onyx-1",
-  swap: params.get("swap") || `gno.land/r/${NS}/testnet4/btcswap/v2`,
+  swap: params.get("swap") || `gno.land/r/${NS}/testnet4/btcswap/v3`,
   relay: params.get("relay") || `gno.land/r/${NS}/testnet4/btcrelay/v2`,
 };
 const ESPLORA = {
@@ -79,7 +79,7 @@ const ok = (r) => r && (r.status === "success" || r.type === "ALREADY_CONNECTED"
 
 async function connect() {
   if (!window.adena) { showMsg("err", "Adena wallet not found. Install it from adena.app, then reload."); return; }
-  const est = await window.adena.AddEstablish("Orange Tap");
+  const est = await window.adena.AddEstablish("Realm Tap");
   if (!ok(est)) { showMsg("err", `Adena did not connect: ${est?.message || "rejected"}`); return; }
   // Make sure Adena knows the chain; DoContract's networkInfo then switches to it per request.
   const sw = await window.adena.SwitchNetwork(CFG.chainId);

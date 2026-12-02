@@ -23,8 +23,8 @@ import (
 	"time"
 
 	"gno.land/p/nt/avl/v0"
-	btcspv "gno.land/p/orangetap/btcspv"
-	"gno.land/r/orangetap/btcrelay"
+	btcspv "gno.land/p/realmtap/btcspv"
+	"gno.land/r/realmtap/btcrelay"
 )
 
 const (

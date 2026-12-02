@@ -91,6 +91,11 @@ class Relay:
         nums = [int(x) for x in re.findall(r"\((\d+) uint64\)", self._qeval("Window()"))]
         return nums[0], nums[1]
 
+    def tip_hash(self):
+        # Tip() returns "(height uint64)\n("hash" string)"
+        m = re.search(r'"([0-9a-f]{64})"', self._qeval("Tip()"))
+        return m.group(1) if m else ""
+
     def confirmations(self, height, block_hash):
         m = re.search(r"\((\d+) uint64\)", self._qeval(f'Confirmations({height},"{block_hash}")'))
         return int(m.group(1)) if m else 0
@@ -156,7 +161,14 @@ def find_fork_point(lowest, tip, relay_has, btc_hash_at_fn):
 def sync_once(relay, a):
     lowest, rtip = relay.window()
     btip = btc_tip_height()
-    fork = find_fork_point(lowest, min(rtip, btip), relay.has, btc_hash_at)
+    # Common case: the relay's tip is still on Bitcoin's chain. Check it by hash; Confirmations
+    # cannot tell on testnet4, where it counts work and min-difficulty blocks score 0.
+    if rtip <= btip and relay.tip_hash() == btc_hash_at(rtip):
+        fork = rtip
+    else:
+        # A reorg: walk back. A false "missing" only lowers the fork point, and the realm skips
+        # headers it already has, so this costs some gas but never corrupts the relay.
+        fork = find_fork_point(lowest, min(rtip, btip), relay.has, btc_hash_at)
     if fork is None:
         log(f"relay window {lowest}-{rtip} shares no block with Bitcoin; manual action needed")
         return 0

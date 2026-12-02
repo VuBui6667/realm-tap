@@ -11,13 +11,13 @@ import (
 
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
-	"gno.land/r/orangetap/btcrelay"
+	"gno.land/r/realmtap/btcrelay"
 )
 
 const checkpoint = 977760
 
 var (
-	pkgAddr = chain.PackageAddress("gno.land/r/orangetap/btcswap")
+	pkgAddr = chain.PackageAddress("gno.land/r/realmtap/btcswap")
 	seller  = testutils.TestAddress("seller")
 	buyer   = testutils.TestAddress("buyer")
 	relayed = uint64(checkpoint) // highest header given to the relay in these tests

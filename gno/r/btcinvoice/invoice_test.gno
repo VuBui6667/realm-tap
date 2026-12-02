@@ -7,7 +7,7 @@ import (
 
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
-	"gno.land/r/orangetap/btcrelay"
+	"gno.land/r/realmtap/btcrelay"
 )
 
 func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {

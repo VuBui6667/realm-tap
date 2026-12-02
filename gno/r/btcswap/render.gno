@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"gno.land/p/nt/ufmt/v0"
-	"gno.land/r/orangetap/btcrelay"
+	"gno.land/r/realmtap/btcrelay"
 )
 
 // Render shows the order book ("") or one order ("order/<id>").
@@ -24,7 +24,7 @@ func renderBook() string {
 	tip, _ := btcrelay.Tip()
 	minConf, _ := rules()
 	var b strings.Builder
-	b.WriteString("# Orange Tap — GNOT for bitcoin, no middleman\n\n")
+	b.WriteString("# Realm Tap — GNOT for bitcoin, no middleman\n\n")
 	b.WriteString("Sellers lock GNOT here. Buyers pay bitcoin straight to the seller's address. ")
 	b.WriteString("This realm checks the Bitcoin payment itself, against Bitcoin headers verified on Gno.land, ")
 	b.WriteString("and releases the GNOT. No custodian, no bridge, no oracle.\n\n")

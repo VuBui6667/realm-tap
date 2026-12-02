@@ -1,6 +1,6 @@
 # Security model
 
-Orange Tap moves GNOT on Gno.land when a Bitcoin payment is proven. This page says what that
+Realm Tap moves GNOT on Gno.land when a Bitcoin payment is proven. This page says what that
 proof does and does not guarantee, so users and reviewers can judge the risk.
 
 ## What is trusted

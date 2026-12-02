@@ -18,6 +18,9 @@ class FakeRelay:
     def window(self):
         return min(self.blocks), max(self.blocks)
 
+    def tip_hash(self):
+        return self.blocks[max(self.blocks)]
+
     def has(self, h, block_hash):
         return self.blocks.get(h) == block_hash
 
@@ -67,6 +70,18 @@ class SyncTest(unittest.TestCase):
     def test_no_common_block(self):
         relay, sent = self.run_sync({100: "x100", 101: "x101"}, {100: "a100", 101: "a101", 102: "a102"})
         self.assertEqual(sent, 0)
+        self.assertEqual(relay.calls, [])
+
+    def test_tip_check_ignores_zero_work_confirmations(self):
+        # testnet4: blocks near the tip can have 0 confirmations by work, so has() says
+        # "missing" for them; the tip-hash check must keep the bot from resubmitting.
+        chain = {h: f"a{h}" for h in range(100, 106)}
+        relay = FakeRelay(chain)
+        relay.has = lambda h, block_hash: h <= 101
+        relay_bot.btc_tip_height = lambda: max(chain)
+        relay_bot.btc_hash_at = lambda h: chain[h]
+        relay_bot.btc_header = lambda block_hash: block_hash
+        self.assertEqual(relay_bot.sync_once(relay, Args()), 0)
         self.assertEqual(relay.calls, [])
 
     def test_find_fork_point(self):

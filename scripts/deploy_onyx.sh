@@ -54,9 +54,9 @@ if [ "$NETWORK" != "mainnet" ]; then
 fi
 [ -n "$S_PATH" ] && copy_pkg "$ROOT/gno/r/btcswap" "$BUILD/btcswap"
 for f in "$BUILD"/*/*; do
-  sed -i.bak -e "s#gno.land/p/orangetap/btcspv#$P_PATH#g" \
-    -e "s#gno.land/r/orangetap/btcrelay#$R_PATH#g" \
-    -e "s#gno.land/r/orangetap/btcswap#${S_PATH:-gno.land/r/orangetap/btcswap}#g" "$f"
+  sed -i.bak -e "s#gno.land/p/realmtap/btcspv#$P_PATH#g" \
+    -e "s#gno.land/r/realmtap/btcrelay#$R_PATH#g" \
+    -e "s#gno.land/r/realmtap/btcswap#${S_PATH:-gno.land/r/realmtap/btcswap}#g" "$f"
 done
 for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
 

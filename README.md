@@ -1,8 +1,15 @@
-# Orange Tap
+# Realm Tap
 
-**Trade GNOT for bitcoin with no custodian, bridge or oracle.** A Bitcoin light client written
-in Gno verifies Bitcoin's proof-of-work inside a Gno.land realm, so a realm can release GNOT
+*Tap other chains from Gno realms.*
+
+Realm Tap brings other blockchains into Gno.land the trustless way: as light clients written in
+Gno, so a realm checks another chain's consensus itself instead of trusting a bridge, multisig or
+oracle. **The first tap is Bitcoin**: a realm verifies Bitcoin's proof-of-work and can release GNOT
 the moment a real Bitcoin payment is proven — and any other realm can accept bitcoin the same way.
+On it runs a GNOT ↔ BTC market with no custodian.
+
+Next taps (roadmap): Bitcoin Cash (same proof-of-work, different difficulty rule), Cosmos chains
+through IBC as Gno.land adds it, Ethereum once Gno has BLS12-381.
 
 Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
@@ -10,15 +17,15 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
 | What | Link |
 |---|---|
-| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v2) |
+| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | `web/` (static; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`; the testnet4 bot also settles
-swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without `/v2` predate the
-security-review fixes and are deprecated.)
+swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
+fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name.)
 
 ## How it works
 
@@ -71,8 +78,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Full swap settled by a real payment | mainnet tx `786b63ff…ffec7` (176,301,027 sats), local chain |
 | Full testnet4 swap, payment mined after the reservation | testnet4 tx `7f59609f…e441b` (6,904,200 sats, block 164286): claim refused at 4 confirmations, accepted at 6; buyer received 5 GNOT + 1 GNOT deposit |
 | Fixed testnet4 relay refuses fake depth | same payment, followed only by min-difficulty blocks: 0 confirmations by work (a height count says 6), claim refused |
-| Real Bitcoin reorg followed | testnet4 reorganized blocks 164275–164284; the bot found the fork point 164274 and the relay accepted the heavier branch (local chain) |
-| Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334); the bot followed a live testnet4 reorg on Onyx (fork point 164325, 9-block branch in one tx, 23 M gas) |
+| Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
 `gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice` — 30 tests;
@@ -121,10 +127,10 @@ Build `gnokey` from the same `chain/mainnet` tag; a build from `chain/onyx` gets
 
 ```bash
 gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
-NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v2 \
+NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v3 \
   GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey
 python3 scripts/relay_bot.py --network testnet4 --key mykey \
-  --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v2
+  --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v3
 ```
 
 Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GNOT refundable,

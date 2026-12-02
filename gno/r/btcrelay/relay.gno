@@ -28,7 +28,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/ufmt/v0"
 	u256 "gno.land/p/onbloc/uint256/v0"
-	btcspv "gno.land/p/orangetap/btcspv"
+	btcspv "gno.land/p/realmtap/btcspv"
 )
 
 // The network (params) and the checkpoint are in network.gno.

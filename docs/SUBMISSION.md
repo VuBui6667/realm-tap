@@ -1,6 +1,6 @@
 # DoraHacks submission (Gnome Tavern) — copy-paste draft
 
-**Project name:** Orange Tap
+**Project name:** Realm Tap
 (No "Gno" prefix, per the hackathon rules.)
 
 **One-liner:** Trade GNOT for bitcoin with no custodian, bridge or oracle — a Bitcoin light
@@ -11,13 +11,13 @@ client written in Gno verifies Bitcoin's proof-of-work inside a realm.
 **Links**
 - GitHub: <public repo URL>
 - Demo video: <video URL>
-- Live swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v2
+- Live swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3
 - Live relay (Bitcoin mainnet, real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
 - Live relay (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2
 
 **Description**
 
-Gno.land has no trustless way to touch Bitcoin. Orange Tap adds one, in Gno, and uses it for
+Gno.land has no trustless way to touch Bitcoin. Realm Tap adds one, in Gno, and uses it for
 a peer-to-peer GNOT ↔ BTC market.
 
 1. `btcspv` (package) implements what a Bitcoin light client needs: header parsing,

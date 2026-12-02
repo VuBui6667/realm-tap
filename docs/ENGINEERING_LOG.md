@@ -175,7 +175,7 @@ from `chain/onyx` gets `tx decode error` from the current Onyx nodes.
 
 Onyx has no username namespaces yet, so packages go under the deployer's address:
 `gno.land/p/<g1addr>/btcspv` and `gno.land/r/<g1addr>/btcrelay`. The deploy script rewrites
-the `orangetap` paths into a temporary copy.
+the `realmtap` paths into a temporary copy.
 
 Testnet settings in the realm: checkpoint **977760** (start of the current difficulty period),
 `keepWindow = 288` blocks (~2 days).
@@ -229,10 +229,20 @@ predate these fixes and are deprecated; the fixed ones go to `testnet4/btcrelay/
 
 Local-chain check of the fixed testnet4 stack (2026-12-02): a real testnet4 payment in block
 164286, followed only by min-difficulty blocks, has 0 confirmations by work (6 by height); the
-bot does not claim and a manual Claim is refused. During the same run testnet4 reorganized
-blocks 164275–164284; the bot found the fork point (164274) and the relay accepted the heavier
-branch 164275–164291 in one transaction (48.1 M gas).
+bot does not claim and a manual Claim is refused.
 
 gnodev quirk seen twice: on a fresh gnodev, a realm importing a package deployed earlier in the
 same session can fail with "type check failed" (no details) until the package is added again.
 Onyx does not show this.
+
+## Correction: no real reorg was observed (2026-12-02)
+
+Twice the bot logged a testnet4 "reorg" (fork points 164274 and 164325) and these notes first
+called them real. They were not: both fork points are the last normal-difficulty block before a
+run of min-difficulty blocks. The bot checked "is this block in the relay?" with
+`Confirmations > 0`, which became 0 for such blocks once confirmations were counted by work, so
+it saw a fork that did not exist and resubmitted headers the realm already had (the realm
+skipped them; only gas was lost, about 25 M per cycle). The bot now compares the relay's tip hash
+first and only walks back on a real mismatch (unit test `test_tip_check_ignores_zero_work_confirmations`).
+Reorg handling is covered by unit tests with a fake chain; a real Bitcoin reorg has not been
+observed by the relay yet.
