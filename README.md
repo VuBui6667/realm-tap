@@ -24,8 +24,8 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2) |
-| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay) |
-| Example integration: names paid in bitcoin | [`testnet4/btcnames`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames) |
+| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2) |
+| Example integration: names paid in bitcoin | [`testnet4/btcnames/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 

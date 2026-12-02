@@ -16,9 +16,14 @@
 // Anyone can open an invoice, so an id that comes from a user proves nothing until its Merchant
 // (or MerchantPkg), Address and Sats are checked. Opening the invoice from your realm and storing
 // the id, as btcnames does, avoids that question.
+//
+// Off-chain apps can follow invoices through two events, InvoiceOpened and InvoicePaid (see
+// Open and Pay), instead of polling Status. Expiry is not a transaction, so it has no event: an
+// open invoice is expired once the relay tip passes Deadline + ClaimGrace.
 package btcpay
 
 import (
+	"chain"
 	"chain/runtime/unsafe"
 	"encoding/hex"
 	"errors"
@@ -113,6 +118,9 @@ func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations 
 		Confirmations: confirmations, After: tip, Deadline: tip + PayWindow,
 	})
 	pending.Set(string(script)+be(amount), count)
+	chain.Emit("InvoiceOpened", "id", u64(count), "merchant", caller.Address().String(),
+		"merchant_pkg", caller.PkgPath(), "address", btcAddress, "sats", u64(amount),
+		"after", u64(tip), "deadline", u64(tip+PayWindow))
 	return count
 }
 
@@ -167,6 +175,8 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 	if v := pending.Get(inv.script + be(inv.Sats)); v != nil && v.(uint64) == id {
 		pending.Remove(inv.script + be(inv.Sats))
 	}
+	chain.Emit("InvoicePaid", "id", u64(id), "merchant", inv.Merchant.String(),
+		"merchant_pkg", inv.MerchantPkg, "sats", u64(inv.Sats), "tx", inv.PaidTx, "height", u64(height))
 }
 
 // IsPaid reports whether invoice id was paid. Check who opened it (Terms) if the id came from a user.
