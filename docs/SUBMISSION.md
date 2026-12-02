@@ -14,6 +14,7 @@ client written in Gno verifies Bitcoin's proof-of-work inside a realm.
 - Demo video: <video URL>
 - Live swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3
 - Live relay (Bitcoin mainnet, real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
+- Live Bitcoin wall (testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall
 - Live relay (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2
 
 **Description**
@@ -31,7 +32,9 @@ a peer-to-peer GNOT ↔ BTC market.
    reserves and pays an exact, reservation-unique amount from any wallet; after 6 confirmations
    (2 on testnet4, counted by work) anyone submits the transaction and its Merkle proof, the realm verifies it against the relay
    and releases the GNOT to the buyer. Deadlines are Bitcoin block heights.
-4. `btcinvoice` shows that any realm can accept bitcoin in a few lines.
+4. `btcinvoice` shows that any realm can accept bitcoin in a few lines, and `btcwall` does it live:
+   post a message, pay a few sats from any Bitcoin wallet, and the realm publishes it once the relay
+   has the payment confirmed (https://vubui6667.github.io/realm-tap/#/wall).
 
 **What makes it Gno-native**
 - Readable Go-like consensus code anyone can audit on chain (gnoweb Source tab).

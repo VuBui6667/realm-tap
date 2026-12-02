@@ -89,9 +89,6 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(f, 12)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class FindPaymentTest(unittest.TestCase):
     ADDR = "tb1qexample"
@@ -143,5 +140,41 @@ class FindPaymentTest(unittest.TestCase):
         self.assertEqual(relay_bot.settle_once(r, A(), tried), 1)
         self.assertEqual(r.calls[0][1], "Claim")
 
+    def test_wall_publishes_confirmed_posts(self):
+        import json as _json
+        post = {"id": 3, "sats": 2024, "after": 100, "deadline": 112, "status": "pending"}
+        cfg = {"address": self.ADDR, "confirmations": 1}
+
+        def esplora(path):
+            if "/address/" in path:
+                return _json.dumps([self.tx("paid", 105, [(self.ADDR, 2024)]), self.tx("other", 106, [(self.ADDR, 2025)])])
+            return "00" if path.endswith("/hex") else '{"merkle":["ab"],"pos":4}'
+        relay_bot.esplora = esplora
+
+        class R:
+            conf = 0
+            calls = []
+            def qeval_string(self, pkg, expr):
+                return _json.dumps(cfg if expr.startswith("Config") else [post])
+            def confirmations(self, h, bh):
+                return self.conf
+            def call(self, *a):
+                self.calls.append(a)
+                return 1
+
+        class A:
+            wall = "gno.land/r/x/btcwall"
+
+        r, tried = R(), set()
+        self.assertEqual(relay_bot.settle_wall_once(r, A(), tried), 0)  # not confirmed yet
+        r.conf = 1
+        self.assertEqual(relay_bot.settle_wall_once(r, A(), tried), 1)
+        self.assertEqual(r.calls[0][1:3], ("Confirm", [3, "00", 105, "ab", 4]))
+        self.assertEqual(relay_bot.settle_wall_once(r, A(), tried), 0)  # not sent twice
+
     def test_ignores_unconfirmed(self):
         self.assertIsNone(self.run_find([self.tx("mempool", 0, [(self.ADDR, 5001)], confirmed=False)]))
+
+
+if __name__ == "__main__":
+    unittest.main()

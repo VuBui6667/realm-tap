@@ -1,4 +1,4 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, ListIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, ChartLineIcon, ListIcon, MessageSquareTextIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 const NAV = [
   { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
   { page: "orders", href: "#/orders", label: "My orders", icon: ListIcon },
+  { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
   { page: "how", href: "#/how", label: "How it works", icon: BookOpenIcon },
 ] as const
@@ -78,7 +79,7 @@ export function TabBar({ route }: { route: Route }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur md:hidden"
     >
       {NAV.map((item) => {
         const current = section(route) === item.page

@@ -54,6 +54,33 @@ export type BtcBlock = {
   difficulty: number
 }
 
+export type WallConfig = {
+  network: string
+  address: string
+  open: boolean
+  relay_tip: number
+  min_sats: number
+  max_sats: number
+  pay_window: number
+  claim_grace: number
+  confirmations: number
+  max_message: number
+  posts: number
+  paid: number
+}
+
+export type WallPost = {
+  id: number
+  author: string
+  message: string
+  sats: number
+  after: number
+  deadline: number
+  status: "pending" | "paid" | "expired"
+  paid_tx: string
+  height: number
+}
+
 /** A payment to an order's address that matches its reservation. */
 export type Payment = {
   txid: string

@@ -37,8 +37,8 @@ export async function connectAdena(): Promise<string> {
   return account.data.address
 }
 
-/** Calls a function of the swap realm, optionally attaching ugnot. */
-export async function callSwap(caller: string, func: string, args: (string | number)[], sendUgnot = 0) {
+/** Calls a function of the swap realm (or another realm), optionally attaching ugnot. */
+export async function callSwap(caller: string, func: string, args: (string | number)[], sendUgnot = 0, pkgPath = CONFIG.swap) {
   const adena = window.adena
   if (!adena) throw new WalletError("Adena wallet not found.")
   const result = await adena.DoContract(
@@ -49,7 +49,7 @@ export async function callSwap(caller: string, func: string, args: (string | num
           value: {
             caller,
             send: sendUgnot ? `${sendUgnot}ugnot` : "",
-            pkg_path: CONFIG.swap,
+            pkg_path: pkgPath,
             func,
             args: args.map(String),
           },

@@ -70,11 +70,12 @@ jobs:
           rm -f "$RUNNER_TEMP/key.armor"
 
       # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
-      - name: testnet4 relay, and settle paid swaps
+      - name: testnet4 relay, settle paid swaps, publish paid wall posts
         run: >
           python3 -I scripts/relay_bot.py --once --network testnet4
           --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS"
           --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v3"
+          --wall "gno.land/r/$NS/testnet4/btcwall"
 
       - name: mainnet relay
         run: >
