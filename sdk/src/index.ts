@@ -10,7 +10,7 @@
 export const ONYX = {
   rpc: "https://rpc.onyx.testnets.gno.land:443",
   chainId: "onyx-1",
-  btcpay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3",
+  btcpay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4",
   relay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2",
   esplora: "https://mempool.space/testnet4/api",
   checkout: "https://vubui6667.github.io/realm-tap/#/pay/",
@@ -196,6 +196,7 @@ export class BtcPay {
   /** The gnokey command that opens an invoice with a key on a server (any language can run it). */
   openCommand(keyName: string, p: OpenParams): string {
     checkOpen(p)
+    if (!/^[\w.@-]{1,64}$/.test(keyName)) throw new GnoError("keyName may only hold letters, digits, _ . @ -")
     const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
     return [
       `gnokey maketx call -pkgpath ${this.btcpay} -func Open`,
@@ -216,24 +217,35 @@ export class BtcPay {
     if (invoice.status === "paid") {
       return { txid: invoice.paid_tx, height: invoice.paid_height, confirmations: invoice.confirmations }
     }
-    const txs = await this.getJSON<EsploraTx[]>(`${this.esplora}/address/${invoice.address}/txs`)
+    // The mempool and the newest confirmed transactions, then older pages down to the invoice's
+    // window, so dust sent to the address can't hide the payment.
+    const base = `${this.esplora}/address/${invoice.address}`
+    const txs = await this.getJSON<EsploraTx[]>(`${base}/txs`)
+    let page = txs.filter((t) => t.status.confirmed)
+    for (let i = 0; i < 6 && page.length >= 25 && (page[page.length - 1].status.block_height ?? 0) > invoice.after; i++) {
+      page = await this.getJSON<EsploraTx[]>(`${base}/txs/chain/${page[page.length - 1].txid}`)
+      txs.push(...page)
+    }
     let pending: Payment | null = null
+    let best: { tx: EsploraTx; height: number } | null = null
     for (const tx of txs) {
       const paid = tx.vout.filter((o) => o.scriptpubkey_address === invoice.address).reduce((s, o) => s + o.value, 0)
-      if (paid !== invoice.sats) continue
+      if (paid !== invoice.sats || !HEX64.test(tx.txid)) continue
       if (!tx.status.confirmed) {
         pending ??= { txid: tx.txid, height: null, confirmations: 0 }
         continue
       }
       const height = tx.status.block_height ?? 0
-      if (height > invoice.after) {
-        const confirmations = tx.status.block_hash
-          ? await this.qeval(this.relay, `Confirmations(${height},"${tx.status.block_hash}")`).then(parseUint, () => 0)
-          : 0
-        return { txid: tx.txid, height, blockHash: tx.status.block_hash, confirmations }
-      }
+      // The oldest match wins: a later duplicate (sent after the window) must not hide it.
+      if (height > invoice.after && Number.isSafeInteger(height) && (!best || height < best.height)) best = { tx, height }
     }
-    return pending
+    if (!best) return pending
+    const hash = best.tx.status.block_hash ?? ""
+    // The hash goes into a Gno expression: only accept what Esplora should send.
+    const confirmations = HEX64.test(hash)
+      ? await this.qeval(this.relay, `Confirmations(${best.height},"${hash}")`).then(parseUint, () => 0)
+      : 0
+    return { txid: best.tx.txid, height: best.height, blockHash: hash || undefined, confirmations }
   }
 
   /**
@@ -371,8 +383,10 @@ function idFromResult(data: string): number | null {
   return m ? Number(m[1]) : null
 }
 
+const HEX64 = /^[0-9a-f]{64}$/
+
 function checkOpen(p: OpenParams) {
-  if (!p.btcAddress) throw new GnoError("btcAddress is required")
+  if (!/^[a-zA-Z0-9]{14,90}$/.test(p.btcAddress)) throw new GnoError("btcAddress must be a Bitcoin address")
   if (!Number.isSafeInteger(p.sats) || p.sats < 1000) throw new GnoError("sats must be a whole number, at least 1,000")
   const c = p.confirmations ?? 1
   if (!Number.isInteger(c) || c < 1 || c > 6) throw new GnoError("confirmations must be 1 to 6")

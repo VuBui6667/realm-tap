@@ -80,14 +80,15 @@ type Invoice struct {
 
 var (
 	invoices  = avl.NewTree() // id -> *Invoice
-	pending   = avl.NewTree() // script + amount -> id, for invoices still open
-	usedTxs   = avl.NewTree() // txid + id -> true
+	pending   = avl.NewTree() // merchant + script + amount -> id, for invoices still open (slotKey)
+	usedTxs   = avl.NewTree() // txid + merchant + script -> invoice id (one payment settles one invoice of a merchant's address)
 	count     uint64
 	paidCount uint64
 )
 
 // Open creates an invoice and returns its id. Read Sats (or Terms) for the exact amount to pay:
-// it can be up to MaxBump sats above sats.
+// it can be up to MaxBump sats above sats, so that none of the caller's open invoices to that
+// address share an amount.
 func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations uint64) uint64 {
 	noCoins()
 	if sats < MinSats || sats > MaxSats {
@@ -109,35 +110,64 @@ func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations 
 		panic(err)
 	}
 	tip, tipHash := btcrelay.Tip()
-	amount := freeAmount(string(script), sats)
-
 	caller := cur.Previous()
+	amount := freeAmount(caller.Address(), string(script), sats)
+
 	count++
 	invoices.Set(be(count), &Invoice{
 		ID: count, Merchant: caller.Address(), MerchantPkg: caller.PkgPath(),
 		Address: btcAddress, script: string(script), AskedSats: sats, Sats: amount, Memo: memo,
 		Confirmations: confirmations, After: tip, afterHash: tipHash,
 	})
-	pending.Set(string(script)+be(amount), count)
+	pending.Set(slotKey(caller.Address(), string(script), amount), count)
 	chain.Emit("InvoiceOpened", "id", u64(count), "merchant", caller.Address().String(),
 		"merchant_pkg", caller.PkgPath(), "address", btcAddress, "sats", u64(amount),
 		"after", u64(tip), "pay_window", u64(PayWindow))
 	return count
 }
 
-// freeAmount is the first amount from sats up that no open invoice to this script uses.
-func freeAmount(script string, sats uint64) uint64 {
+// freeAmount is the first amount from sats up that none of this merchant's open invoices to this
+// script uses.
+//
+// Amounts are unique per merchant, not globally: anyone can open an invoice to any address, so
+// global slots would let a stranger fill all MaxBump+1 amounts of a merchant's address and block
+// its checkout. Two merchants' invoices to one address may share an amount, and one payment then
+// settles both; that only ever affects a merchant who uses an address it doesn't control, since
+// every payment that settles an invoice really paid that invoice's address its exact amount.
+func freeAmount(merchant address, script string, sats uint64) uint64 {
 	for amount := sats; amount <= sats+MaxBump; amount++ {
-		v := pending.Get(script + be(amount))
+		key := slotKey(merchant, script, amount)
+		v := pending.Get(key)
 		if v == nil {
 			return amount
 		}
 		if statusOf(mustGet(v.(uint64))) != "open" {
-			pending.Remove(script + be(amount)) // that invoice can no longer be paid
+			pending.Remove(key) // that invoice can no longer be paid
 			return amount
 		}
 	}
 	panic(ErrBusy)
+}
+
+func slotKey(merchant address, script string, amount uint64) string {
+	return merchant.String() + "|" + script + be(amount)
+}
+
+// paidTo sums the outputs paying script, like btcspv's Tx.PaidTo, but treats a value above all
+// bitcoin, or a sum that would overflow, as paying nothing. A valid Bitcoin transaction never has
+// either; one in a block the relay accepted could only if that block carried real work.
+func paidTo(tx btcspv.Tx, script []byte) uint64 {
+	var total uint64
+	for _, o := range tx.Outputs {
+		if string(o.Script) != string(script) {
+			continue
+		}
+		if o.Value > MaxSats || total+o.Value < total || total+o.Value > MaxSats {
+			return 0
+		}
+		total += o.Value
+	}
+	return total
 }
 
 // Pay settles invoice id with its payment: the raw transaction (witness data allowed), its block
@@ -159,11 +189,13 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 	if err != nil {
 		panic(err)
 	}
-	used := string(tx.TxID[:]) + be(id)
+	// Keyed by merchant and address, not by invoice: a reorg that re-mines a payment in a later
+	// block must not let it settle a second invoice of the same merchant to the same address.
+	used := string(tx.TxID[:]) + slotKey(inv.Merchant, inv.script, 0)
 	if usedTxs.Has(used) {
 		panic(ErrTxUsed)
 	}
-	if tx.PaidTo([]byte(inv.script)) != inv.Sats {
+	if paidTo(tx, []byte(inv.script)) != inv.Sats {
 		panic(ErrWrongAmount)
 	}
 	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, inv.After, inv.afterHash, PayWindow, inv.Confirmations); !ok {
@@ -172,12 +204,12 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 		}
 		panic(ErrNotConfirmed)
 	}
-	usedTxs.Set(used, true)
+	usedTxs.Set(used, id)
 	inv.PaidTx = tx.TxID.Hex()
 	inv.PaidHeight = height
 	paidCount++
-	if v := pending.Get(inv.script + be(inv.Sats)); v != nil && v.(uint64) == id {
-		pending.Remove(inv.script + be(inv.Sats))
+	if key := slotKey(inv.Merchant, inv.script, inv.Sats); pending.Has(key) && pending.Get(key).(uint64) == id {
+		pending.Remove(key)
 	}
 	chain.Emit("InvoicePaid", "id", u64(id), "merchant", inv.Merchant.String(),
 		"merchant_pkg", inv.MerchantPkg, "sats", u64(inv.Sats), "tx", inv.PaidTx, "height", u64(height))

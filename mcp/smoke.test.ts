@@ -28,7 +28,7 @@ test("the btcpay MCP server answers over stdio", async () => {
     const list = json(await client.callTool({ name: "btcpay_list_invoices", arguments: { status: "any", max: 3 } }))
     assert.ok(Array.isArray(list) && list.length >= 1)
 
-    const st = json(await client.callTool({ name: "btcpay_payment_status", arguments: { id: 2 } }))
+    const st = json(await client.callTool({ name: "btcpay_payment_status", arguments: { id: 1 } }))
     assert.equal(typeof st.stage, "string")
 
     const prep = json(await client.callTool({

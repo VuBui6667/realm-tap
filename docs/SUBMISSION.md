@@ -10,14 +10,14 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 
 **Links**
 - GitHub: https://github.com/VuBui6667/realm-tap
-- Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3
+- Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v4
 - Web app: https://vubui6667.github.io/realm-tap/
 - Demo video: <video URL>
 - For builders (guide, AI prompt, SDK, MCP): https://vubui6667.github.io/realm-tap/#/build
-- btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
-- Example integration, names paid in bitcoin: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3
-- Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v5
-- Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v3
+- btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
+- Example integration, names paid in bitcoin: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4
+- Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6
+- Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4
 - Relay, Bitcoin mainnet (real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
 - Relay, Bitcoin testnet4: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2
 
@@ -71,9 +71,13 @@ and their AI assistants.
 
 **Tested against real Bitcoin data**: mainnet headers across a retarget, 2,117 testnet4 blocks,
 real coinbase/legacy/segwit/taproot transactions, and swaps and invoices settled by real mainnet
-payments. 34 Gno tests, 11 bot tests, 5 SDK tests (live against Onyx) and an MCP smoke test that
-calls every tool over stdio. An independent security review found 1 critical and 8 lesser
-issues; all are fixed.
+payments. 39 Gno tests (including fuzzing of the transaction, header and address parsers), 14 bot
+tests, 5 SDK tests (live against Onyx) and an MCP smoke test that calls every tool over stdio.
+Two independent security reviews: the first found 1 critical and 8 lesser issues; the second, of
+btcpay, the work-counted windows and the off-chain tools, found a checkout-blocking amount
+squat, a way to escape a payment window by reorging its first block, a reorg double-settle, and
+client issues (a late duplicate hiding the real payment, URL overrides on the published site).
+All are fixed; what remains is listed in SECURITY.md.
 
 **Security**: see SECURITY.md (SPV assumptions, order cap, stale-relay guard, known limits).
 Hackathon software, unaudited, test networks only.
