@@ -12,6 +12,7 @@
 #   REALM=btcrelay        relay path under gno.land/r/<addr>/
 #   SWAP=                 swap realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   WALL=                 Bitcoin wall realm path under gno.land/r/<addr>/ (not deployed when empty)
+#   HUB=                  front-page realm path under gno.land/r/<addr>/ (needs SWAP and WALL; not deployed when empty)
 #   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
 #   GNOKEY, REMOTE, CHAINID
 # Test files are not deployed (they hold large fixtures and would cost storage deposit).
@@ -36,6 +37,8 @@ S_PATH=""
 [ -n "${SWAP:-}" ] && S_PATH="gno.land/r/$ADDR/$SWAP"
 W_PATH=""
 [ -n "${WALL:-}" ] && W_PATH="gno.land/r/$ADDR/$WALL"
+H_PATH=""
+[ -n "${HUB:-}" ] && H_PATH="gno.land/r/$ADDR/$HUB"
 echo "Deploying as $ADDR for bitcoin $NETWORK"
 echo "  $P_PATH"
 echo "  $R_PATH"
@@ -57,11 +60,13 @@ if [ "$NETWORK" != "mainnet" ]; then
 fi
 [ -n "$S_PATH" ] && copy_pkg "$ROOT/gno/r/btcswap" "$BUILD/btcswap"
 [ -n "$W_PATH" ] && copy_pkg "$ROOT/gno/r/btcwall" "$BUILD/btcwall"
+[ -n "$H_PATH" ] && copy_pkg "$ROOT/gno/r/realmtap" "$BUILD/realmtap"
 for f in "$BUILD"/*/*; do
   sed -i.bak -e "s#gno.land/p/realmtap/btcspv#$P_PATH#g" \
     -e "s#gno.land/r/realmtap/btcrelay#$R_PATH#g" \
     -e "s#gno.land/r/realmtap/btcswap#${S_PATH:-gno.land/r/realmtap/btcswap}#g" \
-    -e "s#gno.land/r/realmtap/btcwall#${W_PATH:-gno.land/r/realmtap/btcwall}#g" "$f"
+    -e "s#gno.land/r/realmtap/btcwall#${W_PATH:-gno.land/r/realmtap/btcwall}#g" \
+    -e "s#gno.land/r/realmtap/realmtap#${H_PATH:-gno.land/r/realmtap/realmtap}#g" "$f"
 done
 for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
 
@@ -112,9 +117,13 @@ if [ -n "$S_PATH" ]; then
   exists "$S_PATH" && echo "== $S_PATH already deployed" || { deploy "$BUILD/btcswap" "$S_PATH"; sleep 6; }
 fi
 if [ -n "$W_PATH" ]; then
-  exists "$W_PATH" && echo "== $W_PATH already deployed" || deploy "$BUILD/btcwall" "$W_PATH"
+  exists "$W_PATH" && echo "== $W_PATH already deployed" || { deploy "$BUILD/btcwall" "$W_PATH"; sleep 6; }
+fi
+if [ -n "$H_PATH" ]; then
+  exists "$H_PATH" && echo "== $H_PATH already deployed" || deploy "$BUILD/realmtap" "$H_PATH"
 fi
 echo "Done. Relay: https://onyx.testnets.gno.land/r/$ADDR/${REALM:-btcrelay}"
 [ -n "$S_PATH" ] && echo "      Swap:  https://onyx.testnets.gno.land/r/$ADDR/$SWAP"
 [ -n "$W_PATH" ] && echo "      Wall:  https://onyx.testnets.gno.land/r/$ADDR/$WALL"
+[ -n "$H_PATH" ] && echo "      Home:  https://onyx.testnets.gno.land/r/$ADDR/$HUB"
 exit 0

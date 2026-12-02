@@ -56,6 +56,9 @@ function Shell() {
           <a href={gnowebUrl(CONFIG.swap)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-foreground">
             {CONFIG.swap.replace(/g1[a-z0-9]{38}/, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`)}
           </a>
+          <a href={gnowebUrl(CONFIG.home)} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
+            Realm Tap on gnoweb
+          </a>
           <span className="ml-auto">Hackathon build, unaudited. Test networks only.</span>
         </div>
       </footer>
