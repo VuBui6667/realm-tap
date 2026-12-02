@@ -1,4 +1,7 @@
-# DoraHacks submission (Gnome Tavern): copy-paste draft
+# DoraHacks submission (Gnome Tavern)
+
+Submitted on 3 December 2026: https://dorahacks.io/build/53005 (under review; editable until
+judging). The text below is what the BUIDL page says, kept here so edits start from one place.
 
 **Project name:** Realm Tap
 (No "Gno" prefix, per the hackathon rules.)
@@ -12,7 +15,9 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 - GitHub: https://github.com/VuBui6667/realm-tap
 - Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6
 - Web app: https://vubui6667.github.io/realm-tap/
-- Demo video: <video URL>
+- Demo video (2:28): https://vubui6667.github.io/realm-tap/demo.mp4 (DoraHacks counts a video
+  only from YouTube, Vimeo, Loom or a direct file off github.com, so the deploy-web workflow
+  copies the 1080p release asset to Pages; 4K: https://github.com/VuBui6667/realm-tap/releases/tag/demo-video-2026-12-03)
 - For builders (guide, AI prompt, SDK, MCP): https://vubui6667.github.io/realm-tap/#/build
 - btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
 - Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4
@@ -40,8 +45,9 @@ and their AI assistants.
    proof, and the realm asks `btcpay.IsPaid`. Off-chain apps follow `InvoiceOpened` /
    `InvoicePaid` events. Two example integrations never touch a Bitcoin transaction themselves:
    `btcnames` sells names, and `btcgnomes` sells **Sats Gnomes**, standard GRC-721 NFTs whose art
-   is drawn from the Bitcoin transaction that paid for each one: an SVG on chain (shown on gnoweb)
-   and the same gnome in 3D with three.js on the web app.
+   is drawn from the Bitcoin transaction that paid for each one: an SVG kept on chain, and the
+   same gnome in 3D with three.js on the web app. The gnoweb page shows the 3D render (taken by
+   the web app's own scene when the site deploys) above the on-chain SVG.
 4. `btcswap` (realm) is the market. A seller locks GNOT and names a Bitcoin address; a buyer
    reserves with a deposit and pays an amount unique to the reservation; after 6 confirmations
    (2 of work on testnet4) anyone submits the proof and the realm releases the GNOT.
@@ -85,4 +91,4 @@ All are fixed; what remains is listed in SECURITY.md.
 **Security**: see SECURITY.md (SPV assumptions, order cap, stale-relay guard, known limits).
 Hackathon software, unaudited, test networks only.
 
-**Team**: <names / handles>
+**Team**: solo, VuBui6667 on GitHub.
