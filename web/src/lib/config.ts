@@ -15,10 +15,10 @@ export const CONFIG = {
   relay: params.get("relay") ?? `gno.land/r/${NS}/testnet4/btcrelay/v2`,
   mainnetRelay: params.get("mainnetRelay") ?? `gno.land/r/${NS}/btcrelay/v2`,
   wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall/v4`,
-  home: params.get("home") ?? `gno.land/r/${NS}/realmtap/v5`,
+  home: params.get("home") ?? `gno.land/r/${NS}/realmtap/v6`,
   btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v4`,
   btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v4`,
-  gnomes: params.get("gnomes") ?? `gno.land/r/${NS}/testnet4/btcgnomes/v3`,
+  gnomes: params.get("gnomes") ?? `gno.land/r/${NS}/testnet4/btcgnomes/v4`,
   refreshMs: 30_000,
 }
 

@@ -64,13 +64,13 @@ func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
 	uassert.NotEqual(t, inv, inv2)
 
 	page := Render("")
-	for _, want := range []string{"**2** of 210 minted", `<gno-form exec="Mint">`, "data:image/svg+xml;base64,", "[pay](" + payPage} {
+	for _, want := range []string{"**2** of 210 minted", `<gno-form exec="Mint">`, "(" + renders + "2-s.png)](:2)", "[pay](" + payPage, commas(price) + " sats** each"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page lacks %q:\n%s", want, page)
 		}
 	}
 	one := Render("2")
-	for _, want := range []string{paidTx, bob.String(), "- **Paid with:** ", " sats in Bitcoin block ", "https://mempool.space/tx/" + paidTx, "SATGNOME #2"} {
+	for _, want := range []string{paidTx, bob.String(), "- **Paid with:** ", "(" + renders + "2.png)", "data:image/svg+xml;base64,", " sats in Bitcoin block ", "https://mempool.space/tx/" + paidTx, "SATGNOME #2"} {
 		if !strings.Contains(one, want) {
 			t.Fatalf("gnome page lacks %q:\n%s", want, one)
 		}

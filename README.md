@@ -23,11 +23,11 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
 Nothing to install, no wallet needed.
 
-1. **Bitcoin, verified on Gno.** Open the [front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v5). The
+1. **Bitcoin, verified on Gno.** Open the [front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6). The
    testnet4 tip it shows is a header a realm checked itself (proof-of-work, difficulty rules,
    chain work), kept current by a bot anyone can run; a second relay does the same for Bitcoin
    mainnet. Below it: btcpay, the Sats Gnomes, the swap and the wall, with live counts.
-2. **A real bitcoin payment, proven on chain.** Open [Sats Gnome #1 on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v3:1).
+2. **A real bitcoin payment, proven on chain.** Open [Sats Gnome #1 on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1).
    It was minted because Bitcoin testnet4 transaction
    [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid 3,001 sats (the invoice's exact
    amount) to the collection's address; it was minted only after the relay verified the
@@ -58,17 +58,17 @@ chain, so a bot can be slow but cannot lie; anyone can run another one.
 
 ## Live on Gno.land Onyx (testnet)
 
-Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v5)**, a front page with live numbers from every realm below.
+Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**, a front page with live numbers from every realm below.
 
 | What | Link |
 |---|---|
-| Front page | [`realmtap/v5`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v5) |
+| Front page | [`realmtap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) |
 | Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
 | **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
-| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://vubui6667.github.io/realm-tap/#/gnomes)) | [`testnet4/btcgnomes/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v3) |
+| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://vubui6667.github.io/realm-tap/#/gnomes)) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
 | Example integration: names paid in bitcoin | [`testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
@@ -84,7 +84,7 @@ fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the proje
 <table>
   <tr>
     <td width="50%"><a href="https://vubui6667.github.io/realm-tap/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
-    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v3:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 rendered by the realm on gnoweb, with its owner, paying Bitcoin transaction, invoice and token id"></a></td>
+    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 rendered by the realm on gnoweb, with its owner, paying Bitcoin transaction, invoice and token id"></a></td>
   </tr>
   <tr>
     <td><b>Checkout.</b> One page for every realm that uses btcpay: exact amount, QR code, a payment window counted in blocks of work, and a fee hint.</td>
@@ -219,8 +219,8 @@ Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648
 ```bash
 gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
 NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v6 \
-  WALL=testnet4/btcwall/v4 PAY=testnet4/btcpay/v4 NAMES=testnet4/btcnames/v4 GNOMES=testnet4/btcgnomes/v3 \
-  HUB=realmtap/v5 GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall and btcgnomes first
+  WALL=testnet4/btcwall/v4 PAY=testnet4/btcpay/v4 NAMES=testnet4/btcnames/v4 GNOMES=testnet4/btcgnomes/v4 \
+  HUB=realmtap/v6 GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall and btcgnomes first
 python3 scripts/relay_bot.py --network testnet4 --key mykey \
   --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v6
 ```

@@ -8,4 +8,6 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
+  // snap.html renders the gnomes to PNG at deploy time (scripts/gnome-snapshots.mjs).
+  build: { rollupOptions: { input: { main: path.resolve(import.meta.dirname, "index.html"), snap: path.resolve(import.meta.dirname, "snap.html") } } },
 });

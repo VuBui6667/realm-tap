@@ -23,6 +23,7 @@ Standard library only.
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -329,7 +330,21 @@ def mint_gnomes_once(relay, a):
         return 0
     gas = relay.call(a.gnomes, "ClaimPaid", [], 300_000_000, 5_000_000)
     log(f"minted Sats Gnomes for invoices {owed} ({gas / 1e6:.1f}M gas)")
+    render_new_gnomes()
     return len(owed)
+
+
+def render_new_gnomes():
+    """Redeploy the web app so the new gnomes get their 3D renders (the realm's gnoweb pages link to them).
+    Only on GitHub Actions, where the job's token may dispatch workflows; elsewhere it's a no-op."""
+    if not os.environ.get("GH_TOKEN") or not os.environ.get("GITHUB_REPOSITORY"):
+        return
+    try:
+        subprocess.run(["gh", "workflow", "run", "deploy-web.yml", "--ref", "main", "--repo", os.environ["GITHUB_REPOSITORY"]],
+                       check=True, capture_output=True, timeout=60)
+        log("asked deploy-web to render the new gnomes")
+    except (subprocess.SubprocessError, OSError) as e:
+        log(f"could not start deploy-web: {e}")
 
 
 def main():

@@ -15,7 +15,7 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 - **Fees.** Use at least the fee the payment card suggests (mempool.space's half-hour rate, usually
   1 sat/vB on testnet4). A 0.5 sat/vB payment can sit in the mempool for hours.
 - **Relays current:** the front page
-  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v5 shows a
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6 shows a
   tip checked in the last few minutes. The bot runs every 2 minutes on GitHub Actions (Actions ›
   Relay bots); "Run workflow" starts it if the chain of runs ever stops.
 - **MCP (for the last part):** `cd mcp && npm install`, then
@@ -30,7 +30,7 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 
 | Time | Screen | Say |
 |---|---|---|
-| 0:00 | gnoweb: the `realmtap/v5` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
+| 0:00 | gnoweb: the `realmtap/v6` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
 | 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows real Bitcoin mainnet. Every header is checked in the realm: it links to its parent, carries the difficulty Bitcoin requires, meets it, and the heaviest chain wins." |
 | 0:30 | gnoweb: `testnet4/btcwall/v4`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can take bitcoin. This wall publishes a message once it's paid. I post from gnoweb and ask to pay 1,337 sats." |
 | 0:45 | Web app › Wall, your post's card: "About 12 blocks left · use at least 1 sat/vB"; pay from the wallet | "Any Bitcoin wallet. The exact amount ties the payment to my post. The window is counted in proof-of-work, so the free blocks anyone can mine on testnet don't run it out." |
