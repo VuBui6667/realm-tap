@@ -4,174 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Realm Tap</title>
-<meta name="description" content="Trade GNOT for bitcoin on Gno.land with no custodian: Bitcoin payments are verified by a Bitcoin light client running in a Gno realm.">
-<style>
-:root {
-  --c-ground: #f5f6f8;
-  --c-surface: #ffffff;
-  --c-ink: #15171c;
-  --c-muted: #5b6170;
-  --c-line: #dfe2e8;
-  --c-accent: #f7931a;
-  --c-accent-ink: #1d1200;
-  --c-accent-soft: #fdebd3;
-  --c-good: #1f8f4e;
-  --c-warn: #a86a12;
-  --c-bad: #c0392b;
-  --c-good-soft: #dcf2e4;
-  --c-warn-soft: #f7ead2;
-  --c-bad-soft: #f8dcd8;
-  --c-mute-soft: #eceef2;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius: 10px;
-  --gutter: 16px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-ground: #111318;
-    --c-surface: #1a1d24;
-    --c-ink: #e9ebf0;
-    --c-muted: #9aa1b0;
-    --c-line: #2b2f39;
-    --c-accent-soft: #3a2a12;
-    --c-good-soft: #15301f;
-    --c-warn-soft: #33270f;
-    --c-bad-soft: #3a1a17;
-    --c-mute-soft: #242832;
-  }
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--c-ground);
-  color: var(--c-ink);
-  font: 15px/1.5 var(--font-body);
-}
-a { color: inherit; }
-.mono { font-family: var(--font-mono); font-size: 0.92em; overflow-wrap: anywhere; }
-.muted { color: var(--c-muted); }
-.wrap { max-width: 1120px; margin: 0 auto; padding-inline: var(--gutter); }
-
-/* Header + relay strip */
-header { padding-block: 28px 12px; display: grid; gap: 6px; }
-.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-h1 { margin: 0; font-size: 28px; letter-spacing: -0.01em; }
-h1 span { color: var(--c-accent); }
-.tagline { margin: 0; color: var(--c-muted); max-width: 65ch; text-wrap: balance; }
-.relay {
-  display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
-  padding-block: 12px; border-block: 1px solid var(--c-line); margin-block: 16px 24px;
-  font-size: 14px;
-}
-.relay b { font-family: var(--font-mono); font-weight: 600; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-good); display: inline-block; margin-right: 6px; }
-.dot.stale { background: var(--c-warn); }
-.wallet { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-
-/* Layout */
-main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; padding-bottom: 48px; }
-@media (max-width: 760px) { main { grid-template-columns: 1fr; } .wallet { margin-left: 0; } }
-section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-muted); margin: 0 0 10px; font-weight: 600; }
-
-/* Order book */
-.book { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th { text-align: left; font-weight: 600; color: var(--c-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px 10px; border-bottom: 1px solid var(--c-line); }
-td { padding: 10px; border-bottom: 1px solid var(--c-line); vertical-align: middle; }
-tr.row { cursor: pointer; }
-tr.row:hover td, tr.row.sel td { background: var(--c-surface); }
-tr.row.sel td:first-child { box-shadow: inset 3px 0 0 var(--c-accent); }
-.num { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.pill.open { background: var(--c-good-soft); color: var(--c-good); }
-.pill.reserved { background: var(--c-warn-soft); color: var(--c-warn); }
-.pill.filled { background: var(--c-accent-soft); color: var(--c-ink); }
-.pill.cancelled { background: var(--c-mute-soft); color: var(--c-muted); }
-.empty { padding: 24px 10px; color: var(--c-muted); }
-
-/* Panel */
-.panel { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--radius); padding: 20px; display: grid; gap: 16px; align-content: start; }
-.panel h3 { margin: 0; font-size: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
-dt { color: var(--c-muted); }
-dd { margin: 0; }
-.pay { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px; border-radius: var(--radius); background: var(--c-accent-soft); }
-@media (max-width: 400px) { .pay { grid-template-columns: 1fr; } }
-.pay .amount { font-family: var(--font-mono); font-size: 22px; font-weight: 700; }
-#qr { background: #fff; padding: 6px; border-radius: 6px; line-height: 0; }
-#qr img, #qr canvas { max-width: 132px; height: auto; }
-.confs { display: grid; gap: 6px; }
-.blocks { display: flex; gap: 6px; }
-.blocks i { width: 26px; height: 26px; border-radius: 4px; border: 1.5px solid var(--c-line); display: block; }
-.blocks i.on { background: var(--c-accent); border-color: var(--c-accent); }
-.note { font-size: 13px; color: var(--c-muted); margin: 0; }
-
-/* Forms */
-form { display: grid; gap: 12px; }
-label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
-input { font: inherit; padding: 9px 11px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-ground); color: var(--c-ink); width: 100%; }
-input:focus-visible, button:focus-visible, tr.row:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-.hint { font-weight: 400; color: var(--c-muted); }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-button {
-  font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; cursor: pointer;
-  border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-ink);
-}
-button.primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-ink); }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.msg { font-size: 14px; padding: 10px 12px; border-radius: 8px; margin: 0; }
-.msg.err { background: var(--c-bad-soft); color: var(--c-bad); }
-.msg.ok { background: var(--c-good-soft); color: var(--c-good); }
-footer { padding-block: 24px 40px; border-top: 1px solid var(--c-line); font-size: 13px; color: var(--c-muted); display: grid; gap: 4px; }
-@media (prefers-reduced-motion: no-preference) { .blocks i { transition: background 0.3s; } }
-</style>
+<meta name="description" content="Trade GNOT for bitcoin on Gno.land with no custodian: a Bitcoin light client running in a Gno realm verifies every payment.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<script>
+  // Follow the system's light or dark setting.
+  (function () {
+    var media = window.matchMedia('(prefers-color-scheme: dark)')
+    var apply = function () { document.documentElement.classList.toggle('dark', media.matches) }
+    apply()
+    media.addEventListener('change', apply)
+  })()
+</script>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand">
-      <h1>Realm <span>Tap</span></h1>
-      <span class="muted" id="net-label">bitcoin testnet4 · Gno.land Onyx</span>
-    </div>
-    <p class="tagline">Trade GNOT for bitcoin with no custodian, bridge or oracle. A Bitcoin light client
-      running inside a Gno realm checks every payment against Bitcoin's proof-of-work.</p>
-  </header>
-
-  <div class="relay" aria-live="polite">
-    <span><i class="dot" id="relay-dot"></i>Bitcoin tip verified on Gno: <b id="relay-tip">…</b></span>
-    <span class="muted">header time <span id="relay-age">…</span></span>
-    <span class="muted">payments need <b id="conf-need">6</b> confirmations</span>
-    <span class="wallet">
-      <span class="mono muted" id="acct"></span>
-      <button id="connect" type="button">Connect Adena</button>
-    </span>
-  </div>
-
-  <main>
-    <section aria-labelledby="book-h">
-      <h2 id="book-h">Order book</h2>
-      <div class="book">
-        <table>
-          <thead><tr><th>#</th><th class="num">GNOT</th><th class="num">Price (sats)</th><th class="num">sats / GNOT</th><th>Status</th></tr></thead>
-          <tbody id="orders"><tr><td colspan="5" class="empty">Loading orders from the realm…</td></tr></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section aria-labelledby="panel-h">
-      <h2 id="panel-h">Details</h2>
-      <div class="panel" id="panel"></div>
-    </section>
-  </main>
-
-  <footer>
-    <span>Realms: <span class="mono" id="paths"></span></span>
-    <span>Reads go straight to the Onyx RPC and mempool.space from your browser. Transactions are signed by Adena.</span>
-  </footer>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="app.js"></script>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

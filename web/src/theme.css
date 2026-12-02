@@ -1,0 +1,88 @@
+@custom-variant dark (&:is(.dark *));
+
+/* Realm Tap "quiet ledger" palette, expressed as shadcn/ui tokens.
+   Warm paper and ink; Bitcoin orange (--brand) only for small accents. */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(98.6% 0.003 85);
+  --foreground: oklch(21% 0.008 60);
+  --card: oklch(99.7% 0.002 85);
+  --card-foreground: oklch(21% 0.008 60);
+  --popover: oklch(99.7% 0.002 85);
+  --popover-foreground: oklch(21% 0.008 60);
+  --primary: oklch(21% 0.008 60);
+  --primary-foreground: oklch(98.6% 0.003 85);
+  --secondary: oklch(96.4% 0.004 85);
+  --secondary-foreground: oklch(21% 0.008 60);
+  --muted: oklch(96.4% 0.004 85);
+  --muted-foreground: oklch(45% 0.008 60);
+  --accent: oklch(95.6% 0.005 85);
+  --accent-foreground: oklch(21% 0.008 60);
+  --destructive: oklch(55% 0.19 28);
+  --border: oklch(91.5% 0.004 85);
+  --input: oklch(86% 0.005 85);
+  --ring: oklch(55% 0.16 52);
+  --brand: oklch(70% 0.17 52);
+  --brand-ink: oklch(49% 0.13 48);
+  --brand-wash: oklch(95.6% 0.035 70);
+  --good: oklch(52% 0.11 155);
+  --good-wash: oklch(95.5% 0.03 155);
+}
+
+.dark {
+  --background: oklch(17% 0.006 60);
+  --foreground: oklch(95% 0.004 85);
+  --card: oklch(20% 0.006 60);
+  --card-foreground: oklch(95% 0.004 85);
+  --popover: oklch(20% 0.006 60);
+  --popover-foreground: oklch(95% 0.004 85);
+  --primary: oklch(95% 0.004 85);
+  --primary-foreground: oklch(19% 0.006 60);
+  --secondary: oklch(25% 0.006 60);
+  --secondary-foreground: oklch(95% 0.004 85);
+  --muted: oklch(25% 0.006 60);
+  --muted-foreground: oklch(72% 0.006 70);
+  --accent: oklch(27% 0.006 60);
+  --accent-foreground: oklch(95% 0.004 85);
+  --destructive: oklch(65% 0.19 28);
+  --border: oklch(30% 0.006 60);
+  --input: oklch(36% 0.006 60);
+  --ring: oklch(70% 0.15 55);
+  --brand: oklch(72% 0.16 55);
+  --brand-ink: oklch(80% 0.12 60);
+  --brand-wash: oklch(30% 0.05 55);
+  --good: oklch(72% 0.13 155);
+  --good-wash: oklch(28% 0.04 155);
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-wash: var(--brand-wash);
+  --color-good: var(--good);
+  --color-good-wash: var(--good-wash);
+}

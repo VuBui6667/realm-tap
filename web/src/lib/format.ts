@@ -1,0 +1,32 @@
+export const gnot = (ugnot: number) =>
+  (ugnot / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })
+export const num = (n: number) => n.toLocaleString("en-US")
+export const btc = (sats: number) => (sats / 1e8).toFixed(8)
+/** Price in sats for one GNOT. */
+export const rate = (priceSats: number, ugnot: number) => Math.round(priceSats / (ugnot / 1e6))
+export const short = (s: string, n = 4) => (s.length > 2 * n + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s)
+export const shortAddress = (address: string) => (address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address)
+
+export function ago(unixSeconds: number, now = Date.now() / 1000) {
+  // testnet4 miners often stamp min-difficulty blocks ahead of real time: show the clock time instead.
+  if (unixSeconds - now > 90) {
+    return `stamped ${new Date(unixSeconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+  }
+  const seconds = Math.max(0, Math.round(now - unixSeconds))
+  if (seconds < 90) return "just now"
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 90) return `${minutes} min ago`
+  const hours = seconds / 3600
+  if (hours < 36) return `${hours.toFixed(hours < 10 ? 1 : 0)} h ago`
+  return `${Math.round(hours / 24)} days ago`
+}
+
+/** Rough time for a number of Bitcoin blocks at ten minutes each. */
+export function blocksToTime(blocks: number) {
+  if (blocks <= 0) return "now"
+  const minutes = blocks * 10
+  if (minutes < 90) return `about ${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m ? `about ${h} h ${m} min` : `about ${h} h`
+}
