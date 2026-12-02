@@ -13,7 +13,7 @@ export default function Gnome3D({ traits, className, autoRotate = true, label }:
     const host = ref.current
     if (!host) return
     const canvas = document.createElement("canvas")
-    canvas.className = "block h-full w-full touch-none outline-none"
+    canvas.className = "block h-full w-full touch-none outline-none cursor-grab active:cursor-grabbing"
     host.appendChild(canvas)
     const renderer = makeRenderer(canvas)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))

@@ -18,7 +18,7 @@ import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPaidTx } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
-import { blocksToTime, btc, num, short, shortAddress } from "@/lib/format"
+import { blocksToTime, btc, digitsOnly, num, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalUint } from "@/lib/gno"
 import type { Payment, WallConfig, WallPost } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -185,7 +185,7 @@ function Composer({ config, taken, onPosted }: { config: WallConfig; taken: Set<
           <div className="flex flex-col gap-2">
             <Label htmlFor="wall-sats">Amount</Label>
             <div className="relative">
-              <Input id="wall-sats" inputMode="numeric" value={sats} onChange={(e) => setSats(e.target.value)}
+              <Input id="wall-sats" inputMode="numeric" autoComplete="off" maxLength={15} value={sats} onChange={(e) => setSats(digitsOnly(e.target.value))}
                 aria-invalid={touched && !!errors.sats} aria-describedby="wall-sats-help" className="h-10 pr-14 tabular-nums" />
               <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted-foreground">sats</span>
             </div>

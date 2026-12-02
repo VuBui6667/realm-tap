@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useChain } from "@/hooks/use-chain"
 import { useWallet } from "@/hooks/use-wallet"
-import { gnot, num, rate } from "@/lib/format"
+import { decimalOnly, digitsOnly, gnot, num, rate } from "@/lib/format"
 
 // The realm accepts native segwit (P2WPKH, P2WSH) and taproot outputs.
 const addressPattern = (network?: string) =>
@@ -75,7 +75,7 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <div className="flex flex-col gap-2">
               <Label htmlFor="sell-gnot">Amount to sell</Label>
               <div className="relative">
-                <Input id="sell-gnot" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
+                <Input id="sell-gnot" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(decimalOnly(e.target.value))}
                   aria-invalid={touched && !!errors.amount} aria-describedby="sell-gnot-help" className="h-11 pr-16 text-base tabular-nums" />
                 <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted-foreground">GNOT</span>
               </div>
@@ -86,7 +86,7 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <div className="flex flex-col gap-2">
               <Label htmlFor="sell-sats">Price for all of it</Label>
               <div className="relative">
-                <Input id="sell-sats" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)}
+                <Input id="sell-sats" inputMode="numeric" autoComplete="off" maxLength={15} value={price} onChange={(e) => setPrice(digitsOnly(e.target.value))}
                   aria-invalid={touched && !!errors.price} aria-describedby="sell-sats-help" className="h-11 pr-14 text-base tabular-nums" />
                 <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted-foreground">sats</span>
               </div>
