@@ -20,11 +20,12 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 | Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
+| Bitcoin wall, **testnet4** (pay sats, post a message) | [`testnet4/btcwall`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 10 minutes on
-GitHub Actions (`.github/workflows/relay.yml`); the testnet4 run also settles paid swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
+GitHub Actions (`.github/workflows/relay.yml`); the testnet4 run also settles paid swaps and publishes paid wall posts. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
 fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name.)
 
 ## How it works
@@ -63,6 +64,9 @@ sequenceDiagram
   so buyers pay from any wallet — no OP_RETURN needed.
 - **`r/btcinvoice`** — a ~100-line example: any realm can accept bitcoin with
   `btcspv.ParseTx` + `btcrelay.VerifyTx` and expose `IsPaid(id)`.
+- **`r/btcwall`** — that idea, live: post a message, pay a few sats from any Bitcoin wallet, and
+  the realm publishes it once the relay has the payment confirmed. Each waiting post holds its own
+  amount, so one payment can only publish one post. Payments go to the address in `PayTo`.
 
 Security model, trust assumptions and known limits: [SECURITY.md](SECURITY.md). An independent
 review found one critical issue (cheap testnet4 confirmations, now counted by work) and eight
@@ -81,9 +85,9 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice` — 30 tests;
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall` — 31 tests;
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
-testnet4 headers); `python3 -m unittest scripts/test_relay_bot.py` — 8 tests for the bot.
+testnet4 headers); `python3 scripts/test_relay_bot.py` — 10 tests for the bot.
 
 ## Cost on Onyx
 
@@ -105,6 +109,7 @@ gno/p/btcspv/            light-client package (+ tests on real data)
 gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/testnet4.gno.txt
 gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
+gno/r/btcwall/           Bitcoin wall: a second realm that takes bitcoin
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
@@ -117,18 +122,18 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall
 ```
 
-Build `gnokey` from the same `chain/mainnet` tag; a build from `chain/onyx` gets
-`tx decode error` from current Onyx nodes.
+Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from
+`chain/onyx`, or from the `chain/mainnet` tag, get `tx decode error` from current Onyx nodes.
 
 ## Deploy your own (Onyx)
 
 ```bash
 gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
 NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v3 \
-  GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey
+  WALL=testnet4/btcwall GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall first
 python3 scripts/relay_bot.py --network testnet4 --key mykey \
   --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v3
 ```
@@ -161,6 +166,6 @@ Point it elsewhere with URL parameters, e.g.
 - Hackathon code: tested, internally reviewed, not audited.
 - Mainnet (`gnoland-1`) deployment and a mainnet swap after the hackathon, with order caps.
 - Longer pruning windows once storage per header drops further (several headers per tree node).
-- Help other realms accept bitcoin: `btcinvoice` is the template.
+- Help other realms accept bitcoin: `btcinvoice` and `btcwall` are the templates.
 
 License: MIT.

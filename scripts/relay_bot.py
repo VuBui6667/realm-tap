@@ -188,24 +188,35 @@ def sync_once(relay, a):
     return sent
 
 
-# ---------- swap settlement ----------
+# ---------- swap settlement and wall posts ----------
 
-def find_payment(order):
-    """Return (txid, height, block_hash) of a mined payment that fits this reservation, or None."""
-    res = order["reservation"]
-    addr, sats = order["btc_address"], res["sats"]
+def find_paid_tx(addr, sats, after, deadline):
+    """(txid, height, block_hash) of a mined transaction paying exactly sats to addr in a block
+    after `after` and no later than `deadline`, or None."""
     for tx in json.loads(esplora(f"/address/{addr}/txs")):
         st = tx.get("status", {})
         if not st.get("confirmed"):
             continue
         h = st["block_height"]
-        if not (res["after"] < h <= res["deadline"]):
+        if not (after < h <= deadline):
             continue
         paid = sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == addr)
         if paid != sats:
             continue
         return tx["txid"], h, st.get("block_hash", "")
     return None
+
+
+def find_payment(order):
+    """Return (txid, height, block_hash) of a mined payment that fits this reservation, or None."""
+    res = order["reservation"]
+    return find_paid_tx(order["btc_address"], res["sats"], res["after"], res["deadline"])
+
+
+def proof_args(txid):
+    raw = esplora(f"/tx/{txid}/hex").strip()
+    proof = json.loads(esplora(f"/tx/{txid}/merkle-proof"))
+    return raw, "".join(proof["merkle"]), proof["pos"]
 
 
 def settle_once(relay, a, tried):
@@ -220,17 +231,38 @@ def settle_once(relay, a, tried):
         # Ask the relay: on testnet4 it counts confirmations by work, not blocks.
         if relay.confirmations(height, block_hash) < cfg["min_confirmations"]:
             continue
-        raw = esplora(f"/tx/{txid}/hex").strip()
-        proof = json.loads(esplora(f"/tx/{txid}/merkle-proof"))
+        raw, proof, pos = proof_args(txid)
         try:
-            gas = relay.call(a.swap, "Claim", [o["id"], raw, height, "".join(proof["merkle"]), proof["pos"]],
-                             300_000_000, 1_000_000)
+            gas = relay.call(a.swap, "Claim", [o["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
             log(f"claimed order #{o['id']} with {txid[:16]}… for {o['reservation']['buyer']} ({gas / 1e6:.1f}M gas)")
             tried.add((o["id"], txid))
             settled += 1
         except Exception as e:
             log(f"claim of order #{o['id']} failed: {e}")
     return settled
+
+
+def settle_wall_once(relay, a, tried):
+    """Publish Bitcoin-wall posts whose payment the relay has confirmed."""
+    cfg = json.loads(relay.qeval_string(a.wall, "ConfigJSON()"))
+    posts = json.loads(relay.qeval_string(a.wall, 'PostsJSON("pending", 100)'))
+    published = 0
+    for p in posts:
+        found = find_paid_tx(cfg["address"], p["sats"], p["after"], p["deadline"])
+        if not found or (("wall", p["id"]), found[0]) in tried:
+            continue
+        txid, height, block_hash = found
+        if relay.confirmations(height, block_hash) < cfg["confirmations"]:
+            continue
+        raw, proof, pos = proof_args(txid)
+        try:
+            gas = relay.call(a.wall, "Confirm", [p["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
+            log(f"published wall post #{p['id']} paid by {txid[:16]}… ({gas / 1e6:.1f}M gas)")
+            tried.add((("wall", p["id"]), txid))
+            published += 1
+        except Exception as e:
+            log(f"wall post #{p['id']} failed: {e}")
+    return published
 
 
 def main():
@@ -248,19 +280,22 @@ def main():
     ap.add_argument("--network", choices=sorted(ESPLORA_BY_NETWORK), default="mainnet",
                     help="Bitcoin network the relay follows")
     ap.add_argument("--swap", default=None, help="btcswap realm whose reservations the bot settles")
+    ap.add_argument("--wall", default=None, help="btcwall realm whose paid posts the bot publishes")
     a = ap.parse_args()
     global ESPLORA
     ESPLORA = ESPLORA_BY_NETWORK[a.network]
 
     relay = Relay(a)
     log(f"relay bot for {a.pkgpath} on {a.chainid}, following bitcoin {a.network}"
-        + (f", settling {a.swap}" if a.swap else ""))
+        + (f", settling {a.swap}" if a.swap else "") + (f", publishing {a.wall}" if a.wall else ""))
     tried = set()
     while True:
         try:
             n = sync_once(relay, a)
             if a.swap:
                 settle_once(relay, a, tried)
+            if a.wall:
+                settle_wall_once(relay, a, tried)
             lowest, tip = relay.window()
             msg = f"relay tip {tip} (window from {lowest})" + (f", +{n} headers" if n else ", up to date")
             if a.address:

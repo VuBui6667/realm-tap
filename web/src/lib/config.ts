@@ -12,6 +12,7 @@ export const CONFIG = {
   swap: params.get("swap") ?? `gno.land/r/${NS}/testnet4/btcswap/v3`,
   relay: params.get("relay") ?? `gno.land/r/${NS}/testnet4/btcrelay/v2`,
   mainnetRelay: params.get("mainnetRelay") ?? `gno.land/r/${NS}/btcrelay/v2`,
+  wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall`,
   refreshMs: 30_000,
 }
 

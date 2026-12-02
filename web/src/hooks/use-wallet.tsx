@@ -8,7 +8,7 @@ type WalletState = {
   busy: string | null
   connect: () => Promise<string | null>
   /** Signs a swap call with Adena; returns true when the chain accepted it. */
-  call: (label: string, func: string, args: (string | number)[], sendUgnot?: number) => Promise<boolean>
+  call: (label: string, func: string, args: (string | number)[], sendUgnot?: number, pkgPath?: string) => Promise<boolean>
 }
 
 const WalletContext = createContext<WalletState | null>(null)
@@ -30,12 +30,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const call = useCallback(
-    async (label: string, func: string, args: (string | number)[], sendUgnot = 0) => {
+    async (label: string, func: string, args: (string | number)[], sendUgnot = 0, pkgPath?: string) => {
       const caller = account ?? (await connect())
       if (!caller) return false
       setBusy(label)
       try {
-        await callSwap(caller, func, args, sendUgnot)
+        await callSwap(caller, func, args, sendUgnot, pkgPath)
         toast.success(`${label}: done`)
         await refresh()
         return true

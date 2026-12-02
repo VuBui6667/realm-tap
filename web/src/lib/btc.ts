@@ -27,28 +27,31 @@ type EsploraTx = {
   vout: { scriptpubkey_address?: string; value: number }[]
 }
 
-// The realm's rule: one transaction paying the exact amount to the order's
-// address, mined in a block after the reservation and no later than its deadline.
-export async function findPayment(network: string, order: Order): Promise<Payment | null> {
-  const reservation = order.reservation
-  if (!reservation) return null
-  const txs = await getJSON<EsploraTx[]>(`${esploraFor(network)}/address/${order.btc_address}/txs`)
+// The realms' rule: one transaction paying the exact amount to the address,
+// mined in a block after `after` and no later than `deadline`.
+export async function findPaidTx(network: string, address: string, sats: number, after: number, deadline: number): Promise<Payment | null> {
+  const txs = await getJSON<EsploraTx[]>(`${esploraFor(network)}/address/${address}/txs`)
   let pending: Payment | null = null
   for (const tx of txs) {
     const paid = tx.vout
-      .filter((out) => out.scriptpubkey_address === order.btc_address)
+      .filter((out) => out.scriptpubkey_address === address)
       .reduce((sum, out) => sum + out.value, 0)
-    if (paid !== reservation.sats) continue
+    if (paid !== sats) continue
     if (!tx.status.confirmed) {
       pending = { txid: tx.txid, height: null }
       continue
     }
     const height = tx.status.block_height ?? 0
-    if (height > reservation.after && height <= reservation.deadline) {
+    if (height > after && height <= deadline) {
       return { txid: tx.txid, height, hash: tx.status.block_hash }
     }
   }
   return pending
+}
+
+export async function findPayment(network: string, order: Order): Promise<Payment | null> {
+  const r = order.reservation
+  return r ? findPaidTx(network, order.btc_address, r.sats, r.after, r.deadline) : null
 }
 
 /** Raw transaction and Merkle proof in the shape Claim() takes. */

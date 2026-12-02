@@ -10,6 +10,7 @@ import { MarketPage } from "@/pages/market"
 import { OrderPage } from "@/pages/order"
 import { OrdersPage } from "@/pages/orders"
 import { RelayPage } from "@/pages/relay"
+import { WallPage } from "@/pages/wall"
 
 function Page({ route }: { route: Route }) {
   switch (route.page) {
@@ -19,6 +20,8 @@ function Page({ route }: { route: Route }) {
       return <OrdersPage />
     case "relay":
       return <RelayPage />
+    case "wall":
+      return <WallPage />
     case "how":
       return <HowPage section={route.section} />
     default:
