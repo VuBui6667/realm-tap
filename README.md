@@ -84,11 +84,11 @@ fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the proje
 <table>
   <tr>
     <td width="50%"><a href="https://vubui6667.github.io/realm-tap/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
-    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 rendered by the realm on gnoweb, with its owner, paying Bitcoin transaction, invoice and token id"></a></td>
+    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 on gnoweb: its 3D render, owner, the 3,001-sat Bitcoin transaction that paid for it, invoice and token id"></a></td>
   </tr>
   <tr>
     <td><b>Checkout.</b> One page for every realm that uses btcpay: exact amount, QR code, a payment window counted in blocks of work, and a fee hint.</td>
-    <td><b>On gnoweb.</b> The realm renders the same gnome as an SVG, with the Bitcoin transaction that paid for it.</td>
+    <td><b>On gnoweb.</b> The realm's own page shows the same 3D gnome as the app, the Bitcoin transaction that paid for it, and the SVG it computes on chain from the same traits.</td>
   </tr>
 </table>
 
