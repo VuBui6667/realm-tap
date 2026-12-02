@@ -30,3 +30,17 @@ export function blocksToTime(blocks: number) {
   const m = minutes % 60
   return m ? `about ${h} h ${m} min` : `about ${h} h`
 }
+
+// Full-width digits and separators (from Japanese/Chinese keyboards) become ASCII before filtering.
+const ascii = (s: string) => s.replace(/[\uFF10-\uFF19\uFF0E\uFF0C]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+
+/** What a whole-number field (sats) keeps of typed or pasted text: digits only. */
+export const digitsOnly = (s: string) => ascii(s).replace(/\D/g, "").replace(/^0+(?=\d)/, "")
+
+/** What an amount field (GNOT) keeps: digits and one decimal point, at most `places` decimals. */
+export function decimalOnly(s: string, places = 6) {
+  const t = ascii(s).replace(/,/g, ".").replace(/[^\d.]/g, "")
+  const dot = t.indexOf(".")
+  if (dot < 0) return t.replace(/^0+(?=\d)/, "")
+  return t.slice(0, dot).replace(/^0+(?=\d)/, "") + "." + t.slice(dot + 1).replace(/\./g, "").slice(0, places)
+}

@@ -86,12 +86,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const call = useCallback(
     async (label: string, func: string, args: (string | number)[], sendUgnot = 0, pkgPath?: string) => {
-      // Ask Adena for the current account each time: the user may have switched or locked it.
-      const caller = (remembered() ? await silentAccount() : null) ?? account ?? (await connect())
-      if (!caller) return false
-      if (caller !== account) setAccount(caller)
+      // Busy from the first moment, so the pressed button spins while Adena connects too.
       setBusy(label)
       try {
+        // Ask Adena for the current account each time: the user may have switched or locked it.
+        const caller = (remembered() ? await silentAccount() : null) ?? account ?? (await connect())
+        if (!caller) return false
+        if (caller !== account) setAccount(caller)
         await callSwap(caller, func, args, sendUgnot, pkgPath)
         toast.success(`${label}: done`)
         await refresh()
