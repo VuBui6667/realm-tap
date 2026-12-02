@@ -35,6 +35,16 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+      # The btcgnomes realm's gnoweb pages show each gnome's 3D render from here (gnomes/<id>.png),
+      # drawn by the app's own three.js scene from the traits on chain. The relay bot dispatches this
+      # workflow after it mints, so a new gnome gets its picture within minutes.
+      - name: Render the gnomes
+        env:
+          CI: "true"
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/gnome-snapshots.mjs
+
       - name: Publish to gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
