@@ -69,6 +69,27 @@ function radialTexture(inner: string, outer: string) {
   return t
 }
 
+/** A waxing crescent: a disc with a second, offset disc cut out of it, softly lit. */
+function crescentTexture() {
+  const c = document.createElement("canvas")
+  c.width = c.height = 256
+  const g = c.getContext("2d")!
+  const lit = g.createRadialGradient(100, 120, 10, 128, 128, 96)
+  lit.addColorStop(0, "#fffbe6")
+  lit.addColorStop(1, "#f3e3a6")
+  g.fillStyle = lit
+  g.beginPath()
+  g.arc(128, 128, 92, 0, Math.PI * 2)
+  g.fill()
+  g.globalCompositeOperation = "destination-out"
+  g.beginPath()
+  g.arc(168, 104, 84, 0, Math.PI * 2)
+  g.fill()
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
 function skyTexture(top: string, bottom: string) {
   const c = document.createElement("canvas")
   c.width = 4
@@ -234,72 +255,121 @@ function mushroomGroup(scale: number, spotSeed = 0) {
 
 type Glow = { light: THREE.PointLight; base: number }
 
-function buildItem(t: GnomeTraits, glows: Glow[]) {
+/**
+ * The item the right hand holds. The returned group's origin is the grip, the centre of the
+ * mitten's fist: a handle passes through it, a lantern hangs from it, a candlestick sits on it.
+ * `swing` is how far the item may rock about the grip when idle.
+ */
+function buildItem(t: GnomeTraits, glows: Glow[]): { item: THREE.Group; swing: number } {
   const g = new THREE.Group()
-  const metal = new THREE.MeshStandardMaterial({ color: "#3a2a1e", metalness: 0.75, roughness: 0.35 })
+  const iron = new THREE.MeshStandardMaterial({ color: "#3a2a1e", metalness: 0.75, roughness: 0.35 })
+  const steel = new THREE.MeshStandardMaterial({ color: "#aeb6bf", metalness: 0.9, roughness: 0.28 })
+  const wood = new THREE.MeshPhysicalMaterial({ color: "#8a5a3b", roughness: 0.7, clearcoat: 0.15 })
+  let swing = 0.05
   switch (t.item) {
     case "lantern": {
-      add(g, new THREE.CylinderGeometry(0.15, 0.17, 0.05, 6), metal, 0, -0.2, 0)
-      add(g, new THREE.CylinderGeometry(0.04, 0.16, 0.12, 6), metal, 0, 0.21, 0)
+      // a bail through the fist, the lantern hanging below it
+      add(g, new THREE.TorusGeometry(0.075, 0.013, 8, 24, Math.PI), iron, 0, -0.075, 0)
+      add(g, new THREE.CylinderGeometry(0.035, 0.16, 0.12, 6), iron, 0, -0.19, 0)
+      add(g, new THREE.CylinderGeometry(0.16, 0.16, 0.025, 6), iron, 0, -0.255, 0)
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2
-        add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.4, 6), metal, Math.cos(a) * 0.145, 0, Math.sin(a) * 0.145)
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+        add(g, new THREE.CylinderGeometry(0.011, 0.011, 0.36, 6), iron, Math.cos(a) * 0.145, -0.44, Math.sin(a) * 0.145)
       }
-      const glass = add(g, new THREE.CylinderGeometry(0.135, 0.135, 0.38, 6, 1, true), new THREE.MeshStandardMaterial({ color: "#fff4cc", emissive: "#ffcf70", emissiveIntensity: 0.6, transparent: true, opacity: 0.45, side: THREE.DoubleSide }))
+      const glass = add(g, new THREE.CylinderGeometry(0.138, 0.138, 0.34, 6, 1, true), new THREE.MeshStandardMaterial({ color: "#fff4cc", emissive: "#ffcf70", emissiveIntensity: 0.55, transparent: true, opacity: 0.42, side: THREE.DoubleSide }), 0, -0.44, 0)
       glass.castShadow = false
-      add(g, new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: "#ffd166", emissive: "#ffb703", emissiveIntensity: 6 }), 0, -0.02, 0).castShadow = false
-      add(g, new THREE.TorusGeometry(0.07, 0.014, 8, 20, Math.PI), metal, 0, 0.3, 0)
+      add(g, new THREE.CylinderGeometry(0.17, 0.15, 0.04, 6), iron, 0, -0.63, 0)
+      add(g, new THREE.CylinderGeometry(0.03, 0.035, 0.08, 12), new THREE.MeshPhysicalMaterial({ color: "#fdf6e3", roughness: 0.5 }), 0, -0.57, 0)
+      const flame = add(g, new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshStandardMaterial({ color: "#ffd166", emissive: "#ffb703", emissiveIntensity: 7 }), 0, -0.48, 0)
+      flame.scale.set(0.8, 1.6, 0.8)
+      flame.castShadow = false
       const light = new THREE.PointLight("#ffbe5c", 3, 4, 1.5)
+      light.position.y = -0.46
       g.add(light)
       glows.push({ light, base: 3 })
+      swing = 0.14 // it hangs, so it sways
       break
     }
     case "mug": {
-      const wood = new THREE.MeshPhysicalMaterial({ color: "#b5733a", roughness: 0.55, clearcoat: 0.3 })
-      add(g, new THREE.CylinderGeometry(0.15, 0.14, 0.32, 32), wood)
-      for (const y of [-0.1, 0.1]) {
-        const hoop = add(g, new THREE.TorusGeometry(0.152, 0.012, 8, 40), metal, 0, y, 0)
+      // held by its handle; the mug stands out to the side of the fist
+      const oak = new THREE.MeshPhysicalMaterial({ color: "#b5733a", roughness: 0.55, clearcoat: 0.3 })
+      const handle = add(g, new THREE.TorusGeometry(0.085, 0.026, 12, 24, Math.PI), oak, 0.1, 0.02, 0)
+      handle.rotation.z = Math.PI / 2
+      add(g, new THREE.CylinderGeometry(0.15, 0.14, 0.32, 32), oak, 0.27, 0.02, 0)
+      for (const y of [-0.08, 0.12]) {
+        const hoop = add(g, new THREE.TorusGeometry(0.152, 0.012, 8, 40), iron, 0.27, y, 0)
         hoop.rotation.x = Math.PI / 2
       }
-      add(g, displace(new THREE.SphereGeometry(0.15, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), (p) => 0.02 * Math.max(0, noise(p.x * 30, p.y * 30, p.z * 30))), felt("#ece6d8", undefined, { roughness: 1 }), 0, 0.15, 0).scale.y = 0.6
-      const handle = add(g, new THREE.TorusGeometry(0.09, 0.026, 12, 24, Math.PI), wood, 0.15, 0, 0)
-      handle.rotation.z = -Math.PI / 2
+      add(g, displace(new THREE.SphereGeometry(0.15, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), (p) => 0.02 * Math.max(0, noise(p.x * 30, p.y * 30, p.z * 30))), felt("#ece6d8", undefined, { roughness: 1 }), 0.27, 0.17, 0).scale.y = 0.6
       break
     }
     case "pickaxe": {
-      add(g, new THREE.CylinderGeometry(0.028, 0.034, 1.0, 12), plain("#8a5a3b", { roughness: 0.8 }), 0, 0.2, 0)
-      const head = add(g, new THREE.TorusGeometry(0.3, 0.035, 12, 32, Math.PI * 0.78), new THREE.MeshStandardMaterial({ color: "#aeb6bf", metalness: 0.9, roughness: 0.28 }), 0, 0.58, 0)
-      head.rotation.z = Math.PI * 0.11
-      add(g, new THREE.BoxGeometry(0.09, 0.1, 0.09), metal, 0, 0.66, 0)
+      // the haft runs through the fist and leans on the shoulder; a two-pointed head on top
+      const tool = new THREE.Group()
+      add(tool, new THREE.CylinderGeometry(0.03, 0.036, 1.08, 14), wood, 0, 0.12, 0)
+      add(tool, new THREE.BoxGeometry(0.085, 0.13, 0.085), iron, 0, 0.64, 0)
+      const bar = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.36, 0.55, 0),
+        new THREE.Vector3(-0.18, 0.66, 0),
+        new THREE.Vector3(0, 0.69, 0),
+        new THREE.Vector3(0.18, 0.66, 0),
+        new THREE.Vector3(0.36, 0.55, 0),
+      ])
+      const segs = 40
+      const radial = 12
+      const head = new THREE.TubeGeometry(bar, segs, 0.04, radial, false)
+      const pos = head.attributes.position
+      const v = new THREE.Vector3()
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i)
+        const u = Math.floor(i / (radial + 1)) / segs
+        const c = bar.getPointAt(u)
+        const taper = Math.pow(Math.sin(Math.PI * u), 0.55) // thick in the middle, pointed at both ends
+        v.sub(c).multiplyScalar(0.15 + 0.85 * taper).add(c)
+        pos.setXYZ(i, v.x, v.y, v.z)
+      }
+      head.computeVertexNormals()
+      add(tool, head, steel)
+      tool.rotation.z = 0.32 // the top leans in over the shoulder
+      g.add(tool)
+      swing = 0.03
       break
     }
     case "coin": {
+      // pinched between thumb and fingers, face out
       const face = new THREE.MeshStandardMaterial({ map: bitcoinTexture(), metalness: 0.55, roughness: 0.3 })
       const edge = new THREE.MeshStandardMaterial({ color: "#c46f0c", metalness: 0.8, roughness: 0.25 })
-      const coin = add(g, new THREE.CylinderGeometry(0.24, 0.24, 0.05, 64), [edge, face, face])
+      const coin = add(g, new THREE.CylinderGeometry(0.22, 0.22, 0.045, 64), [edge, face, face], 0.04, 0.2, 0.08)
       coin.rotation.x = Math.PI / 2
-      coin.rotation.z = -0.25
+      coin.rotation.z = -0.15
       break
     }
-    case "mushroom":
-      g.add(mushroomGroup(1.35, 3))
-      g.position.y -= 0.12
+    case "mushroom": {
+      // held by the stem
+      const m = mushroomGroup(1.3, 3)
+      m.position.y = -0.1
+      g.add(m)
       break
+    }
     case "candle": {
-      add(g, new THREE.CylinderGeometry(0.075, 0.075, 0.32, 24), new THREE.MeshPhysicalMaterial({ color: "#fdf6e3", roughness: 0.5, sheen: 0.5 }))
-      add(g, new THREE.TorusGeometry(0.07, 0.02, 8, 24), new THREE.MeshPhysicalMaterial({ color: "#fdf6e3", roughness: 0.4 }), 0, 0.15, 0).rotation.x = Math.PI / 2
-      add(g, new THREE.CylinderGeometry(0.17, 0.19, 0.04, 32), new THREE.MeshStandardMaterial({ color: "#b87333", metalness: 0.8, roughness: 0.3 }), 0, -0.17, 0)
-      const flame = add(g, new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshStandardMaterial({ color: "#ffd166", emissive: "#ff9f1c", emissiveIntensity: 8 }), 0, 0.23, 0)
+      // a chamberstick resting on the palm
+      add(g, new THREE.CylinderGeometry(0.17, 0.19, 0.035, 32), new THREE.MeshStandardMaterial({ color: "#b87333", metalness: 0.8, roughness: 0.3 }), 0, 0.13, 0)
+      const ring = add(g, new THREE.TorusGeometry(0.045, 0.012, 8, 20), new THREE.MeshStandardMaterial({ color: "#b87333", metalness: 0.8, roughness: 0.3 }), 0.2, 0.13, 0)
+      ring.rotation.y = Math.PI / 2
+      add(g, new THREE.CylinderGeometry(0.075, 0.075, 0.32, 24), new THREE.MeshPhysicalMaterial({ color: "#fdf6e3", roughness: 0.5, sheen: 0.5 }), 0, 0.31, 0)
+      add(g, new THREE.TorusGeometry(0.07, 0.02, 8, 24), new THREE.MeshPhysicalMaterial({ color: "#fdf6e3", roughness: 0.4 }), 0, 0.46, 0).rotation.x = Math.PI / 2
+      add(g, new THREE.CylinderGeometry(0.006, 0.006, 0.04, 6), plain("#2b1d14"), 0, 0.49, 0)
+      const flame = add(g, new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshStandardMaterial({ color: "#ffd166", emissive: "#ff9f1c", emissiveIntensity: 8 }), 0, 0.54, 0)
       flame.scale.set(0.8, 1.7, 0.8)
       flame.castShadow = false
       const light = new THREE.PointLight("#ffb347", 2.2, 3, 1.5)
-      light.position.y = 0.26
+      light.position.y = 0.56
       g.add(light)
       glows.push({ light, base: 2.2 })
       break
     }
   }
-  return g
+  return { item: g, swing }
 }
 
 // ---- the scene --------------------------------------------------------------------------------
@@ -335,12 +405,14 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
     starLayers.push(pts)
   }
   if (t.moon) {
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture("rgba(255,244,200,0.5)", "rgba(255,244,200,0)"), depthWrite: false, fog: false }))
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture("rgba(255,244,200,0.45)", "rgba(255,244,200,0)"), depthWrite: false, fog: false }))
     halo.position.set(2.7, 4.5, -8.2)
     halo.scale.setScalar(3)
     scene.add(halo)
-    add(scene, new THREE.SphereGeometry(0.45, 48, 24), new THREE.MeshStandardMaterial({ color: "#fdf0c4", emissive: "#fdf0c4", emissiveIntensity: 1.4, fog: false }), 2.7, 4.5, -8)
-    add(scene, new THREE.SphereGeometry(0.43, 48, 24), new THREE.MeshBasicMaterial({ color: t.sky[0], fog: false }), 2.93, 4.62, -7.85)
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: crescentTexture(), depthWrite: false, fog: false, color: new THREE.Color(1.6, 1.55, 1.3) }))
+    moon.position.set(2.7, 4.5, -8.1)
+    moon.scale.setScalar(1.15)
+    scene.add(moon)
   }
 
   // Ground: a soft hill, grass, flowers, pebbles, mushrooms.
@@ -463,22 +535,29 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
   g.add(buckle)
   add(g, new THREE.SphereGeometry(0.032, 16, 10), gold, 0, 0.34, 0.655).scale.z = 0.6
 
-  // Arms: sleeves with fur cuffs, mittens with thumbs. The right hand holds the item.
+  // Arms: sleeves with fur cuffs and mittens. The right fist is the grip the item hangs from or
+  // passes through; its thumb closes in front.
+  // a lantern is held up so it hangs clear of the grass
+  const grip = t.item === "lantern" ? new THREE.Vector3(0.86, 0.95, 0.44) : new THREE.Vector3(0.8, 0.62, 0.42)
   for (const side of [-1, 1]) {
+    const hand = side === 1 ? grip : new THREE.Vector3(-0.78, 0.6, 0.38)
     const sleeve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.36, 1.02, 0.02),
       new THREE.Vector3(side * 0.6, 0.92, 0.12),
-      new THREE.Vector3(side * 0.72, 0.72, 0.28),
+      new THREE.Vector3(hand.x - side * 0.07, hand.y + 0.1, hand.z - 0.1),
     ])
     add(g, new THREE.TubeGeometry(sleeve, 24, 0.13, 20, false), coatMat)
-    const cuff = add(g, displace(new THREE.TorusGeometry(0.12, 0.055, 14, 32), (p) => 0.012 * noise(p.x * 30, p.y * 30, p.z * 30)), furMat, side * 0.73, 0.7, 0.3)
-    cuff.lookAt(side * 0.9, 0.5, 0.5)
-    const mitten = add(g, new THREE.SphereGeometry(0.12, 24, 16), mittenMat, side * 0.78, 0.6, 0.38)
-    mitten.scale.set(1, 1.1, 0.9)
-    add(g, new THREE.SphereGeometry(0.05, 16, 10), mittenMat, side * 0.7, 0.66, 0.46)
+    const cuff = add(g, displace(new THREE.TorusGeometry(0.12, 0.055, 14, 32), (p) => 0.012 * noise(p.x * 30, p.y * 30, p.z * 30)), furMat, hand.x - side * 0.06, hand.y + 0.09, hand.z - 0.08)
+    cuff.lookAt(hand.x + side * 0.2, hand.y - 0.2, hand.z + 0.2)
+    const mitten = add(g, new THREE.SphereGeometry(0.12, 24, 16), mittenMat, hand.x, hand.y, hand.z)
+    mitten.scale.set(1, 1.05, 0.95)
+    const thumb = add(g, new THREE.SphereGeometry(0.05, 16, 10), mittenMat, hand.x - side * 0.05, hand.y + 0.05, hand.z + 0.1)
+    thumb.scale.set(1, 0.8, 1.1)
   }
-  const held = buildItem(t, glows)
-  held.position.set(0.86, 0.6, 0.48)
+  const { item: heldItem, swing } = buildItem(t, glows)
+  const held = new THREE.Group()
+  held.position.copy(grip)
+  held.add(heldItem)
   g.add(held)
 
   // Head: ears, face, cheeks, nose, eyes with lids, brows.
@@ -583,7 +662,7 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
     g.position.y = Math.sin(time * 1.8) * 0.02
     g.rotation.z = Math.sin(time * 1.1) * 0.012
     beard.rotation.z = Math.sin(time * 1.6 + 0.6) * 0.012
-    held.rotation.z = Math.sin(time * 1.3) * 0.06
+    held.rotation.z = Math.sin(time * 1.3) * swing
     for (const glow of glows) glow.light.intensity = glow.base * (1 + Math.sin(time * 13) * 0.08 + Math.sin(time * 7.7) * 0.06)
     const phase = time % 4.3 // a blink every few seconds
     const blink = phase < 0.16 ? Math.sin((phase / 0.16) * Math.PI) : 0
