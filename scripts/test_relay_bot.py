@@ -172,6 +172,36 @@ class FindPaymentTest(unittest.TestCase):
         self.assertEqual(r.calls[0][1:3], ("Confirm", [3, "00", 105, "ab", 4]))
         self.assertEqual(relay_bot.settle_wall_once(r, A(), tried), 0)  # not sent twice
 
+    def test_btcpay_settles_confirmed_invoices(self):
+        import json as _json
+        inv = {"id": 9, "address": self.ADDR, "sats": 2001, "after": 100, "deadline": 112, "confirmations": 2, "status": "open"}
+
+        def esplora(path):
+            if "/address/" in path:
+                return _json.dumps([self.tx("paid", 104, [(self.ADDR, 2001)])])
+            return "00" if path.endswith("/hex") else '{"merkle":["cd"],"pos":1}'
+        relay_bot.esplora = esplora
+
+        class R:
+            conf = 1
+            calls = []
+            def qeval_string(self, pkg, expr):
+                return _json.dumps([inv])
+            def confirmations(self, h, bh):
+                return self.conf
+            def call(self, *a):
+                self.calls.append(a)
+                return 1
+
+        class A:
+            btcpay = "gno.land/r/x/btcpay"
+
+        r, tried = R(), set()
+        self.assertEqual(relay_bot.settle_btcpay_once(r, A(), tried), 0)  # the invoice wants 2 confirmations
+        r.conf = 2
+        self.assertEqual(relay_bot.settle_btcpay_once(r, A(), tried), 1)
+        self.assertEqual(r.calls[0][1:3], ("Pay", [9, "00", 104, "cd", 1]))
+
     def test_ignores_unconfirmed(self):
         self.assertIsNone(self.run_find([self.tx("mempool", 0, [(self.ADDR, 5001)], confirmed=False)]))
 

@@ -13,6 +13,8 @@
 #   SWAP=                 swap realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   WALL=                 Bitcoin wall realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   HUB=                  front-page realm path under gno.land/r/<addr>/ (needs SWAP and WALL; not deployed when empty)
+#   PAY=                  btcpay invoices realm path under gno.land/r/<addr>/ (not deployed when empty)
+#   NAMES=                btcnames example realm path under gno.land/r/<addr>/ (needs PAY; not deployed when empty)
 #   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
 #   GNOKEY, REMOTE, CHAINID
 # Test files are not deployed (they hold large fixtures and would cost storage deposit).
@@ -39,6 +41,10 @@ W_PATH=""
 [ -n "${WALL:-}" ] && W_PATH="gno.land/r/$ADDR/$WALL"
 H_PATH=""
 [ -n "${HUB:-}" ] && H_PATH="gno.land/r/$ADDR/$HUB"
+PAY_PATH=""
+[ -n "${PAY:-}" ] && PAY_PATH="gno.land/r/$ADDR/$PAY"
+N_PATH=""
+[ -n "${NAMES:-}" ] && N_PATH="gno.land/r/$ADDR/$NAMES"
 echo "Deploying as $ADDR for bitcoin $NETWORK"
 echo "  $P_PATH"
 echo "  $R_PATH"
@@ -61,12 +67,16 @@ fi
 [ -n "$S_PATH" ] && copy_pkg "$ROOT/gno/r/btcswap" "$BUILD/btcswap"
 [ -n "$W_PATH" ] && copy_pkg "$ROOT/gno/r/btcwall" "$BUILD/btcwall"
 [ -n "$H_PATH" ] && copy_pkg "$ROOT/gno/r/realmtap" "$BUILD/realmtap"
+[ -n "$PAY_PATH" ] && copy_pkg "$ROOT/gno/r/btcpay" "$BUILD/btcpay"
+[ -n "$N_PATH" ] && copy_pkg "$ROOT/gno/r/btcnames" "$BUILD/btcnames"
 for f in "$BUILD"/*/*; do
   sed -i.bak -e "s#gno.land/p/realmtap/btcspv#$P_PATH#g" \
     -e "s#gno.land/r/realmtap/btcrelay#$R_PATH#g" \
     -e "s#gno.land/r/realmtap/btcswap#${S_PATH:-gno.land/r/realmtap/btcswap}#g" \
     -e "s#gno.land/r/realmtap/btcwall#${W_PATH:-gno.land/r/realmtap/btcwall}#g" \
-    -e "s#gno.land/r/realmtap/realmtap#${H_PATH:-gno.land/r/realmtap/realmtap}#g" "$f"
+    -e "s#gno.land/r/realmtap/realmtap#${H_PATH:-gno.land/r/realmtap/realmtap}#g" \
+    -e "s#gno.land/r/realmtap/btcpay#${PAY_PATH:-gno.land/r/realmtap/btcpay}#g" \
+    -e "s#gno.land/r/realmtap/btcnames#${N_PATH:-gno.land/r/realmtap/btcnames}#g" "$f"
 done
 for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
 
@@ -120,10 +130,18 @@ if [ -n "$W_PATH" ]; then
   exists "$W_PATH" && echo "== $W_PATH already deployed" || { deploy "$BUILD/btcwall" "$W_PATH"; sleep 6; }
 fi
 if [ -n "$H_PATH" ]; then
-  exists "$H_PATH" && echo "== $H_PATH already deployed" || deploy "$BUILD/realmtap" "$H_PATH"
+  exists "$H_PATH" && echo "== $H_PATH already deployed" || { deploy "$BUILD/realmtap" "$H_PATH"; sleep 6; }
+fi
+if [ -n "$PAY_PATH" ]; then
+  exists "$PAY_PATH" && echo "== $PAY_PATH already deployed" || { deploy "$BUILD/btcpay" "$PAY_PATH"; sleep 6; }
+fi
+if [ -n "$N_PATH" ]; then
+  exists "$N_PATH" && echo "== $N_PATH already deployed" || deploy "$BUILD/btcnames" "$N_PATH"
 fi
 echo "Done. Relay: https://onyx.testnets.gno.land/r/$ADDR/${REALM:-btcrelay}"
 [ -n "$S_PATH" ] && echo "      Swap:  https://onyx.testnets.gno.land/r/$ADDR/$SWAP"
 [ -n "$W_PATH" ] && echo "      Wall:  https://onyx.testnets.gno.land/r/$ADDR/$WALL"
 [ -n "$H_PATH" ] && echo "      Home:  https://onyx.testnets.gno.land/r/$ADDR/$HUB"
+[ -n "$PAY_PATH" ] && echo "      Pay:   https://onyx.testnets.gno.land/r/$ADDR/$PAY"
+[ -n "$N_PATH" ] && echo "      Names: https://onyx.testnets.gno.land/r/$ADDR/$NAMES"
 exit 0
