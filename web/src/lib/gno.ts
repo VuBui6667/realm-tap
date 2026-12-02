@@ -1,0 +1,43 @@
+import { CONFIG } from "@/lib/config"
+
+// vm/qeval runs a read-only expression in a realm and returns the printed result.
+async function qevalText(pkg: string, expr: string): Promise<string> {
+  const body = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "abci_query",
+    params: { path: "vm/qeval", data: btoa(`${pkg}.${expr}`) },
+  }
+  const response = await fetch(CONFIG.rpc, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`Gno RPC answered ${response.status}`)
+  const json = await response.json()
+  const result = json?.result?.response?.ResponseBase
+  if (!result || result.Error) throw new Error(`query ${expr} failed`)
+  return new TextDecoder().decode(Uint8Array.from(atob(result.Data), (c) => c.charCodeAt(0)))
+}
+
+/** For realm functions that return a JSON string: ("{...}" string) */
+export async function qevalJSON<T>(pkg: string, expr: string): Promise<T> {
+  const text = await qevalText(pkg, expr)
+  const match = text.match(/^\("([\s\S]*)" string\)\s*$/)
+  if (!match) throw new Error(`unexpected reply to ${expr}`)
+  return JSON.parse(JSON.parse(`"${match[1]}"`)) as T
+}
+
+/** For realm functions that return a uint64: (12 uint64) */
+export async function qevalUint(pkg: string, expr: string): Promise<number> {
+  const text = await qevalText(pkg, expr)
+  const match = text.match(/\((\d+) uint64\)/)
+  if (!match) throw new Error(`unexpected reply to ${expr}`)
+  return Number(match[1])
+}
+
+/** For realm functions that return several uint64 values: (1 uint64)\n(2 uint64) */
+export async function qevalUints(pkg: string, expr: string): Promise<number[]> {
+  const text = await qevalText(pkg, expr)
+  return [...text.matchAll(/\((\d+) uint64\)/g)].map((m) => Number(m[1]))
+}

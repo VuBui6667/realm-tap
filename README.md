@@ -21,7 +21,7 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| Web app | `web/` (static; see [Run the web app](#run-the-web-app)) |
+| Web app | `web/` (React + shadcn/ui, builds to a static site; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`; the testnet4 bot also settles
 swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
@@ -105,7 +105,7 @@ gno/p/btcspv/            light-client package (+ tests on real data)
 gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/testnet4.gno.txt
 gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
-web/                     static web app (Onyx RPC + mempool.space + Adena)
+web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
 scripts/*                fixture generators, batch relayer, local end-to-end run
@@ -140,11 +140,18 @@ initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, henc
 ## Run the web app
 
 ```bash
-python3 -m http.server 8765 --directory web     # then open http://localhost:8765
+cd web && npm install
+npm run dev            # http://localhost:5173
+npm run build          # static site in web/dist (relative paths: any static host works)
 ```
 
-It reads the realms straight from the Onyx RPC and watches payments on mempool.space, both from
-the browser (no backend). Point it elsewhere with URL parameters, e.g.
+Screens: Market (order book, the Bitcoin blocks the relay has verified, buy panel), Sell, an order's
+pay / confirm / settled pages, My orders, Relay (testnet4 and mainnet) and How it works. It reads the
+realms straight from the Onyx RPC and watches payments on mempool.space, both from the browser (no
+backend). The UI is built from shadcn/ui components on the palette in `web/src/theme.css`;
+`npm run build:canvas` bundles the same components for the design canvas.
+
+Point it elsewhere with URL parameters, e.g.
 `?rpc=http://127.0.0.1:26657&chain=dev&ns=<g1addr>`. Signing uses the Adena wallet.
 
 ## Status and next steps

@@ -1,0 +1,32 @@
+/* The shadcn/ui kit for the design canvas: theme + utilities, no global preflight,
+   so the artboards' own markup keeps its styles. Components get a scoped reset. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "../theme.css";
+@source "../components";
+@source "../../../.canvas";
+
+@layer base {
+  [data-slot], [data-slot] *, [data-slot]::before, [data-slot]::after,
+  [data-slot] *::before, [data-slot] *::after {
+    box-sizing: border-box;
+    border: 0 solid var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  button[data-slot], input[data-slot], [data-slot] button, [data-slot] input {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    margin: 0;
+    background: transparent;
+  }
+  button[data-slot], [data-slot] button { cursor: pointer; }
+  table[data-slot] { border-collapse: collapse; text-indent: 0; }
+  [data-slot] :where(h1, h2, h3, p, dl, dd, ol, ul) { margin: 0; }
+  [data-slot] :where(ol, ul) { list-style: none; padding: 0; }
+  [data-slot] :where(a), a[data-slot] { color: inherit; text-decoration: none; }
+  [data-slot] :where(svg) { display: block; vertical-align: middle; }
+  [data-slot="table-head"] { text-align: left; }
+}

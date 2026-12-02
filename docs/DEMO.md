@@ -9,7 +9,7 @@ in between. Record at 1080p; speed up the waits.
   https://faucet.gno.land (Onyx).
 - A Bitcoin testnet4 wallet with some tBTC from a testnet4 faucet, and a **fresh receive
   address** in a second wallet (or account) for the seller.
-- `python3 -m http.server 8765 --directory web`, open http://localhost:8765.
+- `cd web && npm install && npm run dev`, open http://localhost:5173.
 - The testnet4 relay bot running (`scripts/relay_bot.py --network testnet4 ... --swap ...`),
   visible in a terminal.
 

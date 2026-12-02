@@ -1,0 +1,36 @@
+import { useEffect, useState } from "react"
+
+export type Route =
+  | { page: "market"; sell: boolean }
+  | { page: "order"; id: number }
+  | { page: "orders" }
+  | { page: "relay" }
+  | { page: "how"; section?: string }
+
+// Hash routes keep the build a plain static site: #/, #/sell, #/order/12, #/orders, #/relay, #/how
+export function parseRoute(hash: string): Route {
+  const path = hash.replace(/^#\/?/, "")
+  const [head, arg] = path.split("/")
+  if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
+  if (head === "orders") return { page: "orders" }
+  if (head === "relay") return { page: "relay" }
+  if (head === "how") return { page: "how", section: arg }
+  return { page: "market", sell: head === "sell" }
+}
+
+export function useRoute(): Route {
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const onChange = () => {
+      setHash(window.location.hash)
+      window.scrollTo({ top: 0 })
+    }
+    window.addEventListener("hashchange", onChange)
+    return () => window.removeEventListener("hashchange", onChange)
+  }, [])
+  return parseRoute(hash)
+}
+
+export const go = (to: string) => {
+  window.location.hash = to
+}
