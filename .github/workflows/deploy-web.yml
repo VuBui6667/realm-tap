@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # Pinned: the gnome renders need Playwright's Chromium, which doesn't support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
