@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Deploy btcspv, btcrelay and (optionally) btcswap to Gno.land Onyx under the
+# key's address namespace.
+#
+# Usage: scripts/deploy_onyx.sh KEY_NAME [GNOKEY_HOME]
+#   gnokey prompts for the key password for each transaction.
+#   Set GNOKEY_EMPTY_PASSWORD=1 if the key has no password.
+#
+# Packages and realms cannot be replaced once deployed, so new versions go to
+# new paths. Environment:
+#   SPV=btcspv            package path under gno.land/p/<addr>/
+#   REALM=btcrelay        relay path under gno.land/r/<addr>/
+#   SWAP=                 swap realm path under gno.land/r/<addr>/ (not deployed when empty)
+#   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
+#   GNOKEY, REMOTE, CHAINID
+# Test files are not deployed (they hold large fixtures and would cost storage deposit).
+set -euo pipefail
+
+KEY="${1:?key name required}"
+HOME_DIR="${2:-}"
+GNOKEY="${GNOKEY:-gnokey}"
+REMOTE="${REMOTE:-https://rpc.onyx.testnets.gno.land:443}"
+CHAINID="${CHAINID:-onyx-1}"
+NETWORK="${NETWORK:-mainnet}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+home_args=()
+[ -n "$HOME_DIR" ] && home_args=(-home "$HOME_DIR")
+
+ADDR="$("$GNOKEY" list ${home_args[@]+"${home_args[@]}"} | sed -n "s/.* $KEY (local) - addr: \(g1[a-z0-9]*\).*/\1/p" | head -1)"
+[ -n "$ADDR" ] || { echo "key $KEY not found" >&2; exit 1; }
+P_PATH="gno.land/p/$ADDR/${SPV:-btcspv}"
+R_PATH="gno.land/r/$ADDR/${REALM:-btcrelay}"
+S_PATH=""
+[ -n "${SWAP:-}" ] && S_PATH="gno.land/r/$ADDR/$SWAP"
+echo "Deploying as $ADDR for bitcoin $NETWORK"
+echo "  $P_PATH"
+echo "  $R_PATH"
+[ -n "$S_PATH" ] && echo "  $S_PATH"
+
+BUILD="$(mktemp -d)"
+copy_pkg() { # src dst: copy non-test .gno files and gnomod.toml
+  mkdir -p "$2"
+  for f in "$1"/*.gno "$1"/gnomod.toml; do
+    case "$f" in *_test.gno) ;; *) cp "$f" "$2/" ;; esac
+  done
+}
+copy_pkg "$ROOT/gno/p/btcspv" "$BUILD/btcspv"
+copy_pkg "$ROOT/gno/r/btcrelay" "$BUILD/btcrelay"
+if [ "$NETWORK" != "mainnet" ]; then
+  cfg="$ROOT/gno/r/btcrelay/networks/$NETWORK.gno.txt"
+  [ -f "$cfg" ] || { echo "no relay config for network $NETWORK" >&2; exit 1; }
+  cp "$cfg" "$BUILD/btcrelay/network.gno"
+fi
+[ -n "$S_PATH" ] && copy_pkg "$ROOT/gno/r/btcswap" "$BUILD/btcswap"
+for f in "$BUILD"/*/*; do
+  sed -i.bak -e "s#gno.land/p/orangetap/btcspv#$P_PATH#g" \
+    -e "s#gno.land/r/orangetap/btcrelay#$R_PATH#g" \
+    -e "s#gno.land/r/orangetap/btcswap#${S_PATH:-gno.land/r/orangetap/btcswap}#g" "$f"
+done
+for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
+
+pw_args=()
+if [ "${GNOKEY_EMPTY_PASSWORD:-}" = "1" ]; then
+  pw_args=(-insecure-password-stdin)
+fi
+
+deploy() {
+  # A transaction signed right after the previous one can carry a stale
+  # account sequence ("unauthorized"); retry a few times after a pause.
+  local out attempt
+  for attempt in 1 2 3; do
+    out="$(deploy_once "$@" 2>&1)" || true
+    echo "$out" | grep -vE '^\s+[0-9]+\s' | grep -E '^== |OK!|GAS USED|STORAGE DELTA|TX HASH|HEIGHT|Data: [a-z]' || true
+    [[ "$out" == *"OK!"* ]] && return 0
+    [[ "$out" == *"nauthorized"* ]] || return 1
+    sleep 8
+  done
+  return 1
+}
+
+deploy_once() {
+  local dir="$1" path="$2"
+  echo "== addpkg $path"
+  if [ ${#pw_args[@]} -gt 0 ]; then
+    echo "" | "$GNOKEY" maketx addpkg -pkgdir "$dir" -pkgpath "$path" \
+      -gas-wanted 300000000 -gas-fee 300000ugnot -max-deposit 30000000ugnot \
+      -broadcast -chainid "$CHAINID" -remote "$REMOTE" ${home_args[@]+"${home_args[@]}"} "${pw_args[@]}" "$KEY"
+  else
+    "$GNOKEY" maketx addpkg -pkgdir "$dir" -pkgpath "$path" \
+      -gas-wanted 300000000 -gas-fee 300000ugnot -max-deposit 30000000ugnot \
+      -broadcast -chainid "$CHAINID" -remote "$REMOTE" ${home_args[@]+"${home_args[@]}"} "$KEY"
+  fi
+}
+
+exists() {
+  local out
+  out="$("$GNOKEY" query vm/qfile -data "$1" -remote "$REMOTE" 2>/dev/null || true)"
+  [[ "$out" == *"data: "*".gno"* ]]
+}
+
+# Skip a package that is already on chain (makes the script re-runnable).
+# Wait a few blocks between transactions so the account sequence is current.
+exists "$P_PATH" && echo "== $P_PATH already deployed" || { deploy "$BUILD/btcspv" "$P_PATH"; sleep 6; }
+exists "$R_PATH" && echo "== $R_PATH already deployed" || { deploy "$BUILD/btcrelay" "$R_PATH"; sleep 6; }
+if [ -n "$S_PATH" ]; then
+  exists "$S_PATH" && echo "== $S_PATH already deployed" || deploy "$BUILD/btcswap" "$S_PATH"
+fi
+echo "Done. Relay: https://onyx.testnets.gno.land/r/$ADDR/${REALM:-btcrelay}"
+[ -n "$S_PATH" ] && echo "      Swap:  https://onyx.testnets.gno.land/r/$ADDR/$SWAP"
+exit 0

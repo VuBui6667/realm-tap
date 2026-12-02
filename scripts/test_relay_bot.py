@@ -1,0 +1,132 @@
+"""Unit tests for the relay bot's sync logic, with fake chain and fake relay.
+
+Run: python3 -m unittest scripts/test_relay_bot.py   (from the project root)
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(__file__))
+import relay_bot  # noqa: E402
+
+
+class FakeRelay:
+    def __init__(self, blocks):
+        self.blocks = dict(blocks)  # height -> hash
+        self.calls = []
+
+    def window(self):
+        return min(self.blocks), max(self.blocks)
+
+    def has(self, h, block_hash):
+        return self.blocks.get(h) == block_hash
+
+    def submit(self, parent, headers):
+        self.calls.append((parent, list(headers)))
+        for i, hdr in enumerate(headers):
+            self.blocks[parent + 1 + i] = hdr  # fake: "header" is the hash itself
+        for h in [h for h in self.blocks if h > parent + len(headers)]:
+            del self.blocks[h]
+        return 1_000_000
+
+
+class Args:
+    batch = 3
+
+
+class SyncTest(unittest.TestCase):
+    def run_sync(self, relay_blocks, chain):
+        relay = FakeRelay(relay_blocks)
+        relay_bot.btc_tip_height = lambda: max(chain)
+        relay_bot.btc_hash_at = lambda h: chain[h]
+        relay_bot.btc_header = lambda block_hash: block_hash
+        sent = relay_bot.sync_once(relay, Args())
+        return relay, sent
+
+    def test_extends_in_batches(self):
+        chain = {h: f"a{h}" for h in range(100, 108)}
+        relay, sent = self.run_sync({h: f"a{h}" for h in range(100, 101)}, chain)
+        self.assertEqual(sent, 7)
+        self.assertEqual([c[0] for c in relay.calls], [100, 103, 106])
+        self.assertEqual(relay.blocks, chain)
+
+    def test_up_to_date_sends_nothing(self):
+        chain = {h: f"a{h}" for h in range(100, 105)}
+        relay, sent = self.run_sync(chain, chain)
+        self.assertEqual(sent, 0)
+        self.assertEqual(relay.calls, [])
+
+    def test_reorg_resubmits_from_fork_point(self):
+        relay_blocks = {100: "a100", 101: "a101", 102: "x102", 103: "x103"}  # stale branch
+        chain = {100: "a100", 101: "a101", 102: "b102", 103: "b103", 104: "b104"}
+        relay, sent = self.run_sync(relay_blocks, chain)
+        self.assertEqual(relay.calls[0][0], 101)  # parent = last common block
+        self.assertEqual(relay.blocks, chain)
+        self.assertEqual(sent, 3)
+
+    def test_no_common_block(self):
+        relay, sent = self.run_sync({100: "x100", 101: "x101"}, {100: "a100", 101: "a101", 102: "a102"})
+        self.assertEqual(sent, 0)
+        self.assertEqual(relay.calls, [])
+
+    def test_find_fork_point(self):
+        f = relay_bot.find_fork_point(10, 15, lambda h, x: h <= 12, lambda h: "")
+        self.assertEqual(f, 12)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class FindPaymentTest(unittest.TestCase):
+    ADDR = "tb1qexample"
+
+    def order(self):
+        return {"id": 7, "btc_address": self.ADDR,
+                "reservation": {"sats": 5001, "after": 100, "deadline": 112, "buyer": "g1buyer"}}
+
+    def run_find(self, txs):
+        import json as _json
+        relay_bot.esplora = lambda path: _json.dumps(txs)
+        return relay_bot.find_payment(self.order())
+
+    def tx(self, txid, height, outs, confirmed=True):
+        return {"txid": txid, "status": {"confirmed": confirmed, "block_height": height, "block_hash": f"h{height}"},
+                "vout": [{"scriptpubkey_address": a, "value": v} for a, v in outs]}
+
+    def test_finds_exact_payment_in_window(self):
+        txs = [self.tx("wrongamount", 105, [(self.ADDR, 5000)]),
+               self.tx("toolate", 113, [(self.ADDR, 5001)]),
+               self.tx("tooearly", 100, [(self.ADDR, 5001)]),
+               self.tx("good", 106, [(self.ADDR, 3000), (self.ADDR, 2001), ("other", 9)])]
+        self.assertEqual(self.run_find(txs), ("good", 106, "h106"))
+
+    def test_settle_asks_relay_for_confirmations(self):
+        import json as _json
+        order = self.order()
+        relay_bot.esplora = lambda path: _json.dumps([self.tx("good", 110, [(self.ADDR, 5001)])])
+
+        class R:
+            conf = 1
+            calls = []
+            def qeval_string(self, pkg, expr):
+                return _json.dumps({"min_confirmations": 2} if expr.startswith("Config") else [order])
+            def confirmations(self, h, bh):
+                return self.conf
+            def call(self, *a):
+                self.calls.append(a)
+                return 1
+
+        class A:
+            swap = "gno.land/r/x/btcswap"
+
+        r, tried = R(), set()
+        self.assertEqual(relay_bot.settle_once(r, A(), tried), 0)  # 1 of 2 confirmations by work
+        relay_bot.esplora = lambda path: (_json.dumps([self.tx("good", 110, [(self.ADDR, 5001)])])
+                                          if "/address/" in path else ("00" if path.endswith("/hex") else '{"merkle":[],"pos":0}'))
+        r.conf = 2
+        self.assertEqual(relay_bot.settle_once(r, A(), tried), 1)
+        self.assertEqual(r.calls[0][1], "Claim")
+
+    def test_ignores_unconfirmed(self):
+        self.assertIsNone(self.run_find([self.tx("mempool", 0, [(self.ADDR, 5001)], confirmed=False)]))

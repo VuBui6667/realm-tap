@@ -1,0 +1,150 @@
+# Orange Tap
+
+**Trade GNOT for bitcoin with no custodian, bridge or oracle.** A Bitcoin light client written
+in Gno verifies Bitcoin's proof-of-work inside a Gno.land realm, so a realm can release GNOT
+the moment a real Bitcoin payment is proven — and any other realm can accept bitcoin the same way.
+
+Built for the Gnome Tavern hackathon (Gno.land, December 2026).
+
+## Live on Gno.land Onyx (testnet)
+
+| What | Link |
+|---|---|
+| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v2) |
+| Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
+| Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
+| Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
+| Web app | `web/` (static; see [Run the web app](#run-the-web-app)) |
+
+Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`; the testnet4 bot also settles
+swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without `/v2` predate the
+security-review fixes and are deprecated.)
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant S as Seller
+    participant B as Buyer
+    participant W as btcswap realm
+    participant R as btcrelay realm
+    participant BTC as Bitcoin
+    participant Bot as Relay bot
+    S->>W: CreateOrder(price in sats, fresh tb1/bc1 address) + lock GNOT
+    B->>W: Reserve(order) + 1% deposit
+    W-->>B: pay exactly N sats, in blocks (tip, tip+12]
+    B->>BTC: pay N sats to the seller's address (any wallet)
+    loop every Bitcoin block
+        Bot->>R: SubmitHeaders (realm checks PoW, difficulty, timestamps, chain work)
+    end
+    Bot->>W: Claim(raw tx, height, Merkle proof) — anyone may do this
+    W->>W: parse tx, exact amount to seller's script, txid never used
+    W->>R: VerifyTx(txid, height, proof, 6 confirmations)
+    R-->>W: true
+    W->>B: GNOT + deposit (always to the reserving buyer)
+```
+
+- **`p/btcspv`** — pure Gno: block headers, proof-of-work, nBits ↔ target, chain work, Bitcoin
+  Core's `GetNextWorkRequired` for mainnet and testnet4 (BIP94, 20-minute rule, time-warp
+  limit), Merkle proofs (CVE-2012-2459 and 64-byte-tx defenses), raw transaction parsing
+  (legacy + segwit, txid), bech32/bech32m address → output script.
+- **`r/btcrelay`** — the best Bitcoin header chain from a hard-coded checkpoint: every header is
+  checked; heaviest chain wins; reorgs up to 200 blocks; last `keepWindow` blocks kept, older ones
+  deleted (refunding storage). Answers `Tip`, `Window`, `Confirmations`, `VerifyTx`, `Status`.
+- **`r/btcswap`** — the order book. Deadlines are Bitcoin block heights read from the relay.
+  The exact amount (price + n sats on the n-th reservation) binds a payment to one reservation,
+  so buyers pay from any wallet — no OP_RETURN needed.
+- **`r/btcinvoice`** — a ~100-line example: any realm can accept bitcoin with
+  `btcspv.ParseTx` + `btcrelay.VerifyTx` and expose `IsPaid(id)`.
+
+Security model, trust assumptions and known limits: [SECURITY.md](SECURITY.md). An independent
+review found one critical issue (cheap testnet4 confirmations, now counted by work) and eight
+lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERING_LOG.md).
+
+## Verified against real Bitcoin data
+
+| Check | Data |
+|---|---|
+| Header hash, PoW, retarget to `1701f0a3` computed exactly | mainnet blocks 975744–977769 |
+| `RequiredBits` predicts every block's nBits | 2,117 consecutive testnet4 blocks (>1,000 min-difficulty, one BIP94 retarget) |
+| txid, outputs, addresses, Merkle proof | 4 real transactions (coinbase, legacy, P2WPKH, Taproot), block 977780 |
+| Full swap settled by a real payment | mainnet tx `786b63ff…ffec7` (176,301,027 sats), local chain |
+| Full testnet4 swap, payment mined after the reservation | testnet4 tx `7f59609f…e441b` (6,904,200 sats, block 164286): claim refused at 4 confirmations, accepted at 6; buyer received 5 GNOT + 1 GNOT deposit |
+| Fixed testnet4 relay refuses fake depth | same payment, followed only by min-difficulty blocks: 0 confirmations by work (a height count says 6), claim refused |
+| Real Bitcoin reorg followed | testnet4 reorganized blocks 164275–164284; the bot found the fork point 164274 and the relay accepted the heavier branch (local chain) |
+| Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
+
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice` — 30 tests;
+`scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
+testnet4 headers); `python3 -m unittest scripts/test_relay_bot.py` — 8 tests for the bot.
+
+## Cost on Onyx
+
+| Operation | Gas |
+|---|---|
+| Relay one header (extending the tip) | ~16.5 M (≈0.017 GNOT) |
+| Relay a batch of 100 headers | ~230–330 M |
+| CreateOrder / Reserve / Claim | ~16 M / ~9 M / ~24 M |
+
+Storage is ~3.1 KB per stored header, refunded when the block is pruned, so a relay at steady
+state costs only gas (≈2.5 GNOT/day for one block per transaction). The per-transaction
+profile and the three storage layouts that got here are in
+[docs/ENGINEERING_LOG.md](docs/ENGINEERING_LOG.md).
+
+## Repository
+
+```
+gno/p/btcspv/            light-client package (+ tests on real data)
+gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/testnet4.gno.txt
+gno/r/btcswap/           GNOT <-> BTC order book
+gno/r/btcinvoice/        integration example
+web/                     static web app (Onyx RPC + mempool.space + Adena)
+scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
+scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
+scripts/*                fixture generators, batch relayer, local end-to-end run
+docs/                    engineering log, demo script
+```
+
+## Run the tests
+
+```bash
+git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
+(cd ../gno/gnovm && go install ./cmd/gno)
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice
+```
+
+Build `gnokey` from the same `chain/mainnet` tag; a build from `chain/onyx` gets
+`tx decode error` from current Onyx nodes.
+
+## Deploy your own (Onyx)
+
+```bash
+gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
+NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v2 \
+  GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey
+python3 scripts/relay_bot.py --network testnet4 --key mykey \
+  --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v2
+```
+
+Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GNOT refundable,
+initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, hence
+`testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths.
+
+## Run the web app
+
+```bash
+python3 -m http.server 8765 --directory web     # then open http://localhost:8765
+```
+
+It reads the realms straight from the Onyx RPC and watches payments on mempool.space, both from
+the browser (no backend). Point it elsewhere with URL parameters, e.g.
+`?rpc=http://127.0.0.1:26657&chain=dev&ns=<g1addr>`. Signing uses the Adena wallet.
+
+## Status and next steps
+
+- Hackathon code: tested, internally reviewed, not audited.
+- Mainnet (`gnoland-1`) deployment and a mainnet swap after the hackathon, with order caps.
+- Longer pruning windows once storage per header drops further (several headers per tree node).
+- Help other realms accept bitcoin: `btcinvoice` is the template.
+
+License: MIT.

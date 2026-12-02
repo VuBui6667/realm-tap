@@ -1,0 +1,31 @@
+package btcrelay
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// Run with scripts/test_testnet4.sh (swaps in the testnet4 network config).
+func TestTestnet4WorkConfirmations(cur realm, t *testing.T) {
+	testing.SetContext(testing.Context{Time: time.Unix(t4LastTime+60, 0)})
+	if Network() != "bitcoin-testnet4" {
+		t.Fatalf("network %s", Network())
+	}
+	n := SubmitHeaders(cross(cur), checkpointHeight, strings.Join(t4Seq, ""))
+	if n != len(t4Seq) {
+		t.Fatalf("stored %d of %d real testnet4 headers", n, len(t4Seq))
+	}
+	// Block 163302 is at the period's difficulty; 9 such blocks exist from it to the tip.
+	if c := Confirmations(163302, t4Hash[163302]); c != 9 {
+		t.Fatalf("163302: %d work confirmations, want 9 (height count would be 75)", c)
+	}
+	// After 163364, only min-difficulty blocks follow: they must not count.
+	if c := Confirmations(163366, t4Hash[163366]); c != 0 {
+		t.Fatalf("163366: %d work confirmations from min-difficulty blocks, want 0", c)
+	}
+	// So a payment there cannot be proven with 1 confirmation, whatever the height count.
+	if VerifyTx(strings.Repeat("00", 32), 163366, "", 0, 1) {
+		t.Fatal("min-difficulty-only depth verified a transaction")
+	}
+}

@@ -1,0 +1,9 @@
+# Built binaries (build gnokey from gnolang/gno tag chain/mainnet)
+bin/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
