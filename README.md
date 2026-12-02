@@ -72,6 +72,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Full testnet4 swap, payment mined after the reservation | testnet4 tx `7f59609f…e441b` (6,904,200 sats, block 164286): claim refused at 4 confirmations, accepted at 6; buyer received 5 GNOT + 1 GNOT deposit |
 | Fixed testnet4 relay refuses fake depth | same payment, followed only by min-difficulty blocks: 0 confirmations by work (a height count says 6), claim refused |
 | Real Bitcoin reorg followed | testnet4 reorganized blocks 164275–164284; the bot found the fork point 164274 and the relay accepted the heavier branch (local chain) |
+| Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334); the bot followed a live testnet4 reorg on Onyx (fork point 164325, 9-block branch in one tx, 23 M gas) |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
 `gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice` — 30 tests;
