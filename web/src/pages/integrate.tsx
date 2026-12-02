@@ -1,13 +1,16 @@
-import { ExternalLinkIcon } from "lucide-react"
-import { useEffect, useState } from "react"
-import { CopyIconButton } from "@/components/copy-button"
+import { BotIcon, CheckIcon, CodeIcon, DownloadIcon, ExternalLinkIcon, ServerIcon } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { copy, CopyIconButton } from "@/components/copy-button"
 import { StatusBadge } from "@/components/status-badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
+import { Card } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useChain } from "@/hooks/use-chain"
+import { btcpayPrompt } from "@/lib/btcpay-prompt"
 import { CONFIG, gnowebUrl } from "@/lib/config"
 import { num, shortAddress } from "@/lib/format"
 import { qevalJSON } from "@/lib/gno"
@@ -15,55 +18,77 @@ import type { Invoice } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const SECTIONS = [
-  ["steps", "Three steps"],
-  ["guarantees", "What btcpay guarantees"],
-  ["yours", "Your responsibilities"],
-  ["offchain", "From an app off chain"],
-  ["api", "API"],
+  ["ai", "Let an AI do it"],
+  ["realm", "In a Gno realm"],
+  ["app", "In a web app or backend"],
+  ["rules", "Rules to know"],
+  ["reference", "Reference"],
   ["live", "Invoices on chain"],
 ] as const
 
-const H2 = "scroll-mt-20 pt-6 text-[22px] font-semibold tracking-tight"
-const H3 = "pt-2 text-base font-semibold"
+const H2 = "scroll-mt-20 pt-8 text-[22px] font-semibold tracking-tight"
+const STEP = "flex items-center gap-2.5 pt-2 text-base font-semibold"
 
-const OPEN = `import "${CONFIG.btcpay}"
+const FLOW = [
+  ["Your app", "asks for 5,000 sats"],
+  ["The payer", "pays from any Bitcoin wallet"],
+  ["Gno.land", "checks the payment itself"],
+  ["Your app", "sees “paid” and delivers"],
+]
+
+const WORDS: [string, string][] = [
+  ["Invoice", "One request for payment: where to pay, how much, and a short memo."],
+  ["Merchant", "Whoever opened the invoice: your realm, or your app’s account."],
+  ["Exact amount", "What the payer must send. Usually your price, sometimes a few sats more so that two invoices never share an amount."],
+  ["Relay", "A realm that follows Bitcoin’s blocks, so Gno.land can check a payment without trusting anyone."],
+]
+
+const REALM_OPEN = `import "${CONFIG.btcpay}"
 
 func Buy(cur realm, item string) uint64 {
-	// a Bitcoin address you control, the price in sats, a memo, confirmations wanted (1 to 6)
+	// your Bitcoin address, the price in sats, a memo, confirmations (1 to 6)
 	id := btcpay.Open(cross(cur), "tb1q…", 5_000, "item "+item, 1)
 	orders.Set(itoa(id), item) // remember what it pays for
 	return id
 }`
 
-const DELIVER = `func Deliver(cur realm, id uint64) {
+const REALM_DELIVER = `func Deliver(cur realm, id uint64) {
 	if !btcpay.IsPaid(id) {
 		panic("not paid yet")
 	}
 	// hand over orders[id]
 }`
 
-const READ = `EXPR='${CONFIG.btcpay}.InvoiceJSON(1)'
-curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
-  -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\\n')"'"}}'`
-
-const OPEN_CLI = `gnokey maketx call -pkgpath ${CONFIG.btcpay} -func Open \\
+const APP_OPEN = `gnokey maketx call -pkgpath ${CONFIG.btcpay} -func Open \\
   -args tb1q… -args 5000 -args "order 42" -args 1 \\
   -gas-wanted 25000000 -gas-fee 25001ugnot -max-deposit 1000000ugnot \\
   -broadcast -chainid ${CONFIG.chainId} -remote ${CONFIG.rpc} shop-key`
 
-const EVENTS: [string, string][] = [
-  ["InvoiceOpened", "id, merchant, merchant_pkg, address, sats, after, deadline"],
-  ["InvoicePaid", "id, merchant, merchant_pkg, sats, tx, height"],
+const APP_READ = `EXPR='${CONFIG.btcpay}.Status(1)'
+curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\\n')"'"}}'`
+
+const RULES: [string, string][] = [
+  ["Ask for the exact amount.", "Show the payer Get(id).Sats, not your price. The checkout page already does."],
+  ["Payments have a deadline.", "The payment must be mined within 12 Bitcoin blocks, about two hours. An unpaid invoice expires 36 blocks later."],
+  ["Trust only invoices you opened.", "Anyone can open an invoice, so keep the ids your app opened, or check who the merchant is."],
+  ["Pick confirmations for the value.", "1 is fine for a name or a message; use 6 for real money."],
+  ["You never submit the proof yourself.", "The relay bot does it, and anyone may. A submitter can delay a payment, never fake one."],
 ]
 
 const API: [string, string][] = [
   ["Open(cur, btcAddress, sats, memo, confirmations) uint64", "Opens an invoice; the caller is its merchant."],
   ["IsPaid(id) bool", "Whether it was paid."],
   ["Status(id) string", "open, paid or expired."],
-  ["Get(id) Invoice", "A copy: Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, Deadline, PaidTx, PaidHeight."],
-  ["Terms(id) (merchant, btcAddress, sats, paidTx)", "The same shape as btcinvoice.Terms."],
-  ["Pay(cur, id, rawTxHex, height, proofHex, index)", "Settles it with a payment. Anyone may call."],
-  ["InvoiceJSON(id), InvoicesJSON(status, max), ConfigJSON()", "For web clients."],
+  ["Get(id) Invoice", "Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, Deadline, PaidTx, PaidHeight."],
+  ["Terms(id)", "merchant, btcAddress, sats, paidTx."],
+  ["Pay(cur, id, rawTxHex, height, proofHex, index)", "Settles it with a payment. Anyone may call; the relay bot does."],
+  ["InvoiceJSON(id), InvoicesJSON(status, max), ConfigJSON()", "JSON for web clients."],
+]
+
+const EVENTS: [string, string][] = [
+  ["InvoiceOpened", "id, merchant, merchant_pkg, address, sats, after, deadline"],
+  ["InvoicePaid", "id, merchant, merchant_pkg, sats, tx, height"],
 ]
 
 function Code({ code, what }: { code: string; what: string }) {
@@ -83,12 +108,31 @@ function Mono({ children }: { children: React.ReactNode }) {
   return <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">{children}</code>
 }
 
-function RealmLink({ path }: { path: string }) {
+function Num({ n }: { n: number }) {
   return (
-    <a href={gnowebUrl(path)} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-[13px] break-all underline-offset-4 hover:underline">
-      {path.replace(/g1[a-z0-9]{38}/, (a) => shortAddress(a))}
-      <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </a>
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[13px] font-semibold tabular-nums" aria-hidden="true">
+      {n}
+    </span>
+  )
+}
+
+function SimpleTable({ head, rows, monoFirst = true }: { head: [string, string]; rows: [string, string][]; monoFirst?: boolean }) {
+  return (
+    <div className="min-w-0 overflow-x-auto rounded-lg border">
+      <Table className="text-[13px]">
+        <TableHeader>
+          <TableRow><TableHead>{head[0]}</TableHead><TableHead>{head[1]}</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(([a, b]) => (
+            <TableRow key={a}>
+              <TableCell className={cn("align-top whitespace-normal", monoFirst && "font-mono")}>{a}</TableCell>
+              <TableCell className="min-w-[200px] align-top whitespace-normal text-muted-foreground">{b}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   )
 }
 
@@ -135,7 +179,53 @@ function LiveInvoices() {
   )
 }
 
-/** For realm developers: how to take bitcoin with btcpay. The long form is docs/INTEGRATING.md. */
+/** The prompt an AI coding assistant needs: copy it, download it, or read it here. */
+function AiPrompt() {
+  const checkoutBase = `${window.location.origin}${window.location.pathname}`
+  const prompt = useMemo(() => btcpayPrompt(checkoutBase), [checkoutBase])
+  const [copied, setCopied] = useState(false)
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([prompt], { type: "text/markdown" }))
+    const a = Object.assign(document.createElement("a"), { href: url, download: "btcpay-integration.md" })
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  return (
+    <Card className="gap-4 p-5 shadow-none">
+      <div className="flex items-start gap-3">
+        <BotIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold">Hand it to your AI assistant</span>
+          <span className="text-sm text-muted-foreground">
+            One Markdown file with everything needed: what btcpay does, the live paths, the API, the rules and working examples. Paste it into Claude, ChatGPT or Cursor, fill in the “My app” part, and ask for the integration.
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={async () => {
+            if (!(await copy(prompt, "Prompt"))) return
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          }}
+        >
+          {copied ? <CheckIcon /> : <CodeIcon />}
+          {copied ? "Copied" : "Copy prompt"}
+        </Button>
+        <Button variant="outline" onClick={download}>
+          <DownloadIcon />
+          Download .md
+        </Button>
+      </div>
+      <details className="group text-sm">
+        <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">Show what gets copied ({num(prompt.length)} characters)</summary>
+        <pre className="mt-3 max-h-80 overflow-auto rounded-lg border bg-muted/50 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{prompt}</pre>
+      </details>
+    </Card>
+  )
+}
+
+/** For developers: how to take bitcoin with btcpay. The long form is docs/INTEGRATING.md. */
 export function IntegratePage({ section }: { section?: string }) {
   useEffect(() => {
     if (section) document.getElementById(section)?.scrollIntoView({ block: "start" })
@@ -158,125 +248,116 @@ export function IntegratePage({ section }: { section?: string }) {
       </nav>
 
       <article className="flex max-w-[720px] min-w-0 flex-[999_1_560px] flex-col gap-5 text-base leading-[1.65]">
-        <span className="text-[13px] font-medium text-muted-foreground">For realm developers</span>
-        <h1 className="-mt-3 text-[40px] leading-[1.1] font-semibold tracking-tight text-balance">Take bitcoin in your realm</h1>
+        <span className="text-[13px] font-medium text-muted-foreground">For developers</span>
+        <h1 className="-mt-3 text-[40px] leading-[1.1] font-semibold tracking-tight text-balance">Take bitcoin payments in your app</h1>
         <p className="text-lg text-muted-foreground">
-          btcpay lets any Gno realm ask for a Bitcoin payment and know, on chain, when it has been made. No bridge, no custodian, no oracle: it checks the payment against Bitcoin headers the relay realm verified itself.
+          Your app asks for an amount. The payer sends it from any Bitcoin wallet. Gno.land checks the payment on its own, so your app can trust it without a bridge, an exchange or anyone in the middle.
         </p>
 
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 border-y py-5 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-          <dt className="text-muted-foreground">Invoices</dt>
-          <dd className="min-w-0"><RealmLink path={CONFIG.btcpay} /></dd>
-          <dt className="text-muted-foreground">Example integration</dt>
-          <dd className="min-w-0"><RealmLink path={CONFIG.btcnames} /></dd>
-          <dt className="text-muted-foreground">Checkout page</dt>
-          <dd className="min-w-0 font-mono text-[13px] break-all">{`${window.location.origin}${window.location.pathname}#/pay/<invoice id>`}</dd>
+        <figure className="my-2 flex flex-col gap-4 border-y py-6">
+          <ol className="grid grid-cols-1 gap-3 text-[13px] leading-snug sm:grid-cols-4">
+            {FLOW.map(([who, what], i) => (
+              <li key={i} className="flex items-start gap-2.5 sm:flex-col">
+                <Num n={i + 1} />
+                <span className="flex flex-col">
+                  <span className="font-medium">{who}</span>
+                  <span className="text-muted-foreground">{what}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <figcaption className="text-[13px] text-muted-foreground">
+            The piece that does this is <strong className="font-medium text-foreground">btcpay</strong>, a realm on Gno.land. You only open invoices and read whether they were paid; the rest is done for you.
+          </figcaption>
+        </figure>
+
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+          {WORDS.map(([word, meaning]) => (
+            <div key={word} className="contents">
+              <dt className="font-medium">{word}</dt>
+              <dd className="-mt-2 text-muted-foreground sm:mt-0">{meaning}</dd>
+            </div>
+          ))}
         </dl>
 
-        <h2 id="steps" className={H2}>Three steps</h2>
-        <h3 className={H3}>1. Open an invoice from your realm</h3>
-        <p>Your realm becomes the invoice’s merchant. Keep the id to know what it pays for.</p>
-        <Code code={OPEN} what="Code" />
+        <h2 id="ai" className={H2}>The fastest way: let an AI do it</h2>
+        <AiPrompt />
 
-        <h3 className={H3}>2. Send the payer to the checkout page</h3>
+        <h2 className={cn(H2, "pt-6")}>Or do it yourself. Where does your code run?</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <a href="#/build/realm" className="rounded-xl border p-4 transition-colors hover:bg-muted/50">
+            <span className="flex items-center gap-2 font-semibold"><CodeIcon className="size-4" aria-hidden="true" />In a Gno realm</span>
+            <span className="mt-1 block text-sm text-muted-foreground">Your logic lives on Gno.land: a name, a token, an NFT, a game. It changes once bitcoin is paid.</span>
+          </a>
+          <a href="#/build/app" className="rounded-xl border p-4 transition-colors hover:bg-muted/50">
+            <span className="flex items-center gap-2 font-semibold"><ServerIcon className="size-4" aria-hidden="true" />In a web app or backend</span>
+            <span className="mt-1 block text-sm text-muted-foreground">Any language. You open invoices and read their status over Gno.land’s RPC.</span>
+          </a>
+        </div>
+
+        <h2 id="realm" className={H2}>In a Gno realm</h2>
+        <h3 className={STEP}><Num n={1} />Open an invoice</h3>
+        <p>Your realm becomes the invoice’s merchant. Keep the id so you know what it pays for.</p>
+        <Code code={REALM_OPEN} what="Code" />
+        <h3 className={STEP}><Num n={2} />Send the payer to the checkout page</h3>
         <p>
-          Link to <Mono>#/pay/&lt;id&gt;</Mono> on this site. It shows the QR code and the exact amount, watches the address, and lets anyone submit the proof once the payment confirms. gnoweb also shows each invoice at <Mono>…/testnet4/btcpay:&lt;id&gt;</Mono>.
+          Link to <Mono>{`${window.location.origin}${window.location.pathname}#/pay/<id>`}</Mono>. It shows a QR code, the exact amount and the payment’s progress.
+        </p>
+        <h3 className={STEP}><Num n={3} />Deliver once it’s paid</h3>
+        <p>btcpay never calls you back. Ask it whenever you need to know:</p>
+        <Code code={REALM_DELIVER} what="Code" />
+        <p className="text-sm text-muted-foreground">
+          See it working in <a href={gnowebUrl(CONFIG.btcnames)} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">btcnames</a>, a realm that sells names for bitcoin in about 100 lines.
         </p>
 
-        <h3 className={H3}>3. Act once it’s paid</h3>
-        <p>There is no callback. Ask btcpay whenever your realm needs to know.</p>
-        <Code code={DELIVER} what="Code" />
-        <p className="text-muted-foreground">
-          The example realm, btcnames, needs no Deliver call at all: <Mono>Owner(name)</Mono> asks <Mono>btcpay.IsPaid</Mono> for the name’s invoice whenever someone looks it up.
+        <h2 id="app" className={H2}>In a web app or backend</h2>
+        <h3 className={STEP}><Num n={1} />Open an invoice</h3>
+        <p>
+          This is a transaction, signed by an account with a little GNOT (about 0.6 GNOT per invoice). That account becomes the merchant.
         </p>
-
-        <h2 id="guarantees" className={H2}>What btcpay guarantees</h2>
-        <ul className="flex list-disc flex-col gap-2 pl-5">
-          <li><strong>One payment settles one invoice.</strong> Each open invoice to an address gets an exact amount of its own: the amount you asked, or up to 100 sats more when another open invoice to that address already uses it. Read it with <Mono>btcpay.Get(id).Sats</Mono>, not your price.</li>
-          <li><strong>On time.</strong> The payment must be one transaction mined within 12 blocks after the invoice opened. An unpaid invoice expires 36 blocks after that, and its amount is free again.</li>
-          <li><strong>Real Bitcoin work.</strong> <Mono>Pay</Mono> parses the raw transaction in Gno, checks the output to your address, and asks the relay for the Merkle proof and the confirmations you chose. On testnet4 they are counted by work, so free minimum-difficulty blocks don’t count.</li>
-          <li><strong>Anyone may submit the proof</strong>, and the relay bot does it automatically. A submitter can delay a payment, never forge one.</li>
+        <ul className="flex list-disc flex-col gap-1.5 pl-5">
+          <li><strong>In the browser:</strong> the user’s Adena wallet signs it, with <Mono>adena.DoContract</Mono>.</li>
+          <li><strong>On a server:</strong> your own key signs it, with the <Mono>gnokey</Mono> command (callable from any language), Go’s <Mono>gnoclient</Mono> or TypeScript’s <Mono>@gnolang/gno-js-client</Mono>.</li>
         </ul>
+        <Code code={APP_OPEN} what="Command" />
+        <h3 className={STEP}><Num n={2} />Send the payer to the checkout page</h3>
+        <p>The same link: <Mono>#/pay/&lt;id&gt;</Mono>. The id is in the transaction’s result.</p>
+        <h3 className={STEP}><Num n={3} />Find out it was paid</h3>
+        <p>
+          Either ask every minute or so (Bitcoin is slow, that’s plenty), or listen for the <Mono>InvoicePaid</Mono> event. Asking is one HTTP request; it answers <Mono>("paid" string)</Mono>, base64-encoded:
+        </p>
+        <Code code={APP_READ} what="Command" />
 
-        <h2 id="yours" className={H2}>Your responsibilities</h2>
-        <ul className="flex list-disc flex-col gap-2 pl-5">
-          <li><strong>Trust only invoices you opened.</strong> Anyone can open an invoice, so an id passed in by a user proves nothing by itself. Store the ids your realm opened, or check that <Mono>Get(id).MerchantPkg</Mono> is your realm and that its address and amount are yours.</li>
-          <li><strong>Pick confirmations for the value at stake.</strong> 1 for a message or a name, 6 for real money on mainnet. A miner who can outpace the network for that many blocks could fake a payment.</li>
-          <li><strong>Use an address you control</strong>, preferably a fresh one per realm, so payments to it are easy to tell apart.</li>
+        <h2 id="rules" className={H2}>Rules to know</h2>
+        <ul className="flex flex-col gap-3">
+          {RULES.map(([rule, why]) => (
+            <li key={rule} className="flex flex-col">
+              <span className="font-medium">{rule}</span>
+              <span className="text-muted-foreground">{why}</span>
+            </li>
+          ))}
         </ul>
         <Alert>
           <AlertTitle>Hackathon software</AlertTitle>
-          <AlertDescription>Unaudited, and running on test networks only.</AlertDescription>
+          <AlertDescription>Unaudited, and running on test networks only (Gno.land Onyx, Bitcoin testnet4).</AlertDescription>
         </Alert>
 
-        <h2 id="offchain" className={H2}>From an app off chain, in any language</h2>
-        <p>
-          A web shop, a bot or a backend can use btcpay without writing a realm. Everything goes through Gno.land’s JSON-RPC at <Mono>{CONFIG.rpc}</Mono>.
+        <h2 id="reference" className={H2}>Reference</h2>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+          <dt className="text-muted-foreground">btcpay realm</dt>
+          <dd className="min-w-0"><RealmLink path={CONFIG.btcpay} /></dd>
+          <dt className="text-muted-foreground">Example realm</dt>
+          <dd className="min-w-0"><RealmLink path={CONFIG.btcnames} /></dd>
+          <dt className="text-muted-foreground">RPC</dt>
+          <dd className="min-w-0 font-mono text-[13px] break-all">{CONFIG.rpc} · {CONFIG.chainId}</dd>
+        </dl>
+        <h3 className="pt-2 font-semibold">Functions</h3>
+        <SimpleTable head={["Function", "Does"]} rows={API} />
+        <h3 className="pt-2 font-semibold">Events</h3>
+        <p className="text-sm text-muted-foreground">
+          Read them from each block’s <Mono>block_results</Mono> on the RPC, or from a tx-indexer. Expiry has no event: an open invoice is expired once the relay passes <Mono>deadline</Mono> + 36.
         </p>
-
-        <h3 className={H3}>Read an invoice</h3>
-        <p>
-          <Mono>abci_query</Mono> on the path <Mono>vm/qeval</Mono> runs a read-only expression, sent in base64. The reply’s <Mono>result.response.ResponseBase.Data</Mono> is base64 of <Mono>("&lt;the JSON, Go-quoted&gt;" string)</Mono>.
-        </p>
-        <Code code={READ} what="Command" />
-
-        <h3 className={H3}>Open an invoice</h3>
-        <p>
-          This one is a transaction: a call to <Mono>Open</Mono>, signed by an account holding a little GNOT (about 17M gas, plus a ~0.55 GNOT storage deposit). The signer becomes the merchant, so check <Mono>merchant</Mono> against your own address before you trust an invoice.
-        </p>
-        <ul className="flex list-disc flex-col gap-2 pl-5">
-          <li><strong>In the browser</strong>, an Adena wallet signs it: <Mono>adena.DoContract</Mono> with a <Mono>/vm.m_call</Mono> message.</li>
-          <li><strong>On a server</strong>, sign with the server’s own key: <Mono>gnokey</Mono> from any language, Go’s <Mono>gnoclient</Mono>, or TypeScript’s <Mono>@gnolang/gno-js-client</Mono>.</li>
-        </ul>
-        <Code code={OPEN_CLI} what="Command" />
-        <p>The new id is in the transaction’s result and in its <Mono>InvoiceOpened</Mono> event. Send the payer to the checkout page; the relay bot submits the proof once the payment confirms.</p>
-
-        <h3 className={H3}>Learn that it was paid</h3>
-        <p>btcpay emits two events, readable from each block’s <Mono>block_results</Mono> on the RPC or from a tx-indexer:</p>
-        <div className="min-w-0 overflow-x-auto rounded-lg border">
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow><TableHead>Event</TableHead><TableHead>Attributes</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {EVENTS.map(([name, attrs]) => (
-                <TableRow key={name}>
-                  <TableCell className="align-top font-mono">{name}</TableCell>
-                  <TableCell className="min-w-[200px] align-top font-mono whitespace-normal text-muted-foreground">{attrs}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <p>
-          Or simply poll <Mono>Status(id)</Mono>: Bitcoin makes a block every ten minutes, so once a minute is plenty. Expiry is not a transaction and has no event: an open invoice is expired once the relay tip passes <Mono>deadline</Mono> + 36.
-        </p>
-        <Alert>
-          <AlertTitle>When btcpay is the right tool</AlertTitle>
-          <AlertDescription>
-            If none of your logic lives on Gno.land, a Bitcoin payment processor is simpler. btcpay earns its place when something on chain (a name, a token, an NFT, GNOT in escrow) should change because bitcoin was paid, with no one trusted in between.
-          </AlertDescription>
-        </Alert>
-
-        <h2 id="api" className={H2}>API</h2>
-        <div className="min-w-0 overflow-x-auto rounded-lg border">
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow><TableHead>Function</TableHead><TableHead>Does</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {API.map(([fn, does]) => (
-                <TableRow key={fn}>
-                  <TableCell className="align-top font-mono whitespace-normal">{fn}</TableCell>
-                  <TableCell className="min-w-[200px] align-top whitespace-normal text-muted-foreground">{does}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <p className="text-muted-foreground">
-          <Mono>rawTxHex</Mono> is what mempool.space’s <Mono>/tx/&lt;txid&gt;/hex</Mono> returns; <Mono>proofHex</Mono> and <Mono>index</Mono> come from <Mono>/tx/&lt;txid&gt;/merkle-proof</Mono> (<Mono>merkle</Mono> joined, and <Mono>pos</Mono>). Lower level, any realm can call the relay directly: <Mono>btcrelay.VerifyTx(txid, height, proofHex, index, minConf)</Mono>.
-        </p>
+        <SimpleTable head={["Event", "Attributes"]} rows={EVENTS} />
 
         <h2 id="live" className={H2}>Invoices on chain</h2>
         <p>The latest invoices btcpay holds, read live from Gno.land. Open one to see its checkout page.</p>
@@ -284,9 +365,18 @@ export function IntegratePage({ section }: { section?: string }) {
 
         <div className="flex flex-wrap gap-3 pt-4">
           <ButtonLink href={gnowebUrl(CONFIG.btcnames)} target="_blank" rel="noopener noreferrer">Try the example realm</ButtonLink>
-          <ButtonLink href="https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md" target="_blank" rel="noopener noreferrer" variant="outline">Read the guide on GitHub</ButtonLink>
+          <ButtonLink href="https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md" target="_blank" rel="noopener noreferrer" variant="outline">Read the full guide</ButtonLink>
         </div>
       </article>
     </div>
+  )
+}
+
+function RealmLink({ path }: { path: string }) {
+  return (
+    <a href={gnowebUrl(path)} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-[13px] break-all underline-offset-4 hover:underline">
+      {path.replace(/g1[a-z0-9]{38}/, (a) => shortAddress(a))}
+      <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </a>
   )
 }
