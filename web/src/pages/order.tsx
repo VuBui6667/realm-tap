@@ -1,3 +1,4 @@
+import { PaymentHint } from "@/components/payment-hint"
 import { CheckIcon, InfoIcon } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { useCallback, useEffect, useState } from "react"
@@ -143,14 +144,13 @@ function PayView({ order }: { order: Order }) {
   const { account, busy, call } = useWallet()
   const { payment, checked, recheck } = usePayment(order)
   const r = order.reservation!
-  const tip = relay?.tip ?? r.after
   const need = config?.min_confirmations ?? 2
-  const grace = config?.claim_grace ?? 36
   const confs = payment?.height ? payment.confirmations ?? 0 : 0
   const mined = !!payment?.height
   const claimable = mined && confs >= need
-  const expirable = tip >= r.deadline + need + grace
-  const windowLeft = Math.max(0, r.deadline - tip)
+  const expirable = r.expirable
+  const windowLeft = r.blocks_left
+  const usedInWindow = Math.min(r.used, r.window)
   const uri = `bitcoin:${order.btc_address}?amount=${btc(r.sats)}`
   const mineAsBuyer = account === r.buyer
 
@@ -228,7 +228,7 @@ function PayView({ order }: { order: Order }) {
             <InfoIcon />
             <AlertTitle>One transaction, the exact amount</AlertTitle>
             <AlertDescription>
-              A different amount, or a payment mined after block {num(r.deadline)}, can’t release the GNOT, and the bitcoin would still reach the seller.
+              A different amount, or a payment mined more than about {r.window} blocks after you reserved, can’t release the GNOT, and the bitcoin would still reach the seller.
             </AlertDescription>
           </Alert>
         </section>
@@ -238,24 +238,21 @@ function PayView({ order }: { order: Order }) {
             <CardHeader>
               <CardTitle className="text-base">Payment window</CardTitle>
               <CardDescription>
-                {windowLeft > 0 ? `${windowLeft} of ${r.deadline - r.after} blocks left · ${blocksToTime(windowLeft)}` : "The window has closed"}
+                {windowLeft > 0 ? `About ${windowLeft} of ${r.window} blocks left · ${blocksToTime(windowLeft)}` : "The window has closed"}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <ol aria-label="Blocks in the payment window" className="grid grid-cols-6 gap-1.5">
-                {Array.from({ length: r.deadline - r.after }, (_, i) => r.after + 1 + i).map((height) => {
-                  const passed = height <= tip
-                  const paidHere = payment?.height === height
-                  return (
-                    <li key={height} title={`Block ${num(height)}`}
-                      className={cn("grid h-[34px] place-items-center rounded-md font-mono text-[10px]",
-                        paidHere ? "bg-good text-primary-foreground" : passed ? "bg-foreground text-primary-foreground" : height === tip + 1 ? "border border-dashed border-brand text-brand-ink" : "border text-muted-foreground")}>
-                      {String(height).slice(-3)}
-                    </li>
-                  )
-                })}
+              <ol aria-label="Blocks of work in the payment window" className="grid grid-cols-6 gap-1.5">
+                {Array.from({ length: r.window }, (_, i) => i).map((i) => (
+                  <li key={i} title={i < usedInWindow ? `Block ${i + 1} of work: mined` : `Block ${i + 1} of work: still to come`}
+                    className={cn("grid h-[34px] place-items-center rounded-md font-mono text-[10px]",
+                      i < usedInWindow ? "bg-foreground text-primary-foreground" : i === usedInWindow ? "border border-dashed border-brand text-brand-ink" : "border text-muted-foreground")}>
+                    {i + 1}
+                  </li>
+                ))}
               </ol>
-              <div className="flex justify-between text-xs text-muted-foreground tabular-nums"><span>from {num(r.after + 1)}</span><span>until {num(r.deadline)}</span></div>
+              <div className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums"><span>after block {num(r.after)}</span><span>counted by work: easy testnet blocks don’t count</span></div>
+              {!mined && <PaymentHint network={relay?.network ?? "bitcoin-testnet4"} blocksLeft={windowLeft} />}
             </CardContent>
           </Card>
 

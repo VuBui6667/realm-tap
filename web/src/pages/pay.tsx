@@ -2,6 +2,7 @@ import { CheckIcon, ExternalLinkIcon, InfoIcon } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { useCallback, useEffect, useState } from "react"
 import { copy, CopyIconButton } from "@/components/copy-button"
+import { PaymentHint } from "@/components/payment-hint"
 import { Dot, StatusBadge } from "@/components/status-badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,7 @@ import { useChain } from "@/hooks/use-chain"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPaidTx } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
-import { blocksToTime, btc, num, short, shortAddress } from "@/lib/format"
+import { btc, num, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalUint } from "@/lib/gno"
 import type { Invoice, Payment } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -63,11 +64,10 @@ export function PayPage({ id }: { id: number }) {
     )
   }
 
-  const tip = relay?.tip ?? invoice.after
   const uri = `bitcoin:${invoice.address}?amount=${btc(invoice.sats)}`
   const ready = !!payment?.height && (payment.confirmations ?? 0) >= invoice.confirmations
   const merchant = invoice.merchant_pkg
-    ? <a href={gnowebUrl(invoice.merchant_pkg)} target="_blank" rel="noopener noreferrer" className="font-mono underline-offset-4 hover:underline">{invoice.merchant_pkg.replace(/^gno\.land/, "")}</a>
+    ? <a href={gnowebUrl(invoice.merchant_pkg)} target="_blank" rel="noopener noreferrer" className="font-mono break-all underline-offset-4 hover:underline">{invoice.merchant_pkg.replace(/^gno\.land/, "")}</a>
     : <span className="font-mono">{shortAddress(invoice.merchant)}</span>
 
   const submit = async () => {
@@ -80,7 +80,7 @@ export function PayPage({ id }: { id: number }) {
   const status = !checked
     ? "Looking for the payment…"
     : !payment
-      ? `Waiting for ${num(invoice.sats)} sats. Pay before block ${num(invoice.deadline)} (${blocksToTime(Math.max(0, invoice.deadline - tip))}).`
+      ? `Waiting for ${num(invoice.sats)} sats to ${shortAddress(invoice.address)}.`
       : !payment.height
         ? `Payment ${short(payment.txid, 6)} is in the mempool, not mined yet.`
         : ready
@@ -90,7 +90,7 @@ export function PayPage({ id }: { id: number }) {
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-[13px] text-muted-foreground">Bitcoin payment · invoice <span className="font-mono">#{invoice.id}</span></span>
           <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{invoice.memo || "Pay in bitcoin"}</h1>
           <span className="text-[13px] text-muted-foreground">Requested by {merchant}</span>
@@ -148,9 +148,12 @@ export function PayPage({ id }: { id: number }) {
           <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-4 md:max-w-[320px]">
             <Card className="gap-3">
               <CardHeader><CardTitle className="text-base">Payment status</CardTitle></CardHeader>
-              <CardContent className="flex items-start gap-2.5 text-[13px]" aria-live="polite">
-                <Dot className={cn("mt-1.5 size-2", ready ? "bg-good" : "bg-brand")} />
-                <span>{status}</span>
+              <CardContent className="flex flex-col gap-3 text-[13px]" aria-live="polite">
+                <div className="flex items-start gap-2.5">
+                  <Dot className={cn("mt-1.5 size-2", ready ? "bg-good" : "bg-brand")} />
+                  <span>{status}</span>
+                </div>
+                {checked && !payment && <PaymentHint network={network} blocksLeft={invoice.blocks_left} />}
               </CardContent>
               <CardFooter className="flex-col items-stretch gap-2">
                 {ready && <Button disabled={!!busy} onClick={submit}>Settle the invoice</Button>}
@@ -158,7 +161,7 @@ export function PayPage({ id }: { id: number }) {
               </CardFooter>
             </Card>
             <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 px-1 text-[13px] tabular-nums">
-              <dt className="text-muted-foreground">Pay before block</dt><dd className="text-right">{num(invoice.deadline)}</dd>
+              <dt className="text-muted-foreground">Blocks left to pay</dt><dd className="text-right">about {num(invoice.blocks_left)}</dd>
               <dt className="text-muted-foreground">Confirmations</dt><dd className="text-right">{invoice.confirmations}, counted by work</dd>
               <dt className="text-muted-foreground">One transaction</dt><dd className="text-right">exact amount</dd>
             </dl>

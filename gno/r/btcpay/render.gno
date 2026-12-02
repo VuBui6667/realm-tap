@@ -52,7 +52,7 @@ func Render(path string) string {
 			b.WriteString("| Invoice | Merchant | Memo | Amount | Status |\n|---|---|---|---|---|\n")
 		}
 		b.WriteString("| [#" + u64(inv.ID) + "](:" + u64(inv.ID) + ") | " + merchantLabel(inv) + " | " + cell(inv.Memo) +
-			" | " + commas(inv.Sats) + " sats | " + statusOf(inv, tip) + " |\n")
+			" | " + commas(inv.Sats) + " sats | " + statusOf(inv) + " |\n")
 		n++
 		return n >= 20
 	})
@@ -68,8 +68,8 @@ func renderInvoice(id uint64) string {
 		return "# No such invoice\n"
 	}
 	inv := v.(*Invoice)
-	tip, _ := btcrelay.Tip()
-	status := statusOf(inv, tip)
+	status := statusOf(inv)
+	est, left := deadline(inv, status)
 	var b strings.Builder
 	b.WriteString("# Invoice #" + u64(inv.ID) + "\n\n")
 	if inv.Memo != "" {
@@ -82,14 +82,14 @@ func renderInvoice(id uint64) string {
 		b.WriteString("> [!WARNING] Expired\n> Not paid within its window. Ask the merchant for a new invoice.\n\n")
 	default:
 		b.WriteString("> [!NOTE] Waiting for payment\n> Pay exactly **" + commas(inv.Sats) + " sats** to `" + inv.Address +
-			"` in one transaction, mined no later than block " + commas(inv.Deadline) + ". It settles after " +
+			"` in one transaction, mined within about " + commas(left) + " more blocks (around block " + commas(est) + "). It settles after " +
 			commas(inv.Confirmations) + " confirmation(s).\n\n")
 		b.WriteString("<gno-button href=\"" + payPage + u64(inv.ID) + "\" label=\"Pay with QR code and live status\" />\n\n")
 	}
 	b.WriteString("| | |\n|---|---|\n")
 	b.WriteString("| Amount | " + commas(inv.Sats) + " sats (asked " + commas(inv.AskedSats) + ") |\n")
 	b.WriteString("| Pay to | `" + inv.Address + "` |\n")
-	b.WriteString("| Window | blocks " + commas(inv.After+1) + " to " + commas(inv.Deadline) + " |\n")
+	b.WriteString("| Window | " + commas(PayWindow) + " blocks of work after block " + commas(inv.After) + " |\n")
 	b.WriteString("| Confirmations | " + commas(inv.Confirmations) + " |\n")
 	b.WriteString("| Merchant | `" + inv.Merchant.String() + "` |\n")
 	return b.String()

@@ -102,7 +102,7 @@ func TestFullSwapWithRealBitcoinPayment(cur realm, t *testing.T) {
 	o := GetOrder(id)
 	uassert.Equal(t, "reserved", o.Status)
 	uassert.Equal(t, uint64(977775), o.Res.After)
-	uassert.Equal(t, uint64(977787), o.Res.Deadline)
+	uassert.Equal(t, uint64(PayWindow), o.Res.Window) // payment mined by 977787
 	if !strings.Contains(Render("order/1"), "exactly 176301027 sats") {
 		t.Fatalf("order page misses payment instructions:\n%s", Render("order/1"))
 	}
@@ -180,7 +180,9 @@ func TestReservationExpiresAndOrderCancels(cur realm, t *testing.T) {
 	})
 	uassert.AbortsContains(t, cur, "can still be claimed", func() { Expire(cross(cur), id) })
 
-	relayTo(cur, 977830) // deadline 977812 + 6 confirmations + 12 grace
+	uassert.True(t, strings.Contains(OrderJSON(id), `"window":12,"used":0,"blocks_left":12,"expirable":false`))
+	relayTo(cur, 977830) // window 12 + 6 confirmations + 12 grace after 977800
+	uassert.True(t, strings.Contains(OrderJSON(id), `"used":30,"blocks_left":0,"expirable":true`))
 	sellerBefore := balance(seller)
 	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("anyone")))
 	withUgnot(0)
@@ -247,7 +249,7 @@ func TestReserveRefusedWhileRelayStale(cur realm, t *testing.T) {
 	withUgnot(1_000_000)
 	Reserve(cross(cur), id)
 	// The window is extended by the relay's lag in blocks (MaxRelayLag-1 s = 17 blocks).
-	uassert.Equal(t, relayed+PayWindow+17, GetOrder(id).Res.Deadline)
+	uassert.Equal(t, uint64(PayWindow+17), GetOrder(id).Res.Window)
 
 	// Coins attached to calls that never pay them out are refused.
 	withUgnot(5)

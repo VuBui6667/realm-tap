@@ -266,24 +266,30 @@ def settle_wall_once(relay, a, tried):
 
 
 def settle_btcpay_once(relay, a, tried):
-    """Settle btcpay invoices whose payment the relay has confirmed."""
-    invoices = json.loads(relay.qeval_string(a.btcpay, 'InvoicesJSON("open", 100)'))
+    """Settle invoices whose payment the relay has confirmed, in every btcpay realm given (a new
+    version and the one it replaces, while invoices there are still open)."""
+    paths = a.btcpay if isinstance(a.btcpay, list) else [a.btcpay]
+    return sum(settle_btcpay_realm(relay, path, tried) for path in paths if path)
+
+
+def settle_btcpay_realm(relay, path, tried):
+    invoices = json.loads(relay.qeval_string(path, 'InvoicesJSON("open", 100)'))
     settled = 0
     for inv in invoices:
         found = find_paid_tx(inv["address"], inv["sats"], inv["after"], inv["deadline"])
-        if not found or (("btcpay", inv["id"]), found[0]) in tried:
+        if not found or ((path, inv["id"]), found[0]) in tried:
             continue
         txid, height, block_hash = found
         if relay.confirmations(height, block_hash) < inv["confirmations"]:
             continue
         raw, proof, pos = proof_args(txid)
         try:
-            gas = relay.call(a.btcpay, "Pay", [inv["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
-            log(f"paid btcpay invoice #{inv['id']} with {txid[:16]}… ({gas / 1e6:.1f}M gas)")
-            tried.add((("btcpay", inv["id"]), txid))
+            gas = relay.call(path, "Pay", [inv["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
+            log(f"paid invoice #{inv['id']} of {path} with {txid[:16]}… ({gas / 1e6:.1f}M gas)")
+            tried.add(((path, inv["id"]), txid))
             settled += 1
         except Exception as e:
-            log(f"btcpay invoice #{inv['id']} failed: {e}")
+            log(f"invoice #{inv['id']} of {path} failed: {e}")
     return settled
 
 
@@ -303,14 +309,15 @@ def main():
                     help="Bitcoin network the relay follows")
     ap.add_argument("--swap", default=None, help="btcswap realm whose reservations the bot settles")
     ap.add_argument("--wall", default=None, help="btcwall realm whose paid posts the bot publishes")
-    ap.add_argument("--btcpay", default=None, help="btcpay realm whose paid invoices the bot settles")
+    ap.add_argument("--btcpay", action="append", default=[],
+                    help="btcpay realm whose paid invoices the bot settles (repeat for several versions)")
     a = ap.parse_args()
     global ESPLORA
     ESPLORA = ESPLORA_BY_NETWORK[a.network]
 
     relay = Relay(a)
     log(f"relay bot for {a.pkgpath} on {a.chainid}, following bitcoin {a.network}"
-        + (f", settling {a.swap}" if a.swap else "") + (f", publishing {a.wall}" if a.wall else "") + (f", settling invoices of {a.btcpay}" if a.btcpay else ""))
+        + (f", settling {a.swap}" if a.swap else "") + (f", publishing {a.wall}" if a.wall else "") + (f", settling invoices of {', '.join(a.btcpay)}" if a.btcpay else ""))
     tried = set()
     while True:
         try:

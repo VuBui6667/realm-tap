@@ -9,13 +9,13 @@ export const CONFIG = {
   chainId: params.get("chain") ?? "onyx-1",
   chainName: params.get("chainName") ?? "Gno.land Onyx",
   gnoweb: params.get("gnoweb") ?? "https://onyx.testnets.gno.land",
-  swap: params.get("swap") ?? `gno.land/r/${NS}/testnet4/btcswap/v3`,
+  swap: params.get("swap") ?? `gno.land/r/${NS}/testnet4/btcswap/v5`,
   relay: params.get("relay") ?? `gno.land/r/${NS}/testnet4/btcrelay/v2`,
   mainnetRelay: params.get("mainnetRelay") ?? `gno.land/r/${NS}/btcrelay/v2`,
-  wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall/v2`,
-  home: params.get("home") ?? `gno.land/r/${NS}/realmtap`,
-  btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v2`,
-  btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v2`,
+  wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall/v3`,
+  home: params.get("home") ?? `gno.land/r/${NS}/realmtap/v3`,
+  btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v3`,
+  btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v3`,
   refreshMs: 30_000,
 }
 

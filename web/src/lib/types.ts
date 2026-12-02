@@ -28,7 +28,15 @@ export type Reservation = {
   deposit_ugnot: number
   sats: number
   after: number
+  /** Estimated last block for the payment: relay tip + blocks_left. Moves out as minimum-difficulty blocks arrive. */
   deadline: number
+  /** Window size in blocks of work (pay window plus the relay's lag at reservation time). */
+  window: number
+  /** Blocks of work mined since the reservation (capped at window + confirmations + grace). */
+  used: number
+  blocks_left: number
+  /** Window, confirmations and grace are over: anyone may expire the reservation. */
+  expirable: boolean
 }
 
 export type OrderStatus = "open" | "reserved" | "filled" | "cancelled"
@@ -75,7 +83,9 @@ export type WallPost = {
   message: string
   sats: number
   after: number
+  /** Estimated last block for the payment (relay tip + blocks_left). */
   deadline: number
+  blocks_left: number
   status: "pending" | "paid" | "expired"
   paid_tx: string
   height: number
@@ -91,7 +101,9 @@ export type Invoice = {
   memo: string
   confirmations: number
   after: number
+  /** Estimated last block for the payment (relay tip + blocks_left). */
   deadline: number
+  blocks_left: number
   status: "open" | "paid" | "expired"
   paid_tx: string
   paid_height: number

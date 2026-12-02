@@ -137,7 +137,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                         <TableHead className="h-9 pl-4">Price</TableHead>
                         <TableHead className="h-9 text-right text-muted-foreground">Amount</TableHead>
                         <TableHead className="h-9 text-muted-foreground">Reserved by</TableHead>
-                        <TableHead className="h-9 pr-4 text-right text-muted-foreground">Pay before block</TableHead>
+                        <TableHead className="h-9 pr-4 text-right text-muted-foreground">Blocks left to pay</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -146,7 +146,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                           <TableCell className="py-3 pl-4"><span className="text-[15px] font-semibold">{num(rate(o.price_sats, o.ugnot))}</span><span className="ml-2 font-mono text-[11px] text-muted-foreground">#{o.id}</span></TableCell>
                           <TableCell className="py-3 text-right font-medium">{gnot(o.ugnot)} GNOT</TableCell>
                           <TableCell className="py-3 font-mono text-xs text-muted-foreground">{o.reservation ? shortAddress(o.reservation.buyer) : "—"}</TableCell>
-                          <TableCell className="py-3 pr-4 text-right">{o.reservation ? num(o.reservation.deadline) : "—"}</TableCell>
+                          <TableCell className="py-3 pr-4 text-right">{o.reservation ? `about ${num(o.reservation.blocks_left)}` : "—"}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

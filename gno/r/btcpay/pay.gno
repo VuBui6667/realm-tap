@@ -4,7 +4,7 @@
 // many confirmations it wants. btcpay gives the invoice an exact amount of its own (the asked
 // amount, or a few sats more if another open invoice to the same address already uses it), so
 // one payment can only ever settle one invoice. The payer sends that amount from any wallet
-// within PayWindow blocks; anyone then submits the transaction and its Merkle proof with Pay,
+// within PayWindow blocks (of work: see window.gno); anyone then submits the transaction and its Merkle proof with Pay,
 // and btcpay checks it against Bitcoin headers verified by the relay realm.
 //
 // Integrating realms open invoices themselves and gate their action on IsPaid:
@@ -19,7 +19,8 @@
 //
 // Off-chain apps can follow invoices through two events, InvoiceOpened and InvoicePaid (see
 // Open and Pay), instead of polling Status. Expiry is not a transaction, so it has no event: an
-// open invoice is expired once the relay tip passes Deadline + ClaimGrace.
+// open invoice is expired once PayWindow + ClaimGrace blocks of work have been mined since it
+// opened (BlocksLeft and the JSON say where it stands).
 package btcpay
 
 import (
@@ -38,8 +39,8 @@ import (
 const (
 	MinSats          = 1_000
 	MaxSats          = 2_100_000_000_000_000 // all bitcoin: a sanity bound only
-	PayWindow        = 12                    // blocks after opening in which the payment must be mined (~2 h)
-	ClaimGrace       = 36                    // blocks after the window during which a mined payment can still be submitted
+	PayWindow        = 12                    // blocks of work after opening in which the payment must be mined (~2 h)
+	ClaimGrace       = 36                    // blocks of work after the window during which a mined payment can still be submitted
 	MinConfirmations = 1
 	MaxConfirmations = 6
 	MaxMemo          = 140 // characters
@@ -72,7 +73,7 @@ type Invoice struct {
 	Memo          string
 	Confirmations uint64
 	After         uint64 // relay tip when opened: the payment must be in a later block
-	Deadline      uint64 // last block the payment may be in
+	afterHash     string // that block's hash, where the payment window starts (window.gno)
 	PaidTx        string
 	PaidHeight    uint64
 }
@@ -107,31 +108,31 @@ func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations 
 	if err != nil {
 		panic(err)
 	}
-	tip, _ := btcrelay.Tip()
-	amount := freeAmount(string(script), sats, tip)
+	tip, tipHash := btcrelay.Tip()
+	amount := freeAmount(string(script), sats)
 
 	caller := cur.Previous()
 	count++
 	invoices.Set(be(count), &Invoice{
 		ID: count, Merchant: caller.Address(), MerchantPkg: caller.PkgPath(),
 		Address: btcAddress, script: string(script), AskedSats: sats, Sats: amount, Memo: memo,
-		Confirmations: confirmations, After: tip, Deadline: tip + PayWindow,
+		Confirmations: confirmations, After: tip, afterHash: tipHash,
 	})
 	pending.Set(string(script)+be(amount), count)
 	chain.Emit("InvoiceOpened", "id", u64(count), "merchant", caller.Address().String(),
 		"merchant_pkg", caller.PkgPath(), "address", btcAddress, "sats", u64(amount),
-		"after", u64(tip), "deadline", u64(tip+PayWindow))
+		"after", u64(tip), "pay_window", u64(PayWindow))
 	return count
 }
 
 // freeAmount is the first amount from sats up that no open invoice to this script uses.
-func freeAmount(script string, sats, tip uint64) uint64 {
+func freeAmount(script string, sats uint64) uint64 {
 	for amount := sats; amount <= sats+MaxBump; amount++ {
 		v := pending.Get(script + be(amount))
 		if v == nil {
 			return amount
 		}
-		if statusOf(mustGet(v.(uint64)), tip) != "open" {
+		if statusOf(mustGet(v.(uint64))) != "open" {
 			pending.Remove(script + be(amount)) // that invoice can no longer be paid
 			return amount
 		}
@@ -147,7 +148,7 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 	if inv.PaidTx != "" {
 		panic(ErrNotOpen)
 	}
-	if height <= inv.After || height > inv.Deadline {
+	if height <= inv.After || statusOf(inv) == "expired" {
 		panic(ErrWindow)
 	}
 	raw, err := hex.DecodeString(rawTxHex)
@@ -165,7 +166,10 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 	if tx.PaidTo([]byte(inv.script)) != inv.Sats {
 		panic(ErrWrongAmount)
 	}
-	if !btcrelay.VerifyTx(tx.TxID.Hex(), height, proofHex, index, inv.Confirmations) {
+	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, inv.After, inv.afterHash, PayWindow, inv.Confirmations); !ok {
+		if late {
+			panic(ErrWindow)
+		}
 		panic(ErrNotConfirmed)
 	}
 	usedTxs.Set(used, true)
@@ -187,8 +191,14 @@ func IsPaid(id uint64) bool {
 
 // Status is "paid", "open" (still payable) or "expired" (window and grace over, unpaid).
 func Status(id uint64) string {
-	tip, _ := btcrelay.Tip()
-	return statusOf(mustGet(id), tip)
+	return statusOf(mustGet(id))
+}
+
+// BlocksLeft returns about how many Bitcoin blocks remain for paying invoice id (0 once its window
+// has passed). They are blocks of work: minimum-difficulty blocks don't count (window.gno).
+func BlocksLeft(id uint64) uint64 {
+	inv := mustGet(id)
+	return blocksLeft(inv.After, inv.afterHash, PayWindow)
 }
 
 // Terms returns who opened the invoice, where to pay, the exact amount, and the paying
@@ -210,9 +220,8 @@ func InvoiceJSON(id uint64) string {
 	if v == nil {
 		return "null"
 	}
-	tip, _ := btcrelay.Tip()
 	inv := v.(*Invoice)
-	return invoiceJSON(inv, statusOf(inv, tip))
+	return invoiceJSON(inv, statusOf(inv))
 }
 
 // InvoicesJSON returns up to max invoices, newest first; status is "open", "paid", "expired" or "" for all.
@@ -220,11 +229,10 @@ func InvoicesJSON(status string, max int) string {
 	if max <= 0 || max > 100 {
 		max = 100
 	}
-	tip, _ := btcrelay.Tip()
 	parts := []string{}
 	invoices.ReverseIterate("", "", func(_ string, v any) bool {
 		inv := v.(*Invoice)
-		if s := statusOf(inv, tip); status == "" || s == status {
+		if s := statusOf(inv); status == "" || s == status {
 			parts = append(parts, invoiceJSON(inv, s))
 		}
 		return len(parts) >= max
@@ -241,22 +249,34 @@ func ConfigJSON() string {
 		`,"invoices":` + u64(count) + `,"paid":` + u64(paidCount) + `}`
 }
 
-func statusOf(inv *Invoice, tip uint64) string {
+func statusOf(inv *Invoice) string {
 	switch {
 	case inv.PaidTx != "":
 		return "paid"
-	case tip > inv.Deadline+ClaimGrace:
+	case used(inv.After, inv.afterHash) > PayWindow+ClaimGrace:
 		return "expired"
 	default:
 		return "open"
 	}
 }
 
+// deadline estimates the last block the payment may be in: the relay tip plus the blocks of work
+// left. Minimum-difficulty blocks push it further out as they arrive.
+func deadline(inv *Invoice, status string) (estimate, left uint64) {
+	if status != "open" {
+		return inv.After + PayWindow, 0
+	}
+	tip, _ := btcrelay.Tip()
+	left = blocksLeft(inv.After, inv.afterHash, PayWindow)
+	return tip + left, left
+}
+
 func invoiceJSON(inv *Invoice, status string) string {
+	est, left := deadline(inv, status)
 	return `{"id":` + u64(inv.ID) + `,"merchant":"` + inv.Merchant.String() + `","merchant_pkg":` + jsonString(inv.MerchantPkg) +
 		`,"address":"` + inv.Address + `","asked_sats":` + u64(inv.AskedSats) + `,"sats":` + u64(inv.Sats) +
 		`,"memo":` + jsonString(inv.Memo) + `,"confirmations":` + u64(inv.Confirmations) +
-		`,"after":` + u64(inv.After) + `,"deadline":` + u64(inv.Deadline) + `,"status":"` + status +
+		`,"after":` + u64(inv.After) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) + `,"status":"` + status +
 		`","paid_tx":"` + inv.PaidTx + `","paid_height":` + u64(inv.PaidHeight) + `}`
 }
 

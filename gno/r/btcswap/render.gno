@@ -62,7 +62,7 @@ func renderOrder(id uint64) string {
 		r := o.Res
 		b.WriteString(ufmt.Sprintf("\n**Reserved by** %s\n\n", r.Buyer.String()))
 		b.WriteString(ufmt.Sprintf("Pay **exactly %d sats** to `%s`, ", r.Sats, o.BTCAddress))
-		b.WriteString(ufmt.Sprintf("mined in a block from **%d** to **%d**. ", r.After+1, r.Deadline))
+		b.WriteString(ufmt.Sprintf("mined after block **%d** and within about **%d** more blocks. ", r.After, blocksLeft(r.After, r.afterHash, r.Window)))
 		minConf, _ := rules()
 		b.WriteString(ufmt.Sprintf("After %d confirmations, submit the transaction with Claim.\n", minConf))
 	case "filled":

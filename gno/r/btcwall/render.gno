@@ -46,13 +46,13 @@ func Render(_ string) string {
 	waiting := 0
 	posts.ReverseIterate("", "", func(_ string, v any) bool {
 		p := v.(*Note)
-		if statusOf(p, tip) != "pending" {
+		if statusOf(p) != "pending" {
 			return false
 		}
 		if waiting == 0 {
-			b.WriteString("| Post | Pay exactly | Before block | By |\n|---|---|---|---|\n")
+			b.WriteString("| Post | Pay exactly | Blocks left (about) | By |\n|---|---|---|---|\n")
 		}
-		b.WriteString("| #" + u64(p.ID) + " | **" + commas(p.Sats) + " sats** | " + commas(p.Deadline) + " | `" +
+		b.WriteString("| #" + u64(p.ID) + " | **" + commas(p.Sats) + " sats** | " + commas(BlocksLeft(p.ID)) + " | `" +
 			shortAddr(p.Author.String()) + "` |\n")
 		waiting++
 		return waiting >= 20

@@ -15,17 +15,17 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
 ## Live on Gno.land Onyx (testnet)
 
-Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap)**, a front page with live numbers from every realm below.
+Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3)**, a front page with live numbers from every realm below.
 
 | What | Link |
 |---|---|
-| Front page | [`realmtap`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap) |
-| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3) |
+| Front page | [`realmtap/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3) |
+| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v5`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v5) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
-| Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2) |
-| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2) |
-| Example integration: names paid in bitcoin | [`testnet4/btcnames/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2) |
+| Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v3) |
+| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3) |
+| Example integration: names paid in bitcoin | [`testnet4/btcnames/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
@@ -65,7 +65,8 @@ sequenceDiagram
 - **`r/btcrelay`** — the best Bitcoin header chain from a hard-coded checkpoint: every header is
   checked; heaviest chain wins; reorgs up to 200 blocks; last `keepWindow` blocks kept, older ones
   deleted (refunding storage). Answers `Tip`, `Window`, `Confirmations`, `VerifyTx`, `Status`.
-- **`r/btcswap`** — the order book. Deadlines are Bitcoin block heights read from the relay.
+- **`r/btcswap`** — the order book. Payment windows are counted in Bitcoin blocks *of work* read
+  from the relay, so testnet4's free minimum-difficulty blocks can't run a buyer's window out.
   The exact amount (price + n sats on the n-th reservation) binds a payment to one reservation,
   so buyers pay from any wallet — no OP_RETURN needed.
 - **`r/btcinvoice`** — a ~100-line example: any realm can accept bitcoin with
@@ -145,10 +146,10 @@ Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648
 
 ```bash
 gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
-NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v3 \
-  WALL=testnet4/btcwall/v2 HUB=realmtap GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall first
+NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v5 \
+  WALL=testnet4/btcwall/v3 HUB=realmtap/v3 GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall first
 python3 scripts/relay_bot.py --network testnet4 --key mykey \
-  --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v3
+  --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v5
 ```
 
 Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GNOT refundable,

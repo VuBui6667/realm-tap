@@ -11,7 +11,7 @@ import { blocksToTime, gnot, num, shortAddress } from "@/lib/format"
 import type { Order } from "@/lib/types"
 
 export function OrdersPage() {
-  const { orders, relay } = useChain()
+  const { orders } = useChain()
   const { account, connect, busy, call } = useWallet()
 
   if (!account) {
@@ -28,7 +28,6 @@ export function OrdersPage() {
   const buying = orders.filter((o) => o.reservation?.buyer === account)
   const selling = orders.filter((o) => o.seller === account)
   const due = buying.find((o) => o.status === "reserved")
-  const tip = relay?.tip ?? 0
 
   return (
     <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
@@ -48,7 +47,7 @@ export function OrdersPage() {
           <span className="flex min-w-[280px] flex-1 flex-col">
             <span className="font-semibold">Order {due.id} is waiting for your payment</span>
             <span className="text-[13px] text-brand-ink">
-              Send exactly {num(due.reservation.sats)} sats before block {num(due.reservation.deadline)}, {blocksToTime(Math.max(0, due.reservation.deadline - tip))} from now.
+              Send exactly {num(due.reservation.sats)} sats within about {num(due.reservation.blocks_left)} blocks ({blocksToTime(due.reservation.blocks_left)}).
             </span>
           </span>
           <span className="font-medium whitespace-nowrap">Pay now →</span>
@@ -101,7 +100,7 @@ function OrderTable({ orders, onCancel, busy }: { orders: Order[]; onCancel?: (o
               <TableCell className="py-4 text-right font-medium">{gnot(o.ugnot)}</TableCell>
               <TableCell className="py-4 text-right">{num(o.reservation?.sats ?? o.price_sats)}</TableCell>
               <TableCell className="py-4 text-muted-foreground">
-                {o.reservation ? `Pay before block ${num(o.reservation.deadline)}` : o.status === "open" ? `Pays to ${shortAddress(o.btc_address)}` : o.status === "filled" ? "Released to the buyer" : "Cancelled"}
+                {o.reservation ? `About ${num(o.reservation.blocks_left)} blocks left to pay` : o.status === "open" ? `Pays to ${shortAddress(o.btc_address)}` : o.status === "filled" ? "Released to the buyer" : "Cancelled"}
               </TableCell>
               <TableCell className="py-4 pr-5 text-right">
                 <span className="inline-flex gap-2">
