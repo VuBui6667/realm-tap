@@ -18,6 +18,7 @@ export const CONFIG = {
   home: params.get("home") ?? `gno.land/r/${NS}/realmtap/v4`,
   btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v4`,
   btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v4`,
+  gnomes: params.get("gnomes") ?? `gno.land/r/${NS}/testnet4/btcgnomes`,
   refreshMs: 30_000,
 }
 

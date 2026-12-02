@@ -7,6 +7,7 @@ const live = process.env.OFFLINE ? test.skip : test
 
 test("parses what qeval prints", () => {
   assert.equal(parseString('("open" string)\n\n'), "open")
+  assert.equal(parseString("( string)\n"), "")
   assert.deepEqual(parseJSONString('("{\\"id\\":1,\\"memo\\":\\"a \\\\\\"b\\\\\\"\\"}" string)'), { id: 1, memo: 'a "b"' })
   assert.equal(parseUint("(12 uint64)\n"), 12)
   assert.equal(parseBool("(true bool)"), true)

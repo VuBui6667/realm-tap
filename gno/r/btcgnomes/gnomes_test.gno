@@ -1,0 +1,76 @@
+package btcgnomes
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nt/uassert/v0"
+	"gno.land/r/realmtap/btcpay"
+	"gno.land/r/realmtap/btcrelay"
+)
+
+func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
+	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
+	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:15], "")) // up to 977775
+	pay := fixtureP2WPKH
+	payTo, price = pay.address, pay.sats // the test relay follows mainnet: use the real payment's terms
+
+	alice := testutils.TestAddress("alice")
+	testing.SetRealm(testing.NewUserRealm(alice))
+	inv := Mint(cross(cur))
+	uassert.Equal(t, "gno.land/r/realmtap/btcgnomes", btcpay.Get(inv).MerchantPkg)
+	uassert.AbortsContains(t, cur, "already have a gnome waiting", func() { Mint(cross(cur)) })
+	uassert.AbortsContains(t, cur, "not paid yet", func() { Claim(cross(cur), inv) })
+	m, w := Minted()
+	uassert.Equal(t, uint64(0), m)
+	uassert.Equal(t, uint64(1), w)
+
+	// The payment confirms; anyone submits it to btcpay, then anyone mints: the gnome is alice's.
+	testing.SetContext(testing.Context{Time: time.Unix(1795780000, 0)})
+	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780
+	btcpay.Pay(cross(cur), inv, pay.raw, pay.height, pay.proof, pay.pos)
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("bot")))
+	uassert.Equal(t, 1, ClaimPaid(cross(cur)))
+	uassert.Equal(t, 0, ClaimPaid(cross(cur)))
+	uassert.Equal(t, "1", Claim(cross(cur), inv)) // already minted: returns it
+	uassert.Equal(t, alice, OwnerOf("1"))
+	uassert.Equal(t, int64(1), BalanceOf(alice))
+	uassert.Equal(t, int64(1), TotalSupply())
+	paidTx := btcpay.Get(inv).PaidTx
+	uassert.Equal(t, 64, len(paidTx))
+	uassert.Equal(t, paidTx, OrderOf(inv).PaidTx)
+
+	// The art comes from the paying transaction, deterministically.
+	art := GnomeSVG("1")
+	uassert.True(t, strings.HasPrefix(art, "<svg") && strings.HasSuffix(art, "</svg>"))
+	uassert.Equal(t, art, svg("1", paidTx))
+	uassert.NotEqual(t, art, svg("2", paidTx))
+
+	// GRC-721: alice transfers her gnome; bob can't take it back.
+	bob := testutils.TestAddress("bob")
+	testing.SetRealm(testing.NewUserRealm(alice))
+	TransferFrom(cross(cur), alice, bob, "1")
+	uassert.Equal(t, bob, OwnerOf("1"))
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("mallory")))
+	uassert.AbortsContains(t, cur, "", func() { TransferFrom(cross(cur), bob, testutils.TestAddress("mallory"), "1") })
+	uassert.Equal(t, bob, OwnerOf("1"))
+
+	// Alice can mint again now that her first gnome is paid.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	inv2 := Mint(cross(cur))
+	uassert.NotEqual(t, inv, inv2)
+
+	page := Render("")
+	for _, want := range []string{"**1** of 210 minted", `<gno-form exec="Mint">`, "data:image/svg+xml;base64,", "[pay](" + payPage} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("page lacks %q:\n%s", want, page)
+		}
+	}
+	if one := Render("1"); !strings.Contains(one, paidTx) || !strings.Contains(one, bob.String()) {
+		t.Fatalf("gnome page:\n%s", one)
+	}
+	uassert.True(t, strings.Contains(GnomesJSON(10), `"id":"1"`))
+	uassert.True(t, strings.Contains(ConfigJSON(), `"minted":1,"waiting":1`))
+}

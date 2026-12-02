@@ -247,6 +247,31 @@ class FindPaymentTest(unittest.TestCase):
         relay_bot.esplora = lambda path: _json.dumps(pages[path.rsplit("/chain", 1)[1].lstrip("/")])
         self.assertEqual(relay_bot.find_payment(self.order()), (self.hexid("good"), 106, f"{106:064x}"))
 
+    def test_mints_paid_gnomes_once(self):
+        import json as _json
+        G = "gno.land/r/x/btcgnomes"
+        paid = [{"id": 4, "merchant_pkg": G}, {"id": 5, "merchant_pkg": G}, {"id": 6, "merchant_pkg": "gno.land/r/x/other"}]
+
+        class R:
+            calls = []
+            def qeval_string(self, pkg, expr):
+                if expr.startswith("InvoicesJSON"):
+                    return _json.dumps(paid)
+                return "1" if expr == "OrderOf(4).Gnome" else ""
+            def call(self, pkg, func, args, *rest):
+                self.calls.append((pkg, func))
+                return 1
+
+        class A:
+            btcpay = ["gno.land/r/x/btcpay"]
+            gnomes = G
+
+        r = R()
+        self.assertEqual(relay_bot.mint_gnomes_once(r, A()), 1)  # #4 already minted, #6 isn't a gnome
+        self.assertEqual(r.calls, [(G, "ClaimPaid")])
+        paid.pop(1)
+        self.assertEqual(relay_bot.mint_gnomes_once(r, A()), 0)
+
     def test_ignores_unconfirmed(self):
         self.assertIsNone(self.run_find([self.tx("mempool", 0, [(self.ADDR, 5001)], confirmed=False)]))
 

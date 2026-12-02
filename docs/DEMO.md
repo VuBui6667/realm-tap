@@ -21,7 +21,8 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 - **MCP (for the last part):** `cd mcp && npm install`, then
   `claude mcp add btcpay -- node "$PWD/server.ts"`.
 - Tabs: the front page, https://vubui6667.github.io/realm-tap/ , the Actions tab, and
-  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4 .
+  https://vubui6667.github.io/realm-tap/#/gnomes . (btcnames/v4 works the same way, if you'd rather
+  show a name: Register from gnoweb, then its invoice's Pay link.)
 - **Testnet4 is irregular.** Real blocks can be 20 to 60 minutes apart, with runs of easy blocks in
   between. Start all three payments early, then record each part once its payment confirms.
 
@@ -38,8 +39,8 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 | 1:30 | Buyer: Reserve; the order page with the QR code and the window of 12 blocks of work | "The buyer reserves with a 1 GNOT deposit and gets an amount unique to this reservation." |
 | 1:40 | Wallet: pay exactly that amount | "Paid straight to the seller. No escrow on the Bitcoin side." |
 | 1:50 | Time-lapse: "1 of 2 confirmations", then Actions log `claimed order #…`, the order "Settled", Buyer's balance in Adena | "Confirmations are counted by work too. Once there are two, the realm checks amount, address, window and work, and releases the GNOT. The buyer has GNOT, the seller has bitcoin." |
-| 2:10 | gnoweb: `btcnames/v4`, Register a name; then its invoice's **Pay** link opens the checkout page | "Now the part for builders. btcpay turns this into invoices any realm can open. This names realm is about a hundred lines and never touches a Bitcoin transaction: it opens an invoice and asks btcpay whether it's paid." |
-| 2:30 | Checkout page `#/pay/<id>`: pay, time-lapse to Paid; the name listed as owned on `btcnames/v4` | "A shared checkout page, the relay bot settles it, and the name is mine. No callback, no second step." |
+| 2:10 | Web app › Gnomes: **Mint one for 3,000 sats**, sign with Adena; it opens the checkout page | "Now the part for builders. btcpay turns this into invoices any realm can open. Sats Gnomes is a standard GRC-721 collection that never touches a Bitcoin transaction: it opens an invoice and asks btcpay whether it's paid." |
+| 2:30 | Checkout page `#/pay/<id>`: pay, time-lapse to Paid; the gallery shows the new gnome, then its gnoweb page | "A shared checkout page; the bot settles the invoice and mints the gnome. Its look is drawn from my Bitcoin transaction, so anyone can check where it came from." |
 | 2:45 | Web app › Build: **Copy prompt**, paste into Claude with "My app: …" filled in | "To integrate, copy one prompt into your AI assistant. It has the live paths, the rules and working code for a realm, a web app or a backend." |
 | 3:00 | Claude Code with the MCP server: "Has invoice <id> been paid?" → `btcpay_payment_status` | "Or give your agent the MCP server: it can check invoices and payments and prepare new ones, and it never holds a key. There's a zero-dependency TypeScript SDK too." |
 | 3:15 | Front page, "What you are trusting" | "You trust Bitcoin's proof-of-work and code you can read. Hackathon software on test networks, and Bitcoin is only the first tap." |

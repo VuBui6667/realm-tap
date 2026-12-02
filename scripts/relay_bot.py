@@ -137,10 +137,10 @@ class Relay:
         """Evaluate an expression returning a Gno string and decode it."""
         cmd = [self.a.gnokey, "query", "vm/qeval", "-data", f"{pkgpath}.{expr}", "-remote", self.a.remote]
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout
-        m = re.search(r'^data: \((".*")\s+string\)\s*$', out, re.M | re.S)
+        m = re.search(r'^data: \((".*")?\s*string\)\s*$', out, re.M | re.S)
         if not m:
             raise RuntimeError(f"qeval {expr}: {out[-300:]}")
-        return json.loads(m.group(1))
+        return json.loads(m.group(1)) if m.group(1) else ""  # an empty string prints as "( string)"
 
     def balance_ugnot(self, address):
         cmd = [self.a.gnokey, "query", f"bank/balances/{address}", "-remote", self.a.remote]
@@ -319,6 +319,19 @@ def settle_btcpay_realm(relay, path, tried):
     return settled
 
 
+def mint_gnomes_once(relay, a):
+    """Mint the Sats Gnomes whose btcpay invoice is paid: one ClaimPaid call mints all of them."""
+    pay = a.btcpay[0] if isinstance(a.btcpay, list) else a.btcpay
+    paid = json.loads(relay.qeval_string(pay, 'InvoicesJSON("paid", 30)'))
+    owed = [i["id"] for i in paid if i.get("merchant_pkg") == a.gnomes
+            and relay.qeval_string(a.gnomes, f"OrderOf({int(i['id'])}).Gnome") == ""]
+    if not owed:
+        return 0
+    gas = relay.call(a.gnomes, "ClaimPaid", [], 300_000_000, 5_000_000)
+    log(f"minted Sats Gnomes for invoices {owed} ({gas / 1e6:.1f}M gas)")
+    return len(owed)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--key", required=True)
@@ -337,6 +350,7 @@ def main():
     ap.add_argument("--wall", default=None, help="btcwall realm whose paid posts the bot publishes")
     ap.add_argument("--btcpay", action="append", default=[],
                     help="btcpay realm whose paid invoices the bot settles (repeat for several versions)")
+    ap.add_argument("--gnomes", default=None, help="btcgnomes realm whose paid mints the bot mints (uses the first --btcpay)")
     a = ap.parse_args()
     global ESPLORA
     ESPLORA = ESPLORA_BY_NETWORK[a.network]
@@ -354,6 +368,8 @@ def main():
                 settle_wall_once(relay, a, tried)
             if a.btcpay:
                 settle_btcpay_once(relay, a, tried)
+            if a.gnomes and a.btcpay:
+                mint_gnomes_once(relay, a)
             lowest, tip = relay.window()
             msg = f"relay tip {tip} (window from {lowest})" + (f", +{n} headers" if n else ", up to date")
             if a.address:

@@ -6,6 +6,7 @@ import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
 import { CONFIG, gnowebUrl } from "@/lib/config"
 import { HowPage } from "@/pages/how"
+import { GnomesPage } from "@/pages/gnomes"
 import { IntegratePage } from "@/pages/integrate"
 import { MarketPage } from "@/pages/market"
 import { OrderPage } from "@/pages/order"
@@ -26,6 +27,8 @@ function Page({ route }: { route: Route }) {
       return <WallPage />
     case "pay":
       return <PayPage id={route.id} />
+    case "gnomes":
+      return <GnomesPage />
     case "build":
       return <IntegratePage section={route.section} />
     case "how":

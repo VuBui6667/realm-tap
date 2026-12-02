@@ -169,6 +169,17 @@ export function PayPage({ id }: { id: number }) {
         </div>
       )}
 
+      {invoice.merchant_pkg === CONFIG.gnomes && (
+        <Alert className="border-transparent bg-muted">
+          <InfoIcon />
+          <AlertTitle>This pays for a Sats Gnome</AlertTitle>
+          <AlertDescription>
+            Once the payment confirms, the relay bot mints the gnome to the account that asked for it. Its look comes from your Bitcoin transaction.{" "}
+            <a href="#/gnomes" className="font-medium underline underline-offset-4">See the gnomes</a>
+          </AlertDescription>
+        </Alert>
+      )}
+
       <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
         Checkout by btcpay, part of Realm Tap: no bridge, no custodian.
         <a href={gnowebUrl(CONFIG.btcpay) + ":" + invoice.id} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground">

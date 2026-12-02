@@ -116,3 +116,22 @@ export type Payment = {
   hash?: string
   confirmations?: number
 }
+
+/** A Sats Gnome: a GRC-721 token paid for in bitcoin; its art comes from the paying transaction. */
+export type Gnome = {
+  id: string
+  owner: string
+  invoice: number
+  paid_tx: string
+  svg: string
+}
+
+export type GnomesConfig = {
+  name: string
+  symbol: string
+  pay_to: string
+  price_sats: number
+  max_supply: number
+  minted: number
+  waiting: number
+}
