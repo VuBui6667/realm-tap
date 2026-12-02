@@ -1,5 +1,7 @@
 # Realm Tap
 
+[![Tests](https://github.com/VuBui6667/realm-tap/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/realm-tap/actions/workflows/test.yml)
+
 *Tap other chains from Gno realms.*
 
 Realm Tap brings other blockchains into Gno.land the trustless way: as light clients written in
@@ -145,6 +147,10 @@ git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ..
 (cd ../gno/gnovm && go install ./cmd/gno)
 cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
 ```
+
+Also `python3 scripts/test_relay_bot.py` (bot), `cd sdk && npm test` (SDK, live against Onyx) and
+`cd mcp && npm install && npm test` (MCP server over stdio). CI (`.github/workflows/test.yml`) runs
+the Gno, bot, SDK, MCP and web checks on every pull request.
 
 Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from
 `chain/onyx`, or from the `chain/mainnet` tag, get `tx decode error` from current Onyx nodes.
