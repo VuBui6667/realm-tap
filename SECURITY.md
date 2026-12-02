@@ -73,10 +73,22 @@ block followed only by min-difficulty blocks has 0.
 - **Relay liveness.** If nobody submits headers, claims wait. `Reserve` refuses while the relay's
   tip header is more than 3 hours old, and otherwise extends the payment window by the relay's
   lag (in 10-minute blocks), so a lagging relay cannot put the deadline in Bitcoin's past.
-- **Testnet4 heights move fast.** Deadlines and expiry are counted in block heights. On testnet4
-  anyone can add min-difficulty blocks (at most about six ahead of real time, since each must be
-  dated 20 minutes after its parent and no more than 2 hours ahead). That can bring an expiry
-  forward by roughly two hours; the testnet4 claim grace is 36 blocks to absorb it.
+- **Payment windows are counted in work.** Windows, grace and expiry (btcswap, btcwall, btcpay)
+  are measured through `btcrelay.Confirmations` from the block that was the relay tip when the
+  window opened, so testnet4's minimum-difficulty blocks barely count and a stalled network
+  doesn't use a window up. On mainnet this is exactly the block count. Testnet4-only limits:
+  - *The window's first block leaves the best chain.* This is cheap to force when that block is
+    itself a minimum-difficulty block. The window then falls back to counting heights, as windows
+    did before work was used, so forcing it never lengthens a window or keeps a reservation
+    locked (an earlier version read such a window as unused until pruning). A seller who forces
+    it can then use easy blocks to bring the window's end closer, as anyone could before.
+  - *Pruning ends every window.* The testnet4 relay keeps 144 heights. When easy blocks are
+    frequent that is fewer than the 48 to 50 blocks of work a window plus its grace may span, so
+    windows end at pruning, about a day after they open. The relay bot settles within minutes of
+    the confirmations, far inside that.
+  - *A difficulty retarget inside a window* measures the work before and after it in different
+    units, which moves the window's end by up to the difficulty ratio. A valid payment submitted
+    much later could read as late; prompt submission keeps this well inside the window.
 - **Late payment.** A buyer who pays after the deadline loses that bitcoin to the seller
   (the seller received it on Bitcoin) and cannot claim. The web page shows the block window.
 - **Reorg depth.** Reorganizations deeper than one batch (200 blocks), or forking within 10
@@ -87,14 +99,38 @@ block followed only by min-difficulty blocks has 0.
   grace (12 blocks after the deadline + 6 confirmations) is far inside it.
 - **Seller address reuse.** Each Bitcoin address can serve one order only, ever, so unrelated
   payments to a reused address cannot be mistaken for a reservation.
+- **btcpay amounts are unique per merchant.** Anyone can open an invoice to any address, so
+  btcpay keeps each merchant's open invoices to an address at distinct amounts, rather than all
+  invoices, which let a stranger block a merchant's checkout by filling its amounts (fixed in
+  btcpay/v4). Invoices of two merchants to one address may share an amount, and one payment then
+  settles both; a merchant is only exposed to that by using an address it doesn't control.
+  Integrators should still trust only the invoices they opened, and a realm that opens invoices
+  for its users (like btcnames) inherits the per-merchant limit of 101 open invoices per amount.
+  A transaction settles at most one invoice per merchant and address, so a reorg that re-mines a
+  payment later can't settle a second invoice of the same merchant.
+- **Integrators must gate who opens invoices for them.** The example btcnames lets anyone
+  `Register` for gas: 101 unpaid registrations fill its amounts for a few hours, and a name can be
+  held unpaid by registering it again each time its invoice expires. A real integration should
+  take a refundable deposit or limit callers.
+- **The swap's global reservation cap can be filled.** `MaxReservedUgnot` caps the GNOT any one
+  fake chain could release, but one party with an order and a second account can reserve up to the
+  cap and block other reservations, getting the deposit back on expiry. Per-buyer limits don't
+  stop several accounts; this is open.
+- **Off-chain clients.** The bot, the web app and the SDK pick the *oldest* exact payment in the
+  window and page back through the address's history, so a later duplicate or a flood of dust
+  can't hide the payment that counts. The published web app ignores URL overrides of its RPC,
+  chain and realm paths (they work in development builds only), so a link to the real site can't
+  make it show another realm's invoice or send a wallet call elsewhere.
 - **`VerifyTx` takes a txid.** An inner Merkle node with a shorter proof also verifies, so an
   integrator must derive the txid by parsing a transaction (`btcspv.ParseTx` rejects 64-byte
   transactions) or call `VerifyRawTx` with the raw transaction.
 - **Coins sent by mistake.** Calls that never pay coins out (`Claim`, `Expire`, `CancelOrder`,
   invoice calls) refuse attached coins instead of keeping them.
-- **Unaudited.** This is hackathon code. It has tests against real Bitcoin data and an
-  independent internal review (one critical and eight lesser findings, all fixed, see
-  docs/ENGINEERING_LOG.md), and no external audit.
+- **Unaudited.** This is hackathon code. It has tests against real Bitcoin data, fuzz tests of the
+  transaction, header and address parsers, and two independent internal reviews: the first found
+  one critical and eight lesser issues (all fixed, see docs/ENGINEERING_LOG.md); the second, of
+  btcpay, the work-counted windows and the off-chain tools, found the issues fixed in btcpay/v4,
+  btcswap/v6 and btcwall/v4 and the limits listed above. There is no external audit.
 
 ## Reporting
 

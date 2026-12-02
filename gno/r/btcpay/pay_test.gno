@@ -31,8 +31,10 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.Equal(t, pay.sats, inv.Sats)
 	uassert.Equal(t, "open", Status(id))
 
-	// A person opens another invoice to the same address for the same amount: it gets one sat more.
+	// Amounts are unique per merchant: a person opening an invoice to the same address for the same
+	// amount gets that amount; her second one gets one sat more.
 	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("alice")))
+	uassert.Equal(t, pay.sats, Get(Open(cross(cur), pay.address, pay.sats, "", 1)).Sats)
 	id2 := Open(cross(cur), pay.address, pay.sats, "", 1)
 	uassert.Equal(t, pay.sats+1, Get(id2).Sats)
 	uassert.Equal(t, "", Get(id2).MerchantPkg)
@@ -65,7 +67,8 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.Equal(t, uint64(PayWindow-5), BlocksLeft(id2)) // opened at 977775, tip 977780
 	uassert.AbortsContains(t, cur, "not waiting", func() { Pay(cross(cur), id, pay.raw, pay.height, pay.proof, pay.pos) })
 
-	// The paid amount is free again; an old payment can't settle a newer invoice.
+	// The paid amount is free again for the shop; an old payment can't settle a newer invoice.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop"))
 	id3 := Open(cross(cur), pay.address, pay.sats, "again", 1)
 	uassert.Equal(t, pay.sats, Get(id3).Sats)
 	uassert.AbortsContains(t, cur, "outside the invoice's window", func() {
@@ -76,7 +79,7 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(InvoiceJSON(id), `"merchant_pkg":"gno.land/r/test/shop"`))
 	uassert.Equal(t, "null", InvoiceJSON(999))
 	uassert.True(t, strings.Contains(InvoicesJSON("open", 10), `"id":3,`))
-	uassert.True(t, strings.Contains(ConfigJSON(), `"invoices":4,"paid":1`))
+	uassert.True(t, strings.Contains(ConfigJSON(), `"invoices":5,"paid":1`))
 
 	page := Render("")
 	for _, want := range []string{"btcpay.Open(cross(cur)", "| [#2](:2) | [`/r/test/shop`](/r/test/shop) | ticket / row A |", "paid |"} {
@@ -84,7 +87,7 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 			t.Fatalf("overview lacks %q:\n%s", want, page)
 		}
 	}
-	if detail := Render("3"); !strings.Contains(detail, "Pay exactly **"+commas(pay.sats+1)+" sats**") {
+	if detail := Render("4"); !strings.Contains(detail, "Pay exactly **"+commas(pay.sats+1)+" sats**") {
 		t.Fatalf("invoice page:\n%s", detail)
 	}
 
@@ -95,6 +98,38 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	id4 := Open(cross(cur), pay.address, pay.sats+1, "", 1)
 	uassert.Equal(t, pay.sats+1, Get(id4).Sats)
 	o, p := Stats()
-	uassert.Equal(t, uint64(5), o)
+	uassert.Equal(t, uint64(6), o)
 	uassert.Equal(t, uint64(1), p)
+}
+
+// Anyone can open invoices to any address. A stranger filling every amount slot of a merchant's
+// address must not stop that merchant from opening its own invoices. (Runs after the test above,
+// on its relay state.)
+func TestStrangerCannotExhaustAMerchantsAmounts(cur realm, t *testing.T) {
+	addr := fixtureP2TR.address
+	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("mallory")))
+	for i := 0; i <= MaxBump; i++ {
+		Open(cross(cur), addr, 9_000, "", 1)
+	}
+	uassert.AbortsContains(t, cur, "too many open invoices", func() { Open(cross(cur), addr, 9_000, "", 1) })
+
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop2"))
+	id := Open(cross(cur), addr, 9_000, "", 1)
+	uassert.Equal(t, uint64(9_000), Get(id).Sats)
+	uassert.Equal(t, uint64(9_001), Get(Open(cross(cur), addr, 9_000, "", 1)).Sats) // its own invoices stay unique
+}
+
+// If the block a window opened at leaves the best chain (here: a hash the relay never had), the
+// window counts heights instead of work, so forcing such a reorg never lengthens it.
+func TestLostWindowStartCountsHeights(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop3"))
+	id := Open(cross(cur), fixtureP2TR.address, 50_000, "", 1)
+	inv := mustGet(id)
+	tip, _ := btcrelay.Tip()
+	uassert.Equal(t, uint64(PayWindow), BlocksLeft(id))
+	inv.afterHash = "0000000000000000000000000000000000000000000000000000000000000000"
+	inv.After = tip - 5 // as if opened 5 blocks ago, at a block that is gone
+	uassert.Equal(t, uint64(PayWindow-5), BlocksLeft(id))
+	inv.After = tip - (PayWindow + ClaimGrace + 1)
+	uassert.Equal(t, "expired", Status(id))
 }

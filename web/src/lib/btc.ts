@@ -27,26 +27,45 @@ type EsploraTx = {
   vout: { scriptpubkey_address?: string; value: number }[]
 }
 
-// The realms' rule: one transaction paying the exact amount to the address,
-// mined in a block after `after` and no later than `deadline`.
+const HEX64 = /^[0-9a-f]{64}$/
+
+/** Transactions to an address: the mempool and the newest confirmed ones, then older confirmed
+ * pages until blocks at or below `after`, so dust sent to the address can't hide a payment. */
+async function addressTxs(network: string, address: string, after: number): Promise<EsploraTx[]> {
+  const base = `${esploraFor(network)}/address/${address}`
+  const out = await getJSON<EsploraTx[]>(`${base}/txs`)
+  let page = out.filter((tx) => tx.status.confirmed)
+  for (let i = 0; i < 6 && page.length >= 25 && (page[page.length - 1].status.block_height ?? 0) > after; i++) {
+    page = await getJSON<EsploraTx[]>(`${base}/txs/chain/${page[page.length - 1].txid}`)
+    out.push(...page)
+  }
+  return out
+}
+
+// The realms' rule: one transaction paying the exact amount to the address, mined in a block
+// after `after` and no later than `deadline`. The oldest match wins: a later duplicate (sent after
+// the window, say) must not hide the payment that counts.
 export async function findPaidTx(network: string, address: string, sats: number, after: number, deadline: number): Promise<Payment | null> {
-  const txs = await getJSON<EsploraTx[]>(`${esploraFor(network)}/address/${address}/txs`)
   let pending: Payment | null = null
-  for (const tx of txs) {
+  let best: Payment | null = null
+  for (const tx of await addressTxs(network, address, after)) {
     const paid = tx.vout
       .filter((out) => out.scriptpubkey_address === address)
       .reduce((sum, out) => sum + out.value, 0)
     if (paid !== sats) continue
+    // txid and block hash end up in Gno query expressions and URLs: accept only proper hex.
+    if (!HEX64.test(tx.txid)) continue
     if (!tx.status.confirmed) {
-      pending = { txid: tx.txid, height: null }
+      pending ??= { txid: tx.txid, height: null }
       continue
     }
     const height = tx.status.block_height ?? 0
-    if (height > after && height <= deadline) {
-      return { txid: tx.txid, height, hash: tx.status.block_hash }
+    if (!Number.isSafeInteger(height) || !HEX64.test(tx.status.block_hash ?? "")) continue
+    if (height > after && height <= deadline && (!best || height < (best.height ?? Infinity))) {
+      best = { txid: tx.txid, height, hash: tx.status.block_hash }
     }
   }
-  return pending
+  return best ?? pending
 }
 
 export async function findPayment(network: string, order: Order): Promise<Payment | null> {

@@ -15,8 +15,11 @@ const expiredLong = ^uint64(0) >> 1
 
 // used returns how much of the window opened at (height, hash) has gone by, in blocks of work: the
 // work mined on top of that block. A window whose block the relay no longer stores ran out long ago.
-// One whose block left the best chain in a reorg counts as unused until that block's height is
-// pruned (about a day), which only ever errs in the payer's favour.
+//
+// When the relay reports no work on top of that block, either the block left the best chain in a
+// reorg (cheap on testnet4 when it was itself a minimum-difficulty block), or nothing but easy
+// blocks came since. Both are rare and the first can be forced, so the window then falls back to
+// counting heights, as windows did before: forcing it never lengthens a window.
 func used(height uint64, hash string) uint64 {
 	tip, _ := btcrelay.Tip()
 	if tip <= height {
@@ -28,7 +31,7 @@ func used(height uint64, hash string) uint64 {
 	if d := btcrelay.Confirmations(height, hash); d > 0 {
 		return d - 1
 	}
-	return 0
+	return tip - height
 }
 
 // blocksLeft is how many blocks of work remain in a window of size blocks.
@@ -47,7 +50,19 @@ func checkPaid(txid string, height uint64, proofHex string, index uint32, wHeigh
 	// The payment's block is within the window when the work on top of it is at least the work on
 	// top of the window's first block, minus the window.
 	need := minConf
-	if d := btcrelay.Confirmations(wHeight, wHash); d > blocks && d-blocks > need {
+	d := btcrelay.Confirmations(wHeight, wHash)
+	if d == 0 {
+		// A confirmed payment means real work came after the window opened, so its first block is
+		// gone from the best chain (reorged or pruned): count heights instead, as used does.
+		if !btcrelay.VerifyTx(txid, height, proofHex, index, minConf) {
+			return false, false
+		}
+		if height-wHeight > blocks {
+			return false, true
+		}
+		return true, false
+	}
+	if d > blocks && d-blocks > need {
 		need = d - blocks
 	}
 	if btcrelay.VerifyTx(txid, height, proofHex, index, need) {

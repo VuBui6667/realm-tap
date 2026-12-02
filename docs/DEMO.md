@@ -15,13 +15,13 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 - **Fees.** Use at least the fee the payment card suggests (mempool.space's half-hour rate, usually
   1 sat/vB on testnet4). A 0.5 sat/vB payment can sit in the mempool for hours.
 - **Relays current:** the front page
-  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3 shows a
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v4 shows a
   tip checked in the last few minutes. The bot runs every 2 minutes on GitHub Actions (Actions ›
   Relay bots); "Run workflow" starts it if the chain of runs ever stops.
 - **MCP (for the last part):** `cd mcp && npm install`, then
   `claude mcp add btcpay -- node "$PWD/server.ts"`.
 - Tabs: the front page, https://vubui6667.github.io/realm-tap/ , the Actions tab, and
-  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3 .
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4 .
 - **Testnet4 is irregular.** Real blocks can be 20 to 60 minutes apart, with runs of easy blocks in
   between. Start all three payments early, then record each part once its payment confirms.
 
@@ -29,17 +29,17 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 
 | Time | Screen | Say |
 |---|---|---|
-| 0:00 | gnoweb: the `realmtap/v3` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
+| 0:00 | gnoweb: the `realmtap/v4` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
 | 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows real Bitcoin mainnet. Every header is checked in the realm: it links to its parent, carries the difficulty Bitcoin requires, meets it, and the heaviest chain wins." |
-| 0:30 | gnoweb: `testnet4/btcwall/v3`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can take bitcoin. This wall publishes a message once it's paid. I post from gnoweb and ask to pay 1,337 sats." |
+| 0:30 | gnoweb: `testnet4/btcwall/v4`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can take bitcoin. This wall publishes a message once it's paid. I post from gnoweb and ask to pay 1,337 sats." |
 | 0:45 | Web app › Wall, your post's card: "About 12 blocks left · use at least 1 sat/vB"; pay from the wallet | "Any Bitcoin wallet. The exact amount ties the payment to my post. The window is counted in proof-of-work, so the free blocks anyone can mine on testnet don't run it out." |
 | 1:00 | Time-lapse to "Confirmed", Actions log `published wall post #…`, the message on the wall | "Gno waits for the payment to be in a block the relay verified. Anyone can submit the proof; the bot did, and the realm parsed the Bitcoin transaction itself." |
 | 1:15 | Web app › Market, Seller: List GNOT, 5 GNOT for 5,000 sats, seller's tb1 address | "The same light client runs a GNOT-for-bitcoin market. The seller's GNOT is locked in the realm." |
 | 1:30 | Buyer: Reserve; the order page with the QR code and the window of 12 blocks of work | "The buyer reserves with a 1 GNOT deposit and gets an amount unique to this reservation." |
 | 1:40 | Wallet: pay exactly that amount | "Paid straight to the seller. No escrow on the Bitcoin side." |
 | 1:50 | Time-lapse: "1 of 2 confirmations", then Actions log `claimed order #…`, the order "Settled", Buyer's balance in Adena | "Confirmations are counted by work too. Once there are two, the realm checks amount, address, window and work, and releases the GNOT. The buyer has GNOT, the seller has bitcoin." |
-| 2:10 | gnoweb: `btcnames/v3`, Register a name; then its invoice's **Pay** link opens the checkout page | "Now the part for builders. btcpay turns this into invoices any realm can open. This names realm is about a hundred lines and never touches a Bitcoin transaction: it opens an invoice and asks btcpay whether it's paid." |
-| 2:30 | Checkout page `#/pay/<id>`: pay, time-lapse to Paid; the name listed as owned on `btcnames/v3` | "A shared checkout page, the relay bot settles it, and the name is mine. No callback, no second step." |
+| 2:10 | gnoweb: `btcnames/v4`, Register a name; then its invoice's **Pay** link opens the checkout page | "Now the part for builders. btcpay turns this into invoices any realm can open. This names realm is about a hundred lines and never touches a Bitcoin transaction: it opens an invoice and asks btcpay whether it's paid." |
+| 2:30 | Checkout page `#/pay/<id>`: pay, time-lapse to Paid; the name listed as owned on `btcnames/v4` | "A shared checkout page, the relay bot settles it, and the name is mine. No callback, no second step." |
 | 2:45 | Web app › Build: **Copy prompt**, paste into Claude with "My app: …" filled in | "To integrate, copy one prompt into your AI assistant. It has the live paths, the rules and working code for a realm, a web app or a backend." |
 | 3:00 | Claude Code with the MCP server: "Has invoice <id> been paid?" → `btcpay_payment_status` | "Or give your agent the MCP server: it can check invoices and payments and prepare new ones, and it never holds a key. There's a zero-dependency TypeScript SDK too." |
 | 3:15 | Front page, "What you are trusting" | "You trust Bitcoin's proof-of-work and code you can read. Hackathon software on test networks, and Bitcoin is only the first tap." |
@@ -59,7 +59,7 @@ If the network stalls on recording day, show these real runs on testnet4 and Ony
 
 Those two ran on the earlier versions, whose windows were counted in blocks. A run of empty
 minimum-difficulty blocks nearly expired both that day, which is why windows are now counted by
-work (wall v3, swap v5, btcpay v3).
+work (wall v4, swap v6, btcpay v4).
 
 ## If something stalls
 

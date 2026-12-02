@@ -102,16 +102,25 @@ class FindPaymentTest(unittest.TestCase):
         relay_bot.esplora = lambda path: _json.dumps(txs)
         return relay_bot.find_payment(self.order())
 
+    @staticmethod
+    def hexid(name):
+        return name.encode().hex().ljust(64, "0")
+
     def tx(self, txid, height, outs, confirmed=True):
-        return {"txid": txid, "status": {"confirmed": confirmed, "block_height": height, "block_hash": f"h{height}"},
+        return {"txid": self.hexid(txid), "status": {"confirmed": confirmed, "block_height": height, "block_hash": f"{height:064x}"},
                 "vout": [{"scriptpubkey_address": a, "value": v} for a, v in outs]}
+
+    def test_rejects_non_hex_ids_from_esplora(self):
+        bad = self.tx("good", 106, [(self.ADDR, 5001)])
+        bad["status"]["block_hash"] = 'x") + Evil("'
+        self.assertIsNone(self.run_find([bad]))
 
     def test_finds_exact_payment_in_window(self):
         txs = [self.tx("wrongamount", 105, [(self.ADDR, 5000)]),
                self.tx("toolate", 113, [(self.ADDR, 5001)]),
                self.tx("tooearly", 100, [(self.ADDR, 5001)]),
                self.tx("good", 106, [(self.ADDR, 3000), (self.ADDR, 2001), ("other", 9)])]
-        self.assertEqual(self.run_find(txs), ("good", 106, "h106"))
+        self.assertEqual(self.run_find(txs), (self.hexid("good"), 106, f"{106:064x}"))
 
     def test_settle_asks_relay_for_confirmations(self):
         import json as _json
@@ -201,6 +210,42 @@ class FindPaymentTest(unittest.TestCase):
         r.conf = 2
         self.assertEqual(relay_bot.settle_btcpay_once(r, A(), tried), 1)
         self.assertEqual(r.calls[0][1:3], ("Pay", [9, "00", 104, "cd", 1]))
+
+    def test_btcpay_late_duplicate_does_not_block_the_real_payment(self):
+        import json as _json
+        inv = {"id": 9, "address": self.ADDR, "sats": 2001, "after": 100, "deadline": 140, "confirmations": 1, "status": "open"}
+
+        def esplora(path):
+            if "/address/" in path:  # newest first, as Esplora lists them
+                return _json.dumps([self.tx("late", 130, [(self.ADDR, 2001)]), self.tx("paid", 104, [(self.ADDR, 2001)])])
+            return "00" if path.endswith("/hex") else '{"merkle":["cd"],"pos":1}'
+        relay_bot.esplora = esplora
+
+        class R:
+            calls = []
+            def qeval_string(self, pkg, expr):
+                return _json.dumps([inv])
+            def confirmations(self, h, bh):
+                return 5
+            def call(self, pkg, func, args, *rest):
+                self.calls.append(args[2])
+                if args[2] == 130:
+                    raise RuntimeError("btcpay: payment is outside the invoice's window")
+                return 1
+
+        class A:
+            btcpay = "gno.land/r/x/btcpay"
+
+        r = R()
+        self.assertEqual(relay_bot.settle_btcpay_once(r, A(), set()), 1)
+        self.assertEqual(r.calls, [104])  # the older, in-window payment goes first
+
+    def test_pages_back_through_dust(self):
+        import json as _json
+        dust = [self.tx(f"dust{i}", 200 - i, [(self.ADDR, 1)]) for i in range(25)]
+        pages = {"": dust, dust[-1]["txid"]: [self.tx("good", 106, [(self.ADDR, 5001)])]}
+        relay_bot.esplora = lambda path: _json.dumps(pages[path.rsplit("/chain", 1)[1].lstrip("/")])
+        self.assertEqual(relay_bot.find_payment(self.order()), (self.hexid("good"), 106, f"{106:064x}"))
 
     def test_ignores_unconfirmed(self):
         self.assertIsNone(self.run_find([self.tx("mempool", 0, [(self.ADDR, 5001)], confirmed=False)]))

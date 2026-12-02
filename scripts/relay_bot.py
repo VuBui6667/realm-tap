@@ -61,7 +61,10 @@ def btc_tip_height():
 
 
 def btc_hash_at(height):
-    return esplora(f"/block-height/{height}").strip()
+    h = esplora(f"/block-height/{height}").strip()
+    if not HEX64.fullmatch(h):  # it goes into a Gno query expression
+        raise RuntimeError(f"esplora gave a malformed block hash at {height}")
+    return h
 
 
 def btc_header(block_hash):
@@ -190,25 +193,75 @@ def sync_once(relay, a):
 
 # ---------- swap settlement and wall posts ----------
 
-def find_paid_tx(addr, sats, after, deadline):
-    """(txid, height, block_hash) of a mined transaction paying exactly sats to addr in a block
-    after `after` and no later than `deadline`, or None."""
-    for tx in json.loads(esplora(f"/address/{addr}/txs")):
+MAX_PAGES = 8  # 25 confirmed transactions per Esplora page
+
+
+def chain_txs(addr, after):
+    """Confirmed transactions to addr, newest first, paging back until blocks at or below `after`
+    (so a flood of dust to the address can't hide a payment behind the first page)."""
+    path, out = f"/address/{addr}/txs/chain", []
+    for _ in range(MAX_PAGES):
+        page = json.loads(esplora(path))
+        out += page
+        if len(page) < 25 or page[-1].get("status", {}).get("block_height", 0) <= after:
+            break
+        path = f"/address/{addr}/txs/chain/{page[-1]['txid']}"
+    return out
+
+
+def find_paid_txs(addr, sats, after, deadline):
+    """Every (txid, height, block_hash) of a mined transaction paying exactly sats to addr in a
+    block after `after` and no later than `deadline`, oldest first: the earliest is the one most
+    likely inside the payment window, and a later duplicate must not hide it."""
+    found = []
+    for tx in chain_txs(addr, after):
         st = tx.get("status", {})
         if not st.get("confirmed"):
             continue
-        h = st["block_height"]
-        if not (after < h <= deadline):
+        h = st.get("block_height")
+        if not isinstance(h, int) or not (after < h <= deadline):
             continue
         paid = sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == addr)
         if paid != sats:
             continue
-        return tx["txid"], h, st.get("block_hash", "")
-    return None
+        txid, block_hash = tx.get("txid", ""), st.get("block_hash", "")
+        # Both go into Gno query expressions and URLs: accept only what Esplora should send.
+        if HEX64.fullmatch(txid) and HEX64.fullmatch(block_hash):
+            found.append((txid, h, block_hash))
+    return sorted(found, key=lambda f: f[1])
+
+
+def find_paid_tx(addr, sats, after, deadline):
+    """The oldest matching payment (see find_paid_txs), or None."""
+    found = find_paid_txs(addr, sats, after, deadline)
+    return found[0] if found else None
+
+
+def settle_first(relay, key, candidates, need, tried, call, what):
+    """Submit the oldest confirmed candidate; on failure (a late duplicate, say) try the next.
+    Returns 1 if one went through."""
+    for txid, height, block_hash in candidates:
+        if (key, txid) in tried:
+            return 0  # already sent
+        # Ask the relay: on testnet4 it counts confirmations by work, not blocks.
+        if relay.confirmations(height, block_hash) < need:
+            continue
+        raw, proof, pos = proof_args(txid)
+        try:
+            gas = call(raw, height, proof, pos)
+            log(f"{what} with {txid[:16]}… ({gas / 1e6:.1f}M gas)")
+            tried.add((key, txid))
+            return 1
+        except Exception as e:
+            log(f"{what} with {txid[:16]}… failed: {e}")
+    return 0
+
+
+HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 def find_payment(order):
-    """Return (txid, height, block_hash) of a mined payment that fits this reservation, or None."""
+    """Return (txid, height, block_hash) of the oldest mined payment that fits this reservation, or None."""
     res = order["reservation"]
     return find_paid_tx(order["btc_address"], res["sats"], res["after"], res["deadline"])
 
@@ -224,21 +277,12 @@ def settle_once(relay, a, tried):
     orders = json.loads(relay.qeval_string(a.swap, 'OrdersJSON("reserved", 100)'))
     settled = 0
     for o in orders:
-        found = find_payment(o)
-        if not found or (o["id"], found[0]) in tried:
-            continue
-        txid, height, block_hash = found
-        # Ask the relay: on testnet4 it counts confirmations by work, not blocks.
-        if relay.confirmations(height, block_hash) < cfg["min_confirmations"]:
-            continue
-        raw, proof, pos = proof_args(txid)
-        try:
-            gas = relay.call(a.swap, "Claim", [o["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
-            log(f"claimed order #{o['id']} with {txid[:16]}… for {o['reservation']['buyer']} ({gas / 1e6:.1f}M gas)")
-            tried.add((o["id"], txid))
-            settled += 1
-        except Exception as e:
-            log(f"claim of order #{o['id']} failed: {e}")
+        res = o["reservation"]
+        candidates = find_paid_txs(o["btc_address"], res["sats"], res["after"], res["deadline"])
+        settled += settle_first(
+            relay, o["id"], candidates, cfg["min_confirmations"], tried,
+            lambda raw, h, proof, pos, i=o["id"]: relay.call(a.swap, "Claim", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
+            f"claimed order #{o['id']} for {res['buyer']}")
     return settled
 
 
@@ -248,20 +292,11 @@ def settle_wall_once(relay, a, tried):
     posts = json.loads(relay.qeval_string(a.wall, 'PostsJSON("pending", 100)'))
     published = 0
     for p in posts:
-        found = find_paid_tx(cfg["address"], p["sats"], p["after"], p["deadline"])
-        if not found or (("wall", p["id"]), found[0]) in tried:
-            continue
-        txid, height, block_hash = found
-        if relay.confirmations(height, block_hash) < cfg["confirmations"]:
-            continue
-        raw, proof, pos = proof_args(txid)
-        try:
-            gas = relay.call(a.wall, "Confirm", [p["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
-            log(f"published wall post #{p['id']} paid by {txid[:16]}… ({gas / 1e6:.1f}M gas)")
-            tried.add((("wall", p["id"]), txid))
-            published += 1
-        except Exception as e:
-            log(f"wall post #{p['id']} failed: {e}")
+        candidates = find_paid_txs(cfg["address"], p["sats"], p["after"], p["deadline"])
+        published += settle_first(
+            relay, ("wall", p["id"]), candidates, cfg["confirmations"], tried,
+            lambda raw, h, proof, pos, i=p["id"]: relay.call(a.wall, "Confirm", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
+            f"published wall post #{p['id']}")
     return published
 
 
@@ -276,20 +311,11 @@ def settle_btcpay_realm(relay, path, tried):
     invoices = json.loads(relay.qeval_string(path, 'InvoicesJSON("open", 100)'))
     settled = 0
     for inv in invoices:
-        found = find_paid_tx(inv["address"], inv["sats"], inv["after"], inv["deadline"])
-        if not found or ((path, inv["id"]), found[0]) in tried:
-            continue
-        txid, height, block_hash = found
-        if relay.confirmations(height, block_hash) < inv["confirmations"]:
-            continue
-        raw, proof, pos = proof_args(txid)
-        try:
-            gas = relay.call(path, "Pay", [inv["id"], raw, height, proof, pos], 300_000_000, 1_000_000)
-            log(f"paid invoice #{inv['id']} of {path} with {txid[:16]}… ({gas / 1e6:.1f}M gas)")
-            tried.add(((path, inv["id"]), txid))
-            settled += 1
-        except Exception as e:
-            log(f"invoice #{inv['id']} of {path} failed: {e}")
+        candidates = find_paid_txs(inv["address"], inv["sats"], inv["after"], inv["deadline"])
+        settled += settle_first(
+            relay, (path, inv["id"]), candidates, inv["confirmations"], tried,
+            lambda raw, h, proof, pos, i=inv["id"]: relay.call(path, "Pay", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
+            f"paid invoice #{inv['id']} of {path}")
     return settled
 
 
