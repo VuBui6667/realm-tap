@@ -61,3 +61,10 @@ export async function claimProof(network: string, txid: string) {
   const proof = await getJSON<{ merkle: string[]; pos: number }>(`${base}/tx/${txid}/merkle-proof`)
   return { raw, proof: proof.merkle.join(""), index: proof.pos }
 }
+
+export type FeeRates = { fastestFee: number; halfHourFee: number; hourFee: number; minimumFee: number }
+
+/** mempool.space's recommended fee rates, in sat/vB. */
+export function feeRates(network: string) {
+  return getJSON<FeeRates>(`${esploraFor(network)}/v1/fees/recommended`)
+}

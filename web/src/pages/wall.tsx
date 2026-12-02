@@ -2,6 +2,7 @@ import { ExternalLinkIcon, InfoIcon } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { copy, CopyIconButton } from "@/components/copy-button"
+import { PaymentHint } from "@/components/payment-hint"
 import { Dot } from "@/components/status-badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -200,11 +201,9 @@ function Composer({ config, taken, onPosted }: { config: WallConfig; taken: Set<
 }
 
 function PayPost({ post, config, onDone }: { post: WallPost; config: WallConfig; onDone: () => void }) {
-  const { relay } = useChain()
   const { busy, call } = useWallet()
   const [payment, setPayment] = useState<Payment | null>(null)
   const [checked, setChecked] = useState(false)
-  const tip = relay?.tip ?? post.after
   const uri = `bitcoin:${config.address}?amount=${btc(post.sats)}`
 
   const check = useCallback(async () => {
@@ -234,7 +233,7 @@ function PayPost({ post, config, onDone }: { post: WallPost; config: WallConfig;
   const status = !checked
     ? "Looking for your payment…"
     : !payment
-      ? `Waiting for ${num(post.sats)} sats. Pay before block ${num(post.deadline)} (${blocksToTime(Math.max(0, post.deadline - tip))}).`
+      ? `Waiting for ${num(post.sats)} sats.`
       : !payment.height
         ? "Seen in the mempool, not mined yet."
         : ready
@@ -266,6 +265,7 @@ function PayPost({ post, config, onDone }: { post: WallPost; config: WallConfig;
           <Dot className={cn("mt-1.5", ready ? "bg-good" : "bg-brand")} />
           <span>{status}</span>
         </div>
+        {checked && !payment && <PaymentHint network={config.network} blocksLeft={post.blocks_left} />}
       </CardContent>
       <CardFooter className="flex-col items-stretch gap-2">
         {ready ? (

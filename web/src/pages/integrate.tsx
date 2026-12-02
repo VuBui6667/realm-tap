@@ -70,7 +70,7 @@ curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
 
 const RULES: [string, string][] = [
   ["Ask for the exact amount.", "Show the payer Get(id).Sats, not your price. The checkout page already does."],
-  ["Payments have a deadline.", "The payment must be mined within 12 Bitcoin blocks, about two hours. An unpaid invoice expires 36 blocks later."],
+  ["Payments have a deadline.", "The payment must be mined within about 12 Bitcoin blocks, roughly two hours. Blocks are counted by work, so the easy blocks anyone can mine on testnet don’t use the window up. An unpaid invoice expires about 36 blocks later."],
   ["Trust only invoices you opened.", "Anyone can open an invoice, so keep the ids your app opened, or check who the merchant is."],
   ["Pick confirmations for the value.", "1 is fine for a name or a message; use 6 for real money."],
   ["You never submit the proof yourself.", "The relay bot does it, and anyone may. A submitter can delay a payment, never fake one."],
@@ -80,14 +80,15 @@ const API: [string, string][] = [
   ["Open(cur, btcAddress, sats, memo, confirmations) uint64", "Opens an invoice; the caller is its merchant."],
   ["IsPaid(id) bool", "Whether it was paid."],
   ["Status(id) string", "open, paid or expired."],
-  ["Get(id) Invoice", "Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, Deadline, PaidTx, PaidHeight."],
+  ["BlocksLeft(id) uint64", "About how many blocks remain to pay, counted by work (0 once the window passed)."],
+  ["Get(id) Invoice", "Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, PaidTx, PaidHeight."],
   ["Terms(id)", "merchant, btcAddress, sats, paidTx."],
   ["Pay(cur, id, rawTxHex, height, proofHex, index)", "Settles it with a payment. Anyone may call; the relay bot does."],
   ["InvoiceJSON(id), InvoicesJSON(status, max), ConfigJSON()", "JSON for web clients."],
 ]
 
 const EVENTS: [string, string][] = [
-  ["InvoiceOpened", "id, merchant, merchant_pkg, address, sats, after, deadline"],
+  ["InvoiceOpened", "id, merchant, merchant_pkg, address, sats, after, pay_window"],
   ["InvoicePaid", "id, merchant, merchant_pkg, sats, tx, height"],
 ]
 
@@ -355,7 +356,7 @@ export function IntegratePage({ section }: { section?: string }) {
         <SimpleTable head={["Function", "Does"]} rows={API} />
         <h3 className="pt-2 font-semibold">Events</h3>
         <p className="text-sm text-muted-foreground">
-          Read them from each block’s <Mono>block_results</Mono> on the RPC, or from a tx-indexer. Expiry has no event: an open invoice is expired once the relay passes <Mono>deadline</Mono> + 36.
+          Read them from each block’s <Mono>block_results</Mono> on the RPC, or from a tx-indexer. Expiry has no event: <Mono>Status(id)</Mono> turns <Mono>expired</Mono> about 48 blocks of work after the invoice opened.
         </p>
         <SimpleTable head={["Event", "Attributes"]} rows={EVENTS} />
 

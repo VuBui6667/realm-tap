@@ -30,8 +30,8 @@ const (
 
 	MinSats       = 1_000                 // smallest payment a post can ask for
 	MaxSats       = 2_100_000_000_000_000 // all bitcoin: a sanity bound only
-	PayWindow     = 12                    // blocks after posting in which the payment must be mined (~2 h)
-	ClaimGrace    = 36                    // blocks after the window during which a mined payment can still be submitted
+	PayWindow     = 12                    // blocks of work after posting in which the payment must be mined (~2 h; window.gno)
+	ClaimGrace    = 36                    // blocks of work after the window during which a mined payment can still be submitted
 	Confirmations = 1                     // a message wall needs no more; counted by work on testnet4
 	MaxMessage    = 280                   // characters
 	MaxPending    = 200                   // posts waiting for payment at any one time
@@ -59,7 +59,7 @@ type Note struct {
 	Message  string
 	Sats     uint64
 	After    uint64 // relay tip when posted: the payment must be in a later block
-	Deadline uint64 // last block the payment may be in
+	afterHash string // that block's hash, where the payment window starts (window.gno)
 	PaidTx   string
 	Height   uint64 // block of the payment
 }
@@ -95,7 +95,7 @@ func setPayTo(addr string) error {
 }
 
 // Post asks to publish message for sats. It returns the post's id; pay exactly
-// sats to PayTo in one transaction mined within PayWindow blocks.
+// sats to PayTo in one transaction mined within PayWindow blocks of work.
 func Post(cur realm, message string, sats uint64) uint64 {
 	if len(unsafe.OriginSend()) > 0 {
 		panic(ErrNoCoins)
@@ -110,9 +110,9 @@ func Post(cur realm, message string, sats uint64) uint64 {
 	if sats < MinSats || sats > MaxSats {
 		panic(ErrAmount)
 	}
-	tip, _ := btcrelay.Tip()
+	tip, tipHash := btcrelay.Tip()
 	if v := pending.Get(amountKey(sats)); v != nil {
-		if p := mustPost(v.(uint64)); tip <= p.Deadline+ClaimGrace {
+		if p := mustPost(v.(uint64)); statusOf(p) != "expired" {
 			panic(ErrAmountTaken)
 		}
 		// That post's window and grace are over: free the amount for this one.
@@ -124,7 +124,7 @@ func Post(cur realm, message string, sats uint64) uint64 {
 	count++
 	posts.Set(idKey(count), &Note{
 		ID: count, Author: cur.Previous().Address(), Message: message, Sats: sats,
-		After: tip, Deadline: tip + PayWindow,
+		After: tip, afterHash: tipHash,
 	})
 	pending.Set(amountKey(sats), count)
 	return count
@@ -140,7 +140,7 @@ func Confirm(_ realm, id uint64, rawTxHex string, height uint64, proofHex string
 	if p.PaidTx != "" {
 		panic(ErrNotPending)
 	}
-	if height <= p.After || height > p.Deadline {
+	if height <= p.After || statusOf(p) == "expired" {
 		panic(ErrWindow)
 	}
 	raw, err := hex.DecodeString(rawTxHex)
@@ -157,7 +157,10 @@ func Confirm(_ realm, id uint64, rawTxHex string, height uint64, proofHex string
 	if tx.PaidTo([]byte(payScript)) != p.Sats {
 		panic(ErrAmountPaid)
 	}
-	if !btcrelay.VerifyTx(tx.TxID.Hex(), height, proofHex, index, Confirmations) {
+	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, p.After, p.afterHash, PayWindow, Confirmations); !ok {
+		if late {
+			panic(ErrWindow)
+		}
 		panic(ErrConfirmed)
 	}
 	usedTxs.Set(string(tx.TxID[:]), id)
@@ -193,11 +196,10 @@ func PostsJSON(status string, max int) string {
 	if max <= 0 || max > 100 {
 		max = 100
 	}
-	tip, _ := btcrelay.Tip()
 	parts := []string{}
 	posts.ReverseIterate("", "", func(_ string, v any) bool {
 		p := v.(*Note)
-		s := statusOf(p, tip)
+		s := statusOf(p)
 		if status == "" || s == status {
 			parts = append(parts, postJSON(p, s))
 		}
@@ -219,20 +221,39 @@ func ConfigJSON() string {
 		`,"max_message":` + u64(MaxMessage) + `,"posts":` + u64(count) + `,"paid":` + u64(paidCount) + `}`
 }
 
-func statusOf(p *Note, tip uint64) string {
+func statusOf(p *Note) string {
 	switch {
 	case p.PaidTx != "":
 		return "paid"
-	case tip > p.Deadline+ClaimGrace:
+	case used(p.After, p.afterHash) > PayWindow+ClaimGrace:
 		return "expired"
 	default:
 		return "pending"
 	}
 }
 
+// deadline estimates the last block the payment may be in: the relay tip plus the blocks of work
+// left. Minimum-difficulty blocks push it further out as they arrive.
+func deadline(p *Note, status string) (estimate, left uint64) {
+	if status != "pending" {
+		return p.After + PayWindow, 0
+	}
+	tip, _ := btcrelay.Tip()
+	left = blocksLeft(p.After, p.afterHash, PayWindow)
+	return tip + left, left
+}
+
+// BlocksLeft returns about how many Bitcoin blocks remain for paying post id (0 once its window
+// has passed). They are blocks of work: minimum-difficulty blocks don't count (window.gno).
+func BlocksLeft(id uint64) uint64 {
+	p := mustPost(id)
+	return blocksLeft(p.After, p.afterHash, PayWindow)
+}
+
 func postJSON(p *Note, status string) string {
+	est, left := deadline(p, status)
 	return `{"id":` + u64(p.ID) + `,"author":"` + p.Author.String() + `","message":` + jsonString(p.Message) +
-		`,"sats":` + u64(p.Sats) + `,"after":` + u64(p.After) + `,"deadline":` + u64(p.Deadline) +
+		`,"sats":` + u64(p.Sats) + `,"after":` + u64(p.After) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) +
 		`,"status":"` + status + `","paid_tx":"` + p.PaidTx + `","height":` + u64(p.Height) + `}`
 }
 

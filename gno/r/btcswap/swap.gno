@@ -9,7 +9,7 @@
 // headers itself) whether the transaction sits in the best chain. If so, the
 // GNOT and the deposit go to the buyer.
 //
-// Deadlines are counted in Bitcoin blocks, read from the relay.
+// Deadlines are counted in Bitcoin blocks of work, read from the relay (window.gno).
 package btcswap
 
 import (
@@ -35,7 +35,7 @@ const (
 	TestnetMinConfirmations = 2
 	TestnetClaimGrace       = 36
 
-	PayWindow        = 12                        // blocks after reserving in which the payment must be mined (~2 h)
+	PayWindow        = 12                        // blocks of work after reserving in which the payment must be mined (~2 h)
 	MinOrderUgnot    = 1_000_000                 // 1 GNOT
 	MaxOrderUgnot    = 1_000_000_000             // 1,000 GNOT: caps what one light-client (SPV) proof secures
 	MaxReservedUgnot = 5_000_000_000             // 5,000 GNOT: caps what one fake chain could claim across orders
@@ -75,8 +75,9 @@ type Reservation struct {
 	Buyer    address
 	Deposit  int64  // ugnot held until claim (returned) or expiry (paid to seller)
 	Sats     uint64 // exact satoshis the buyer must pay
-	After    uint64 // relay tip when reserved: the payment must be in a later block
-	Deadline uint64 // last block height the payment may be in
+	After     uint64 // relay tip when reserved: the payment must be in a later block
+	Window    uint64 // blocks of work after After in which the payment must be mined (PayWindow, plus the relay's lag)
+	afterHash string // the hash of block After, where the window starts (window.gno)
 }
 
 // Order is GNOT offered for bitcoin.
@@ -197,19 +198,20 @@ func Reserve(cur realm, id uint64) uint64 {
 	if lag > 0 {
 		lagBlocks = uint64(lag / BlockSpacing)
 	}
-	tip, _ := btcrelay.Tip()
+	tip, tipHash := btcrelay.Tip()
 	o.Reservations++
 	o.Res = &Reservation{
-		Buyer:    buyer,
-		Deposit:  deposit,
-		Sats:     o.PriceSats + o.Reservations, // unique per reservation, so an old payment never fits a new one
-		After:    tip,
-		Deadline: tip + PayWindow + lagBlocks,
+		Buyer:     buyer,
+		Deposit:   deposit,
+		Sats:      o.PriceSats + o.Reservations, // unique per reservation, so an old payment never fits a new one
+		After:     tip,
+		Window:    PayWindow + lagBlocks,
+		afterHash: tipHash,
 	}
 	reserved += o.Amount
 	o.Status = "reserved"
 	chain.Emit("OrderReserved", "id", u64(id), "buyer", buyer.String(),
-		"sats", u64(o.Res.Sats), "deadline", u64(o.Res.Deadline))
+		"sats", u64(o.Res.Sats), "after", u64(tip), "window", u64(o.Res.Window))
 	return o.Res.Sats
 }
 
@@ -224,7 +226,7 @@ func Claim(cur realm, id uint64, rawTxHex string, height uint64, proofHex string
 		panic(ErrNotReserved)
 	}
 	r := o.Res
-	if height <= r.After || height > r.Deadline {
+	if height <= r.After {
 		panic(ErrOutsideWindow)
 	}
 	raw, err := hex.DecodeString(rawTxHex)
@@ -246,7 +248,10 @@ func Claim(cur realm, id uint64, rawTxHex string, height uint64, proofHex string
 	}
 	txid := tx.TxID.Hex()
 	minConf, _ := rules()
-	if !btcrelay.VerifyTx(txid, height, proofHex, index, minConf) {
+	if ok, late := checkPaid(txid, height, proofHex, index, r.After, r.afterHash, r.Window, minConf); !ok {
+		if late {
+			panic(ErrOutsideWindow)
+		}
 		panic(ErrNotConfirmed)
 	}
 	usedTxs.Set(usedKey, true)
@@ -267,9 +272,8 @@ func Expire(cur realm, id uint64) {
 	if o.Status != "reserved" || o.Res == nil {
 		panic(ErrNotReserved)
 	}
-	tip, _ := btcrelay.Tip()
 	minConf, grace := rules()
-	if tip < o.Res.Deadline+minConf+grace {
+	if used(o.Res.After, o.Res.afterHash) < o.Res.Window+minConf+grace {
 		panic(ErrTooEarlyExpire)
 	}
 	reserved -= o.Amount
@@ -352,8 +356,18 @@ func orderJSON(o *Order) string {
 		return s + "null}"
 	}
 	r := o.Res
+	tip, _ := btcrelay.Tip()
+	minConf, grace := rules()
+	u, full := used(r.After, r.afterHash), r.Window+minConf+grace
+	shown := u // a pruned window reads as "long ago"; cap it for clients
+	if shown > full {
+		shown = full
+	}
+	left := blocksLeft(r.After, r.afterHash, r.Window)
 	return s + `{"buyer":"` + r.Buyer.String() + `","deposit_ugnot":` + i64(r.Deposit) + `,"sats":` + u64(r.Sats) +
-		`,"after":` + u64(r.After) + `,"deadline":` + u64(r.Deadline) + `}}`
+		`,"after":` + u64(r.After) + `,"deadline":` + u64(tip+left) + `,"window":` + u64(r.Window) +
+		`,"used":` + u64(shown) + `,"blocks_left":` + u64(left) +
+		`,"expirable":` + strconv.FormatBool(u >= full) + `}}`
 }
 
 func i64(v int64) string { return strconv.FormatInt(v, 10) }

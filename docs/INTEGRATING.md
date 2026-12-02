@@ -8,8 +8,8 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 
 | | Path |
 |---|---|
-| Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2) |
-| Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2) (source: `gno/r/btcnames`) |
+| Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3) |
+| Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3) (source: `gno/r/btcnames`) |
 | Checkout page | `https://vubui6667.github.io/realm-tap/#/pay/<invoice id>` |
 | This guide on the web, with live invoices and a prompt to hand to an AI assistant | https://vubui6667.github.io/realm-tap/#/build |
 
@@ -18,7 +18,7 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 **1. Open an invoice from your realm.** Your realm becomes its merchant.
 
 ```go
-import "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2"
+import "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3"
 
 func Buy(cur realm, item string) uint64 {
 	// a Bitcoin address you control, the price in sats, a memo, confirmations wanted (1 to 6)
@@ -30,7 +30,7 @@ func Buy(cur realm, item string) uint64 {
 
 **2. Send the payer to the checkout page:** `https://vubui6667.github.io/realm-tap/#/pay/<id>`. It
 shows the QR code and the exact amount, watches the address, and lets anyone submit the proof.
-gnoweb also shows each invoice at `/r/…/testnet4/btcpay/v2:<id>`.
+gnoweb also shows each invoice at `/r/…/testnet4/btcpay/v3:<id>`.
 
 **3. Act once it's paid.** No callback is needed: ask btcpay when your realm needs to know.
 
@@ -51,8 +51,11 @@ func Deliver(cur realm, id uint64) {
 - **One payment settles one invoice.** Each open invoice to an address gets an exact amount of its
   own: the amount you asked, or up to 100 sats more when another open invoice to the same address
   already uses it. Read the exact amount with `btcpay.Get(id).Sats` (or `Terms`), not your price.
-- **On time.** The payment must be one transaction mined within 12 blocks after the invoice
-  opened. An unpaid invoice expires 36 blocks after that, and its amount is free again.
+- **On time.** The payment must be one transaction mined within about 12 blocks after the invoice
+  opened. An unpaid invoice expires about 36 blocks after that, and its amount is free again. Blocks
+  are counted by proof-of-work, read from the relay: on testnet4 the minimum-difficulty blocks anyone
+  can mine in minutes don't use a window up, and a stalled network doesn't either. `BlocksLeft(id)`
+  says how many remain.
 - **Real Bitcoin work.** `Pay` parses the raw transaction in Gno, checks the output to your
   address, and asks the relay for the Merkle proof and the confirmations you chose. On testnet4
   confirmations are counted by work, so free minimum-difficulty blocks don't count.
@@ -80,7 +83,7 @@ expression in base64. The reply's `result.response.ResponseBase.Data` is base64 
 `("<the JSON, Go-quoted>" string)`.
 
 ```bash
-EXPR='gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2.InvoiceJSON(1)'
+EXPR='gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3.InvoiceJSON(1)'
 curl -s https://rpc.onyx.testnets.gno.land:443 -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\n')"'"}}'
 ```
@@ -98,7 +101,7 @@ becomes the merchant, so check `merchant` against your own address before you tr
   out to it), Go's `gnoclient` package, or TypeScript's `@gnolang/gno-js-client`.
 
 ```bash
-gnokey maketx call -pkgpath gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2 -func Open \
+gnokey maketx call -pkgpath gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v3 -func Open \
   -args tb1q… -args 5000 -args "order 42" -args 1 \
   -gas-wanted 25000000 -gas-fee 25001ugnot -max-deposit 1000000ugnot \
   -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 shop-key
@@ -112,12 +115,13 @@ the checkout page; the relay bot submits the proof once the payment confirms.
 
 | Event | Attributes |
 |---|---|
-| `InvoiceOpened` | `id`, `merchant`, `merchant_pkg`, `address`, `sats`, `after`, `deadline` |
+| `InvoiceOpened` | `id`, `merchant`, `merchant_pkg`, `address`, `sats`, `after`, `pay_window` |
 | `InvoicePaid` | `id`, `merchant`, `merchant_pkg`, `sats`, `tx`, `height` |
 
 Or simply poll `Status(id)`: Bitcoin makes a block every ten minutes, so once a minute is plenty.
-Expiry is not a transaction and has no event: an open invoice is expired once the relay tip passes
-`deadline` + 36.
+Expiry is not a transaction and has no event: `Status(id)` turns `expired` about 48 blocks of work
+after the invoice opened. Show the payer `blocks_left` from `InvoiceJSON`; its `deadline` is only an
+estimate (relay tip + `blocks_left`) that moves out as minimum-difficulty blocks arrive.
 
 If none of your logic lives on Gno.land, a Bitcoin payment processor is the simpler tool. btcpay
 earns its place when something on chain (a name, a token, an NFT, GNOT in escrow) should change
@@ -130,7 +134,8 @@ because bitcoin was paid, with no one trusted in between.
 | `Open(cur, btcAddress, sats, memo, confirmations) uint64` | opens an invoice; the caller is its merchant |
 | `IsPaid(id) bool` | whether it was paid |
 | `Status(id) string` | `open`, `paid` or `expired` |
-| `Get(id) Invoice` | a copy: `Merchant`, `MerchantPkg`, `Address`, `AskedSats`, `Sats`, `Memo`, `Confirmations`, `After`, `Deadline`, `PaidTx`, `PaidHeight` |
+| `BlocksLeft(id) uint64` | about how many blocks remain to pay, counted by work (0 once the window passed) |
+| `Get(id) Invoice` | a copy: `Merchant`, `MerchantPkg`, `Address`, `AskedSats`, `Sats`, `Memo`, `Confirmations`, `After`, `PaidTx`, `PaidHeight` |
 | `Terms(id) (merchant, btcAddress, sats, paidTx)` | the same shape as `btcinvoice.Terms` |
 | `Pay(cur, id, rawTxHex, height, proofHex, index)` | settles it with a payment; anyone may call |
 | `InvoiceJSON(id)`, `InvoicesJSON(status, max)`, `ConfigJSON()` | for web clients |

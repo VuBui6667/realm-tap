@@ -12,8 +12,15 @@ import (
 
 func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
-	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:15], "")) // up to 977775
 	pay, other := fixtureP2WPKH, fixtureP2TR
+
+	// An invoice opened 13 blocks before its payment's block: the payment comes too late.
+	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:7], "")) // up to 977767
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/late"))
+	late := Open(cross(cur), other.address, other.sats, "late", 1)
+	uassert.Equal(t, uint64(PayWindow), BlocksLeft(late))
+	btcrelay.SubmitHeaders(cross(cur), 977767, strings.Join(fixtureHeaders[7:15], "")) // up to 977775
+	uassert.Equal(t, uint64(PayWindow-8), BlocksLeft(late))
 
 	// A realm opens an invoice: it is recorded as the merchant, with its package path.
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop"))
@@ -45,11 +52,17 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780: 1 confirmation
 
 	uassert.AbortsContains(t, cur, "exact amount", func() { Pay(cross(cur), id, other.raw, other.height, other.proof, other.pos) })
+	uassert.Equal(t, uint64(0), BlocksLeft(late))
+	uassert.Equal(t, "open", Status(late)) // past its window, still in the claim grace
+	uassert.AbortsContains(t, cur, "outside the invoice's window", func() {
+		Pay(cross(cur), late, other.raw, other.height, other.proof, other.pos)
+	})
 	uassert.AbortsContains(t, cur, "exact amount", func() { Pay(cross(cur), id2, pay.raw, pay.height, pay.proof, pay.pos) })
 	Pay(cross(cur), id, pay.raw, pay.height, pay.proof, pay.pos)
 	uassert.True(t, IsPaid(id))
 	uassert.Equal(t, "paid", Status(id))
 	uassert.Equal(t, uint64(977780), Get(id).PaidHeight)
+	uassert.Equal(t, uint64(PayWindow-5), BlocksLeft(id2)) // opened at 977775, tip 977780
 	uassert.AbortsContains(t, cur, "not waiting", func() { Pay(cross(cur), id, pay.raw, pay.height, pay.proof, pay.pos) })
 
 	// The paid amount is free again; an old payment can't settle a newer invoice.
@@ -63,15 +76,15 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(InvoiceJSON(id), `"merchant_pkg":"gno.land/r/test/shop"`))
 	uassert.Equal(t, "null", InvoiceJSON(999))
 	uassert.True(t, strings.Contains(InvoicesJSON("open", 10), `"id":3,`))
-	uassert.True(t, strings.Contains(ConfigJSON(), `"invoices":3,"paid":1`))
+	uassert.True(t, strings.Contains(ConfigJSON(), `"invoices":4,"paid":1`))
 
 	page := Render("")
-	for _, want := range []string{"btcpay.Open(cross(cur)", "| [#1](:1) | [`/r/test/shop`](/r/test/shop) | ticket / row A |", "paid |"} {
+	for _, want := range []string{"btcpay.Open(cross(cur)", "| [#2](:2) | [`/r/test/shop`](/r/test/shop) | ticket / row A |", "paid |"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("overview lacks %q:\n%s", want, page)
 		}
 	}
-	if detail := Render("2"); !strings.Contains(detail, "Pay exactly **"+commas(pay.sats+1)+" sats**") {
+	if detail := Render("3"); !strings.Contains(detail, "Pay exactly **"+commas(pay.sats+1)+" sats**") {
 		t.Fatalf("invoice page:\n%s", detail)
 	}
 
@@ -82,6 +95,6 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	id4 := Open(cross(cur), pay.address, pay.sats+1, "", 1)
 	uassert.Equal(t, pay.sats+1, Get(id4).Sats)
 	o, p := Stats()
-	uassert.Equal(t, uint64(4), o)
+	uassert.Equal(t, uint64(5), o)
 	uassert.Equal(t, uint64(1), p)
 }

@@ -42,8 +42,9 @@ say so instead of guessing.
 ## Rules
 
 - **Pay the exact amount**: read \`Get(id).Sats\`; never assume it equals the price.
-- **Time window**: the payment must be mined within 12 Bitcoin blocks (~2 h) after the invoice opened.
-  An unpaid invoice expires 36 blocks after that.
+- **Time window**: the payment must be mined within about 12 Bitcoin blocks (~2 h) after the invoice
+  opened. Blocks are counted by proof-of-work, so testnet's easy minimum-difficulty blocks don't use the
+  window up. \`BlocksLeft(id)\` says how many remain. An unpaid invoice expires about 36 blocks after that.
 - **Trust only invoices you opened.** Anyone can open an invoice. Store the ids your app opened, or
   check \`Get(id).MerchantPkg\` (realm) / \`Get(id).Merchant\` (account), plus \`Address\` and \`AskedSats\`.
 - **Confirmations**: 1 for small things, 6 for real value. On testnet4 they are counted by work.
@@ -59,8 +60,9 @@ import "${pay}" // package name: btcpay
 func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations uint64) uint64 // memo up to 140 chars; sats >= 1000
 func Pay(cur realm, id uint64, rawTxHex string, height uint64, proofHex string, index uint32)  // anyone may call
 func IsPaid(id uint64) bool
-func Status(id uint64) string // "open", "paid" or "expired"
-func Get(id uint64) Invoice   // ID, Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, Deadline, PaidTx, PaidHeight
+func Status(id uint64) string    // "open", "paid" or "expired"
+func BlocksLeft(id uint64) uint64 // about how many blocks remain to pay, counted by work
+func Get(id uint64) Invoice      // ID, Merchant, MerchantPkg, Address, AskedSats, Sats, Memo, Confirmations, After, PaidTx, PaidHeight
 func Terms(id uint64) (merchant address, btcAddress string, sats uint64, paidTx string)
 func InvoiceJSON(id uint64) string                 // "null" when there is no such invoice
 func InvoicesJSON(status string, max int) string   // newest first; status "" for all
@@ -104,7 +106,8 @@ curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
 \`\`\`
 
 Invoice JSON fields: \`id, merchant, merchant_pkg, address, asked_sats, sats, memo, confirmations,
-after, deadline, status, paid_tx, paid_height\`.
+after, deadline, blocks_left, status, paid_tx, paid_height\`. \`deadline\` is an estimate (relay tip +
+\`blocks_left\`) that moves out as easy testnet blocks arrive; \`blocks_left\` is what to show the payer.
 
 **Open an invoice** with a signed transaction (\`MsgCall\` to \`Open\`). The signing account becomes the
 merchant and pays the gas. Arguments are strings.
@@ -140,11 +143,11 @@ those whose \`pkg_path\` is \`${pay}\`:
 
 | Event | Attributes |
 |---|---|
-| \`InvoiceOpened\` | id, merchant, merchant_pkg, address, sats, after, deadline |
+| \`InvoiceOpened\` | id, merchant, merchant_pkg, address, sats, after, pay_window |
 | \`InvoicePaid\` | id, merchant, merchant_pkg, sats, tx, height |
 
-Expiry is not a transaction and has no event: an open invoice is expired once the relay tip passes
-\`deadline\` + 36.
+Expiry is not a transaction and has no event: \`Status(id)\` turns \`expired\` about 48 blocks of work
+after the invoice opened.
 
 ## What I want from you
 
