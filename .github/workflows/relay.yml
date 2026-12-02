@@ -1,12 +1,19 @@
-# Keeps both Bitcoin relays on Onyx at the tip and settles paid swaps, every 10 minutes.
-# The swap refuses reservations once the relay's tip is 3 hours old, so a few late or
-# skipped scheduled runs do no harm.
+# Keeps both Bitcoin relays on Onyx at the tip, settles paid swaps and publishes paid wall posts.
+#
+# GitHub's cron proved unreliable here (no scheduled run fired in the first 90 minutes), so each
+# run loops for most of the 6-hour job limit, a pass every 2 minutes, then dispatches the next run
+# itself. The cron stays as a backup that restarts the chain if it ever breaks; the concurrency
+# group keeps at most one run active and one waiting.
 name: Relay bots
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      loop_minutes:
+        description: "How long this run keeps relaying before it hands over to the next one"
+        default: "340"
 
 concurrency:
   group: relay-bots
@@ -14,6 +21,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write # to dispatch the next run
 
 env:
   # gnokey must match Onyx: head of gnolang/gno's chain/mainnet branch as of 2026-11-18 (the tag of
@@ -25,7 +33,7 @@ env:
 jobs:
   relay:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -70,19 +78,30 @@ jobs:
           rm -f "$RUNNER_TEMP/key.armor"
 
       # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
-      - name: testnet4 relay, settle paid swaps, publish paid wall posts
-        run: >
-          python3 -I scripts/relay_bot.py --once --network testnet4
-          --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS"
-          --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v3"
-          --wall "gno.land/r/$NS/testnet4/btcwall/v2"
-
-      - name: mainnet relay
-        run: >
-          python3 -I scripts/relay_bot.py --once --network mainnet
-          --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS"
-          --pkgpath "gno.land/r/$NS/btcrelay/v2"
+      - name: Relay in a loop (testnet4 relay, swaps, wall posts; then mainnet relay)
+        env:
+          LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
+        run: |
+          end=$(( SECONDS + LOOP_MINUTES * 60 ))
+          while :; do
+            python3 -I scripts/relay_bot.py --once --network testnet4 \
+              --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
+              --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v3" \
+              --wall "gno.land/r/$NS/testnet4/btcwall/v2" || true
+            python3 -I scripts/relay_bot.py --once --network mainnet \
+              --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
+              --pkgpath "gno.land/r/$NS/btcrelay/v2" || true
+            [ $SECONDS -ge $end ] && break
+            sleep 120
+          done
 
       - name: Forget the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/gnohome" "$RUNNER_TEMP/key.armor"
+
+      # A dispatch made with the workflow token does start a new run (unlike most token-made events).
+      - name: Hand over to the next run
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run relay.yml -R "$GITHUB_REPOSITORY" --ref main

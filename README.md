@@ -27,8 +27,8 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
-Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 10 minutes on
-GitHub Actions (`.github/workflows/relay.yml`); the testnet4 run also settles paid swaps and publishes paid wall posts. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
+Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 2 minutes on
+GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps and publishes paid wall posts. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
 fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name;
 `testnet4/btcwall` is the wall before its gnoweb form.)
 
