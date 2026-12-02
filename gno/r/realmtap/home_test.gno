@@ -12,7 +12,12 @@ func TestRender(t *testing.T) {
 		`<gno-button href="/r/realmtap/btcrelay" label="Open the relay" variant="outline" />`,
 		`<gno-button href="/r/realmtap/btcswap" label="Open the market" variant="outline" />`,
 		`<gno-button href="/r/realmtap/btcwall" label="Write on the wall" variant="outline" />`,
-		"**0** open orders and **0** settled",
+		"No orders on this version of the swap yet",
+		"No paid messages on this version yet.",
+		"**0** of 0 invoices paid",
+		`<gno-button href="/r/realmtap/btcgnomes" label="See the gnomes" variant="outline" />`,
+		"[github.com/VuBui6667/realm-tap](https://github.com/VuBui6667/realm-tap)",
+		"[Bitcoin mainnet](/r/realmtap/btcrelay/v2)",
 		"(/r/realmtap/btcrelay/v2)",
 		"<gno-columns>", "</gno-columns>",
 	} {

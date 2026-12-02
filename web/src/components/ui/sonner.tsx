@@ -25,6 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          fontFamily: "inherit", // sonner sets its own system font; use the app's
         } as React.CSSProperties
       }
       {...props}

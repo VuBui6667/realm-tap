@@ -93,9 +93,9 @@ export function TabBar({ route }: { route: Route }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-card/95 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
     >
-      {NAV.filter((item) => item.page !== "gnomes").map((item) => {
+      {NAV.map((item) => {
         const current = section(route) === item.page
         const Icon = item.icon
         return (
@@ -104,7 +104,7 @@ export function TabBar({ route }: { route: Route }) {
             href={item.href}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md text-[11px]",
+              "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] whitespace-nowrap",
               current ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >

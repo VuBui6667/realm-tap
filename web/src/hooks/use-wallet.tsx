@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import { callSwap, connectAdena, onAccountChange, silentAccount } from "@/lib/adena"
+import { callSwap, connectAdena, onAccountChange, silentAccount, WalletMissing } from "@/lib/adena"
 import { useChain } from "@/hooks/use-chain"
 
 type WalletState = {
@@ -56,7 +56,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setAccount(address)
       return address
     } catch (error) {
-      toast.error((error as Error).message)
+      if (error instanceof WalletMissing) {
+        toast.error("Adena wallet not found", {
+          description: "Install Adena, then reload this page. Every realm also works without this app: its gnoweb page has forms.",
+          action: { label: "Get Adena", onClick: () => window.open("https://adena.app", "_blank", "noopener,noreferrer") },
+        })
+      } else toast.error((error as Error).message)
       return null
     }
   }, [])

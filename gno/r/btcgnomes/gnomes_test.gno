@@ -69,8 +69,14 @@ func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
 			t.Fatalf("page lacks %q:\n%s", want, page)
 		}
 	}
-	if one := Render("2"); !strings.Contains(one, paidTx) || !strings.Contains(one, bob.String()) {
-		t.Fatalf("gnome page:\n%s", one)
+	one := Render("2")
+	for _, want := range []string{paidTx, bob.String(), "- **Paid with:** ", " sats in Bitcoin block ", "https://mempool.space/tx/" + paidTx, "SATGNOME #2"} {
+		if !strings.Contains(one, want) {
+			t.Fatalf("gnome page lacks %q:\n%s", want, one)
+		}
+	}
+	if strings.Contains(one, "Carried over") || !strings.Contains(Render("1"), "> [!NOTE] Carried over") {
+		t.Fatal("only carried gnomes explain where they came from")
 	}
 	uassert.True(t, strings.Contains(GnomesJSON(10), `"id":"1"`))
 	uassert.True(t, strings.Contains(GnomesJSON(10), `"id":"2"`))

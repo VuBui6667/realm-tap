@@ -1,4 +1,4 @@
-import { CheckIcon, ExternalLinkIcon, InfoIcon } from "lucide-react"
+import { CheckIcon, ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { useCallback, useEffect, useState } from "react"
 import { copy, CopyIconButton } from "@/components/copy-button"
@@ -8,8 +8,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChain } from "@/hooks/use-chain"
@@ -65,6 +63,9 @@ export function PayPage({ id }: { id: number }) {
   }
 
   const uri = `bitcoin:${invoice.address}?amount=${btc(invoice.sats)}`
+  // btcpay marks an invoice expired lazily; once its window has run out with no payment seen, treat it as expired here.
+  const closed = invoice.status === "open" && checked && !payment && invoice.blocks_left <= 0
+  const state = invoice.status === "paid" ? "paid" : invoice.status === "expired" || closed ? "expired" : "open"
   const ready = !!payment?.height && (payment.confirmations ?? 0) >= invoice.confirmations
   const merchant = invoice.merchant_pkg
     ? <a href={gnowebUrl(invoice.merchant_pkg)} target="_blank" rel="noopener noreferrer" className="font-mono break-all underline-offset-4 hover:underline">{invoice.merchant_pkg.replace(/^gno\.land/, "")}</a>
@@ -96,13 +97,13 @@ export function PayPage({ id }: { id: number }) {
           <span className="text-[13px] text-muted-foreground">Requested by {merchant}</span>
         </div>
         <StatusBadge
-          status={invoice.status === "paid" ? "filled" : invoice.status === "open" ? "reserved" : "cancelled"}
-          label={invoice.status === "paid" ? "Paid" : invoice.status === "open" ? (payment?.height ? "Payment found" : "Waiting for payment") : "Expired"}
+          status={state === "paid" ? "filled" : state === "open" ? "reserved" : "cancelled"}
+          label={state === "paid" ? "Paid" : state === "open" ? (payment?.height ? "Payment found" : "Waiting for payment") : "Expired"}
           className="h-7 px-3 text-[13px]"
         />
       </div>
 
-      {invoice.status === "paid" ? (
+      {state === "paid" ? (
         <Card className="gap-4">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg"><CheckIcon className="size-5 text-good" />Paid in bitcoin</CardTitle>
@@ -117,8 +118,12 @@ export function PayPage({ id }: { id: number }) {
             </dl>
           </CardContent>
         </Card>
-      ) : invoice.status === "expired" ? (
-        <Alert><InfoIcon /><AlertTitle>This invoice expired</AlertTitle><AlertDescription>It wasn’t paid within its window. Ask the merchant for a new one; don’t pay this one.</AlertDescription></Alert>
+      ) : state === "expired" ? (
+        <Alert variant="destructive">
+          <TriangleAlertIcon />
+          <AlertTitle>This invoice expired. Don’t pay it.</AlertTitle>
+          <AlertDescription>Its payment window closed with no payment, so a payment now would not count. Ask the merchant for a new invoice.</AlertDescription>
+        </Alert>
       ) : (
         <div className="flex flex-wrap items-start gap-6">
           <Card className="min-w-0 flex-[999_1_480px] gap-0 py-0">
@@ -137,9 +142,9 @@ export function PayPage({ id }: { id: number }) {
             </div>
             <Separator />
             <div className="flex flex-col gap-2 px-6 pt-5 pb-6">
-              <Label htmlFor="pay-addr" className="font-normal text-muted-foreground">To this Bitcoin address</Label>
+              <span id="pay-addr-label" className="text-sm text-muted-foreground">To this Bitcoin address</span>
               <div className="flex flex-wrap gap-2">
-                <Input id="pay-addr" readOnly value={invoice.address} className="min-w-60 flex-1 bg-muted font-mono text-[13px]" />
+                <code aria-labelledby="pay-addr-label" className="min-w-60 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-[13px] leading-5 break-all select-all">{invoice.address}</code>
                 <Button variant="outline" onClick={() => copy(invoice.address, "Address")}>Copy</Button>
                 <ButtonLink href={uri}>Open in wallet</ButtonLink>
               </div>
