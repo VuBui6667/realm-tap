@@ -14,15 +14,25 @@ import type { Order } from "@/lib/types"
 
 export function OrdersPage() {
   const { orders } = useChain()
-  const { account, connect, busy, call } = useWallet()
+  const { account, restoring, connecting, connect, busy, call } = useWallet()
   const payments = usePayments(account)
 
+  if (!account && restoring) {
+    return (
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-6" aria-busy="true" aria-label="Reconnecting your wallet">
+        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-5 w-80" />
+        <Skeleton className="h-10 w-72" />
+        <Skeleton className="h-40" />
+      </div>
+    )
+  }
   if (!account) {
     return (
       <div className="mx-auto flex max-w-[560px] flex-col items-center gap-3 py-16 text-center">
         <h1 className="text-[28px] font-semibold tracking-tight">My activity</h1>
         <p className="text-muted-foreground">Connect Adena to see your swap orders and the bitcoin payments you started: gnomes, wall posts and invoices.</p>
-        <Button onClick={connect}>Connect wallet</Button>
+        <Button onClick={connect} loading={connecting}>{connecting ? "Connecting…" : "Connect wallet"}</Button>
       </div>
     )
   }
@@ -78,7 +88,7 @@ export function OrdersPage() {
           {selling.length === 0 ? (
             <EmptyCard title="You haven’t listed any GNOT" text="Set a price in sats and a Bitcoin address. Buyers pay you directly; the realm releases your GNOT only after it proves the payment." href="#/sell" action="List GNOT for sale" />
           ) : (
-            <OrderTable orders={selling} onCancel={(o) => call(`Cancel order ${o.id}`, "CancelOrder", [o.id])} busy={!!busy} />
+            <OrderTable orders={selling} onCancel={(o) => call(`Cancel order ${o.id}`, "CancelOrder", [o.id])} busy={busy} />
           )}
         </TabsContent>
         <TabsContent value="payments">
@@ -125,7 +135,7 @@ function PaymentList({ items }: { items: PaymentItem[] }) {
   )
 }
 
-function OrderTable({ orders, onCancel, busy }: { orders: Order[]; onCancel?: (o: Order) => void; busy?: boolean }) {
+function OrderTable({ orders, onCancel, busy }: { orders: Order[]; onCancel?: (o: Order) => void; busy?: string | null }) {
   return (
     <Card className="gap-0 overflow-hidden py-0">
       <Table className="tabular-nums">
@@ -151,7 +161,7 @@ function OrderTable({ orders, onCancel, busy }: { orders: Order[]; onCancel?: (o
               </TableCell>
               <TableCell className="py-4 pr-5 text-right">
                 <span className="inline-flex gap-2">
-                  {onCancel && o.status === "open" && <Button variant="ghost" size="sm" disabled={busy} onClick={() => onCancel(o)}>Cancel</Button>}
+                  {onCancel && o.status === "open" && <Button variant="ghost" size="sm" disabled={!!busy} loading={busy === `Cancel order ${o.id}`} onClick={() => onCancel(o)}>Cancel</Button>}
                   <ButtonLink href={`#/order/${o.id}`} size="sm" variant={o.status === "reserved" && !onCancel ? "default" : "outline"}>
                     {o.status === "reserved" && !onCancel ? "Pay" : "Open"}
                   </ButtonLink>

@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChain } from "@/hooks/use-chain"
+import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPaidTx } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
@@ -50,6 +51,14 @@ export function PayPage({ id }: { id: number }) {
     load()
   }, [load, updatedAt])
 
+  const [checkAgain, checking] = usePending(load)
+  const [settle, settling] = usePending(async () => {
+    if (!invoice || !payment?.height) return
+    const proof = await claimProof(network, payment.txid)
+    const ok = await call(`Settle invoice ${invoice.id}`, "Pay", [invoice.id, proof.raw, payment.height, proof.proof, proof.index], 0, CONFIG.btcpay)
+    if (ok) await load()
+  })
+
   if (invoice === undefined) {
     return <div className="mx-auto flex max-w-[960px] flex-col gap-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-80" /></div>
   }
@@ -70,13 +79,6 @@ export function PayPage({ id }: { id: number }) {
   const merchant = invoice.merchant_pkg
     ? <a href={gnowebUrl(invoice.merchant_pkg)} target="_blank" rel="noopener noreferrer" className="font-mono break-all underline-offset-4 hover:underline">{invoice.merchant_pkg.replace(/^gno\.land/, "")}</a>
     : <span className="font-mono">{shortAddress(invoice.merchant)}</span>
-
-  const submit = async () => {
-    if (!payment?.height) return
-    const proof = await claimProof(network, payment.txid)
-    const ok = await call(`Settle invoice ${invoice.id}`, "Pay", [invoice.id, proof.raw, payment.height, proof.proof, proof.index], 0, CONFIG.btcpay)
-    if (ok) load()
-  }
 
   const status = !checked
     ? "Looking for the payment…"
@@ -161,8 +163,8 @@ export function PayPage({ id }: { id: number }) {
                 {checked && !payment && <PaymentHint network={network} blocksLeft={invoice.blocks_left} />}
               </CardContent>
               <CardFooter className="flex-col items-stretch gap-2">
-                {ready && <Button disabled={!!busy} onClick={submit}>Settle the invoice</Button>}
-                <Button variant="ghost" size="sm" onClick={load}>Check again now</Button>
+                {ready && <Button disabled={!!busy} loading={settling} onClick={settle}>Settle the invoice</Button>}
+                <Button variant="ghost" size="sm" loading={checking} onClick={checkAgain}>{checking ? "Checking…" : "Check again now"}</Button>
               </CardFooter>
             </Card>
             <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 px-1 text-[13px] tabular-nums">

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChain } from "@/hooks/use-chain"
 import { go } from "@/hooks/use-route"
+import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
 import { num, short, shortAddress } from "@/lib/format"
@@ -88,7 +89,7 @@ export function GnomesPage() {
     if (account) myOpenInvoice(account).then(setPending, () => setPending(null))
   }, [account, config?.waiting])
 
-  const mint = async () => {
+  const [mint, minting] = usePending(async () => {
     const who = account ?? (await connect())
     if (!who) return
     const existing = await myOpenInvoice(who)
@@ -96,17 +97,20 @@ export function GnomesPage() {
     if (!(await call("Mint a Sats Gnome", "Mint", [], 0, CONFIG.gnomes))) return
     const id = await myOpenInvoice(who)
     if (id) go(`/pay/${id}`)
-  }
+  })
 
   const soldOut = !!config && config.minted + config.waiting >= config.max_supply
   const shots = useSnapshots(gnomes)
   const [selected, setSelected] = useState<string | null>(null)
   const [shown, setShown] = useState<GnomeTraits | null>(null)
   const focus = gnomes.find((g) => g.id === selected) ?? gnomes[0]
+  const loaded = !!config || !!error
   useEffect(() => {
+    // Wait for the realm: a sample gnome drawn first would swap into gnome #1 a moment later.
+    if (!loaded) return
     if (focus) gnomeTraits(focus.paid_tx, focus.id).then(setShown)
     else sampleTraits("a gnome yet to be paid for").then(setShown)
-  }, [focus?.id, focus?.paid_tx])
+  }, [loaded, focus?.id, focus?.paid_tx])
 
   return (
     <div className="flex flex-col gap-8">
@@ -114,7 +118,7 @@ export function GnomesPage() {
         <div className="flex max-w-[720px] flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Sats Gnomes</h1>
-            {config && <Badge variant="outline" className="tabular-nums">{num(config.minted)} of {num(config.max_supply)} minted</Badge>}
+            {config ? <Badge variant="outline" className="tabular-nums">{num(config.minted)} of {num(config.max_supply)} minted</Badge> : !error && <Skeleton className="h-[22px] w-28 rounded-full" />}
           </div>
           <p className="text-muted-foreground">
             Collectible gnomes on Gno.land, paid for in bitcoin from any wallet. Each is a GRC-721 token, and its look is drawn from the Bitcoin
@@ -128,9 +132,9 @@ export function GnomesPage() {
           {pending ? (
             <ButtonLink href={`#/pay/${pending}`}>Pay for your gnome</ButtonLink>
           ) : (
-            <Button onClick={mint} disabled={!!busy || !config || soldOut}>
-              <SparklesIcon />
-              {soldOut ? "Sold out" : config ? `Mint one for ${num(config.price_sats)} sats` : "Mint"}
+            <Button onClick={mint} disabled={!!busy || !config || soldOut} loading={minting || (!config && !error)}>
+              {!minting && config && <SparklesIcon />}
+              {soldOut ? "Sold out" : minting ? (busy ? "Waiting for Adena…" : "Opening your invoice…") : config ? `Mint one for ${num(config.price_sats)} sats` : "Loading…"}
             </Button>
           )}
         </div>
@@ -152,7 +156,14 @@ export function GnomesPage() {
         </div>
         <div className="flex min-w-[240px] flex-1 flex-col gap-2">
           <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Move3dIcon className="size-4" aria-hidden="true" />Drag to turn it</span>
-          {focus ? (
+          {!config && !error ? (
+            <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading the gnomes">
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="h-4 w-full max-w-[520px]" />
+              <Skeleton className="h-4 w-4/5 max-w-[420px]" />
+              <Skeleton className="h-8 w-28" />
+            </div>
+          ) : focus ? (
             <>
               <span className="text-xl font-semibold tracking-tight">Sats Gnome #{focus.id}</span>
               <span className="text-[13px] text-muted-foreground">

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { relayFresh } from "@/components/app-header"
 import { useChain } from "@/hooks/use-chain"
 import { go } from "@/hooks/use-route"
@@ -10,9 +11,29 @@ import type { Order } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 /** The right-hand panel on Market, and the body of an open order's page. */
-export function BuyPanel({ order, className, label = "Selected order" }: { order: Order | null; className?: string; label?: string }) {
+export function BuyPanel({ order, className, label = "Selected order", loading = false }: { order: Order | null; className?: string; label?: string; loading?: boolean }) {
   const { config, relay } = useChain()
   const { account, busy, call } = useWallet()
+
+  if (loading) {
+    return (
+      <Card className={cn("gap-4", className)} aria-busy="true" aria-label="Loading the order book">
+        <CardHeader className="gap-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-4/6" />
+        </CardContent>
+        <CardFooter className="mt-auto">
+          <Skeleton className="h-10 w-full" />
+        </CardFooter>
+      </Card>
+    )
+  }
 
   if (!order) {
     return (
@@ -77,14 +98,14 @@ export function BuyPanel({ order, className, label = "Selected order" }: { order
       <CardFooter className="mt-auto flex-col items-stretch gap-2">
         {mine ? (
           <>
-            <Button variant="outline" size="lg" disabled={!!busy} onClick={() => call(`Cancel order ${order.id}`, "CancelOrder", [order.id])}>
+            <Button variant="outline" size="lg" disabled={!!busy} loading={busy === `Cancel order ${order.id}`} onClick={() => call(`Cancel order ${order.id}`, "CancelOrder", [order.id])}>
               Cancel my order
             </Button>
             <span className="text-center text-xs text-muted-foreground">This is your order. Cancelling returns your {gnot(order.ugnot)} GNOT.</span>
           </>
         ) : (
           <>
-            <Button size="lg" disabled={!!busy || !fresh} onClick={reserve}>
+            <Button size="lg" disabled={!!busy || !fresh} loading={!!busy?.startsWith("Reserve")} onClick={reserve}>
               {busy?.startsWith("Reserve") ? "Waiting for Adena…" : `Reserve with ${gnot(order.deposit_ugnot)} GNOT deposit`}
             </Button>
             <span className="text-center text-xs text-muted-foreground">

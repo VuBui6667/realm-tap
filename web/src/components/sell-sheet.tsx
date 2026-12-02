@@ -121,7 +121,7 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <SheetClose asChild>
               <Button type="button" variant="outline" size="lg" className="min-w-0 flex-1">Cancel</Button>
             </SheetClose>
-            <Button type="submit" size="lg" className="min-w-0 flex-[2]" disabled={!!busy}>
+            <Button type="submit" size="lg" className="min-w-0 flex-[2]" disabled={!!busy} loading={!!busy?.startsWith("List")}>
               {busy?.startsWith("List") ? "Waiting for Adena…" : !errors.amount ? `Lock ${gnot(ugnot)} GNOT and list` : "Lock GNOT and list"}
             </Button>
           </SheetFooter>

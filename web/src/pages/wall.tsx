@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useChain } from "@/hooks/use-chain"
+import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPaidTx } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
@@ -69,7 +70,7 @@ export function WallPage() {
         <div className="flex max-w-[720px] flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Bitcoin wall</h1>
-            {config && <Badge variant="outline" className="tabular-nums">{num(config.paid)} paid</Badge>}
+            {config ? <Badge variant="outline" className="tabular-nums">{num(config.paid)} paid</Badge> : !error && <Skeleton className="h-[22px] w-14 rounded-full" />}
           </div>
           <p className="text-muted-foreground">
             Pay a few sats from any Bitcoin wallet and your message goes up on Gno.land. A second realm reusing the same Bitcoin light client:
@@ -104,7 +105,11 @@ export function WallPage() {
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 md:max-w-[400px]">
           {config && mine.map((p) => <PayPost key={p.id} post={p} config={config} onDone={reload} />)}
-          {config && <Composer config={config} taken={new Set(pending.map((p) => p.sats))} onPosted={reload} />}
+          {config ? (
+            <Composer config={config} taken={new Set(pending.map((p) => p.sats))} onPosted={reload} />
+          ) : !error ? (
+            <Skeleton className="h-[372px] rounded-xl" aria-label="Loading the wall form" />
+          ) : null}
           {config && (
             <p className="px-1 text-xs text-muted-foreground">
               <span className="whitespace-nowrap">{pending.length} waiting for payment</span> · <span className="whitespace-nowrap">payments go to <span className="font-mono">{shortAddress(config.address)}</span></span> · <span className="whitespace-nowrap">{config.confirmations} {config.confirmations === 1 ? "confirmation" : "confirmations"}, counted by work</span>
@@ -190,7 +195,7 @@ function Composer({ config, taken, onPosted }: { config: WallConfig; taken: Set<
           </div>
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2">
-          <Button type="submit" disabled={!!busy || !config.open}>
+          <Button type="submit" disabled={!!busy || !config.open} loading={busy === "Post to the wall"}>
             {busy === "Post to the wall" ? "Waiting for Adena…" : "Post and get payment details"}
           </Button>
           {!config.open && <span className="text-center text-xs text-destructive">The wall has no valid Bitcoin address for this network.</span>}
@@ -224,12 +229,12 @@ function PayPost({ post, config, onDone }: { post: WallPost; config: WallConfig;
   }, [check])
 
   const ready = !!payment?.height && (payment.confirmations ?? 0) >= config.confirmations
-  const publish = async () => {
+  const [publish, publishing] = usePending(async () => {
     if (!payment?.height) return
     const proof = await claimProof(config.network, payment.txid)
     const ok = await call(`Publish post ${post.id}`, "Confirm", [post.id, proof.raw, payment.height, proof.proof, proof.index], 0, CONFIG.wall)
     if (ok) onDone()
-  }
+  })
   const status = !checked
     ? "Looking for your payment…"
     : !payment
@@ -269,7 +274,7 @@ function PayPost({ post, config, onDone }: { post: WallPost; config: WallConfig;
       </CardContent>
       <CardFooter className="flex-col items-stretch gap-2">
         {ready ? (
-          <Button disabled={!!busy} onClick={publish}>Publish my message</Button>
+          <Button disabled={!!busy} loading={publishing} onClick={publish}>Publish my message</Button>
         ) : (
           <ButtonLink href={uri}>Open in wallet</ButtonLink>
         )}

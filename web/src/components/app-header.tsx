@@ -4,6 +4,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Mark } from "@/components/mark"
 import { useChain } from "@/hooks/use-chain"
 import { go, type Route } from "@/hooks/use-route"
@@ -32,7 +33,7 @@ export function relayFresh(time?: number) {
 
 export function AppHeader({ route }: { route: Route }) {
   const { relay } = useChain()
-  const { account, connect, disconnect } = useWallet()
+  const { account, restoring, connecting, connect, disconnect } = useWallet()
   const fresh = relayFresh(relay?.time)
   return (
     <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
@@ -60,8 +61,8 @@ export function AppHeader({ route }: { route: Route }) {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ButtonLink href="#/relay" variant="outline" size="sm" className="hidden sm:inline-flex" title={`Gno.land ${CONFIG.chainId}`}>
-            <Dot className={fresh ? "bg-good" : "bg-brand"} />
-            Onyx · {networkLabel(relay?.network)}
+            <Dot className={!relay ? "bg-muted-foreground/40" : fresh ? "bg-good" : "bg-brand"} />
+            Onyx · {relay ? networkLabel(relay.network) : <Skeleton className="h-3 w-12" />}
           </ButtonLink>
           {account ? (
             <DropdownMenu>
@@ -77,9 +78,11 @@ export function AppHeader({ route }: { route: Route }) {
                 <DropdownMenuItem onSelect={disconnect}><LogOutIcon />Disconnect</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          ) : restoring ? (
+            <Skeleton className="h-8 w-[118px]" aria-label="Reconnecting your wallet" />
           ) : (
-            <Button size="sm" onClick={connect}>
-              Connect wallet
+            <Button size="sm" onClick={connect} loading={connecting}>
+              {connecting ? "Connecting…" : "Connect wallet"}
             </Button>
           )}
         </div>
