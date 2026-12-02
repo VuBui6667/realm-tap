@@ -348,6 +348,7 @@ type BlockResults = {
 
 /** ("..." string) → the string. */
 export function parseString(printed: string): string {
+  if (/^\(\s*string\)\s*$/.test(printed)) return "" // an empty string prints as "( string)"
   const m = printed.match(/^\("([\s\S]*)" string\)\s*$/)
   if (!m) throw new GnoError(`expected a string, got ${printed.slice(0, 80)}`)
   return JSON.parse(`"${m[1]}"`) as string

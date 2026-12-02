@@ -323,7 +323,7 @@ export function IntegratePage({ section }: { section?: string }) {
         <p>btcpay never calls you back. Ask it whenever you need to know:</p>
         <Code code={REALM_DELIVER} what="Code" />
         <p className="text-sm text-muted-foreground">
-          See it working in <a href={gnowebUrl(CONFIG.btcnames)} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">btcnames</a>, a realm that sells names for bitcoin in about 100 lines.
+          See it working in <a href={gnowebUrl(CONFIG.btcnames)} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">btcnames</a>, a realm that sells names for bitcoin in about 100 lines, and in <a href="#/gnomes" className="font-medium text-foreground underline underline-offset-4">Sats Gnomes</a>, GRC-721 NFTs minted once their invoice is paid.
         </p>
 
         <h2 id="app" className={H2}>In a web app or backend</h2>

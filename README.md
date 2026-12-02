@@ -25,6 +25,7 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
 | **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
+| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://vubui6667.github.io/realm-tap/#/gnomes)) | [`testnet4/btcgnomes`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes) |
 | Example integration: names paid in bitcoin | [`testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
@@ -75,7 +76,9 @@ sequenceDiagram
 - **`r/btcpay`** — the integration layer: any realm opens an invoice (`btcpay.Open`), sends the
   payer to the shared checkout page, and checks `btcpay.IsPaid`. btcpay keeps each open invoice's
   amount unique, enforces the window, and asks the relay for the confirmations the merchant chose.
-  [docs/INTEGRATING.md](docs/INTEGRATING.md) is the guide; **`r/btcnames`** is a 60-line example.
+  [docs/INTEGRATING.md](docs/INTEGRATING.md) is the guide; **`r/btcnames`** (names) and
+  **`r/btcgnomes`** (Sats Gnomes: GRC-721 NFTs whose art is drawn from the paying Bitcoin
+  transaction) are examples that never touch a Bitcoin transaction themselves.
 - **`r/btcwall`** — that idea, live: post a message, pay a few sats from any Bitcoin wallet, and
   the realm publishes it once the relay has the payment confirmed. Each waiting post holds its own
   amount, so one payment can only publish one post. Payments go to the address in `PayTo`.
@@ -97,7 +100,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames` — 39 tests;
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 40 tests;
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `python3 scripts/test_relay_bot.py` — 11 tests for the bot.
 
@@ -125,6 +128,7 @@ gno/r/btcwall/           Bitcoin wall: a second realm that takes bitcoin
 gno/r/realmtap/          front page on gnoweb (reads the other realms)
 gno/r/btcpay/            invoices any realm can open: the integration layer
 gno/r/btcnames/          example btcpay integration: names paid in bitcoin
+gno/r/btcgnomes/         example btcpay integration: Sats Gnomes, GRC-721 NFTs paid in bitcoin
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 sdk/                     @realmtap/btcpay: zero-dependency TypeScript client for btcpay
 mcp/                     MCP server on the SDK, for AI agents (claude mcp add btcpay -- node mcp/server.ts)
@@ -139,7 +143,7 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
 ```
 
 Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from

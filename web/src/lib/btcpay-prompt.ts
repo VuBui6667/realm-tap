@@ -36,7 +36,8 @@ say so instead of guessing.
 - btcpay realm: \`${pay}\`
 - RPC: \`${CONFIG.rpc}\`
 - Checkout page for the payer: \`${checkoutBase}#/pay/<invoice id>\` (QR code, exact amount, live status)
-- Example integration: btcnames, ${REPO}/blob/main/gno/r/btcnames/names.gno
+- Example integrations: btcnames (names), ${REPO}/blob/main/gno/r/btcnames/names.gno, and btcgnomes
+  (GRC-721 NFTs minted once paid), ${REPO}/blob/main/gno/r/btcgnomes/gnomes.gno
 - Full guide: ${REPO}/blob/main/docs/INTEGRATING.md
 - TypeScript SDK (no dependencies, browser and Node): ${REPO}/tree/main/sdk. If my app is JavaScript or
   TypeScript, prefer it: \`new BtcPay()\`, \`openWithAdena\`, \`checkoutUrl\`, \`watch\`, \`invoice\`, \`events\`.

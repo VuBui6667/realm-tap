@@ -1,4 +1,4 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, ListIcon, MessageSquareTextIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, ListIcon, MessageSquareTextIcon, SparklesIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
@@ -14,6 +14,7 @@ const NAV = [
   { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
   { page: "orders", href: "#/orders", label: "My orders", icon: ListIcon },
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
+  { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
   { page: "how", href: "#/how", label: "How it works", icon: BookOpenIcon },
   { page: "build", href: "#/build", label: "Build with it", icon: CodeIcon },
@@ -33,7 +34,7 @@ export function AppHeader({ route }: { route: Route }) {
   const fresh = relayFresh(relay?.time)
   return (
     <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 xl:gap-6 sm:px-6">
         <a href="#/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Mark />
           <span className="text-[15px] font-semibold tracking-tight">Realm Tap</span>
@@ -82,7 +83,7 @@ export function TabBar({ route }: { route: Route }) {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
     >
-      {NAV.map((item) => {
+      {NAV.filter((item) => item.page !== "gnomes").map((item) => {
         const current = section(route) === item.page
         const Icon = item.icon
         return (

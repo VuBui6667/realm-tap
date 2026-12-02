@@ -20,6 +20,15 @@ async function qevalText(pkg: string, expr: string): Promise<string> {
   return new TextDecoder().decode(Uint8Array.from(atob(result.Data), (c) => c.charCodeAt(0)))
 }
 
+/** For realm functions that return a plain string: ("..." string) */
+export async function qevalString(pkg: string, expr: string): Promise<string> {
+  const text = await qevalText(pkg, expr)
+  if (/^\(\s*string\)\s*$/.test(text)) return "" // an empty string prints as "( string)"
+  const match = text.match(/^\("([\s\S]*)" string\)\s*$/)
+  if (!match) throw new Error(`unexpected reply to ${expr}`)
+  return JSON.parse(`"${match[1]}"`) as string
+}
+
 /** For realm functions that return a JSON string: ("{...}" string) */
 export async function qevalJSON<T>(pkg: string, expr: string): Promise<T> {
   const text = await qevalText(pkg, expr)

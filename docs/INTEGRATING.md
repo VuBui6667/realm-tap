@@ -44,7 +44,9 @@ func Deliver(cur realm, id uint64) {
 ```
 
 `btcnames` goes one step further and needs no Deliver call: `Owner(name)` simply asks
-`btcpay.IsPaid` for the name's invoice whenever someone looks it up.
+`btcpay.IsPaid` for the name's invoice whenever someone looks it up. `btcgnomes` (Sats Gnomes,
+source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is paid, with `Claim`
+(anyone may call it; the relay bot does), and draws each gnome from the paying transaction.
 
 ## What btcpay guarantees
 

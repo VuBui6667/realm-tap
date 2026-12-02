@@ -15,6 +15,7 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 - Demo video: <video URL>
 - For builders (guide, AI prompt, SDK, MCP): https://vubui6667.github.io/realm-tap/#/build
 - btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
+- Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes
 - Example integration, names paid in bitcoin: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4
 - Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6
 - Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4
@@ -37,8 +38,9 @@ and their AI assistants.
 3. `btcpay` (realm) is payments as a service. A realm (or an app) opens an invoice, the payer
    pays an exact amount from any Bitcoin wallet on a shared checkout page, the bot submits the
    proof, and the realm asks `btcpay.IsPaid`. Off-chain apps follow `InvoiceOpened` /
-   `InvoicePaid` events. `btcnames` sells names for bitcoin in about 100 lines and never touches a
-   Bitcoin transaction.
+   `InvoicePaid` events. Two example integrations never touch a Bitcoin transaction themselves:
+   `btcnames` sells names, and `btcgnomes` sells **Sats Gnomes**, standard GRC-721 NFTs whose art
+   is drawn from the Bitcoin transaction that paid for each one.
 4. `btcswap` (realm) is the market. A seller locks GNOT and names a Bitcoin address; a buyer
    reserves with a deposit and pays an amount unique to the reservation; after 6 confirmations
    (2 of work on testnet4) anyone submits the proof and the realm releases the GNOT.
@@ -53,7 +55,7 @@ and their AI assistants.
 
 **What makes it Gno-native**
 - Readable Go-like consensus code anyone can audit on chain (gnoweb Source tab).
-- Cross-realm composition: btcpay, the swap and the wall call the relay; btcnames calls btcpay,
+- Cross-realm composition: btcpay, the swap and the wall call the relay; btcnames and btcgnomes call btcpay (btcgnomes on top of the standard GRC-721 package),
   and btcpay records which realm opened each invoice.
 - Realms render their own gnoweb pages, forms included (post to the wall, register a name), and
   expose JSON getters and events for apps.
@@ -71,7 +73,7 @@ and their AI assistants.
 
 **Tested against real Bitcoin data**: mainnet headers across a retarget, 2,117 testnet4 blocks,
 real coinbase/legacy/segwit/taproot transactions, and swaps and invoices settled by real mainnet
-payments. 39 Gno tests (including fuzzing of the transaction, header and address parsers), 14 bot
+payments. 40 Gno tests (including fuzzing of the transaction, header and address parsers), 14 bot
 tests, 5 SDK tests (live against Onyx) and an MCP smoke test that calls every tool over stdio.
 Two independent security reviews: the first found 1 critical and 8 lesser issues; the second, of
 btcpay, the work-counted windows and the off-chain tools, found a checkout-blocking amount
