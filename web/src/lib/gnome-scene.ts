@@ -98,7 +98,7 @@ function skyTexture(top: string, bottom: string) {
   const grad = g.createLinearGradient(0, 0, 0, 512)
   grad.addColorStop(0, top)
   grad.addColorStop(0.75, bottom)
-  grad.addColorStop(1, new THREE.Color(bottom).offsetHSL(0, 0, 0.06).getStyle())
+  grad.addColorStop(1, new THREE.Color(bottom).offsetHSL(0.02, 0.05, 0.14).getStyle())
   g.fillStyle = grad
   g.fillRect(0, 0, 4, 512)
   const t = new THREE.CanvasTexture(c)
@@ -224,7 +224,7 @@ function buildHat(t: GnomeTraits) {
   } else if (t.hatPattern === "star") {
     const p = hatPoint(0.24, 0, t.lean, 0.0)
     const star = add(hat, new THREE.ExtrudeGeometry(starShape(0.13, 0.055), { depth: 0.025, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 }),
-      new THREE.MeshStandardMaterial({ color: "#ffd166", metalness: 0.85, roughness: 0.28 }), p.x, p.y, p.z - 0.005)
+      new THREE.MeshStandardMaterial({ color: "#d9a845", metalness: 0.8, roughness: 0.38 }), p.x, p.y, p.z - 0.005)
     star.rotation.x = -0.38
   }
   return hat
@@ -485,6 +485,95 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
     scene.add(m)
   }
 
+  // Background: far hills in the haze, mist, a mushroom house with lit windows, glowing
+  // mushrooms and mossy rocks. The house sits on the side the hat doesn't lean toward.
+  const farHill = (x: number, z: number, r: number, sx: number) => {
+    const h = add(scene, new THREE.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), plain(new THREE.Color(t.ground[1]).lerp(new THREE.Color(t.sky[1]), 0.35).getStyle(), { roughness: 1 }), x, -1.4, z)
+    h.scale.set(sx, 0.42, 1)
+    h.castShadow = false
+  }
+  farHill(-4.5, -8, 4.2, 1.5)
+  farHill(5, -10, 5, 1.6)
+  for (const [y, z, w, o] of [[0.45, -3.5, 9, 0.16], [0.9, -6.5, 14, 0.12]] as const) {
+    const mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, opacity: o, depthWrite: false }))
+    mist.position.set(0, y, z)
+    mist.scale.set(w, w * 0.18, 1)
+    scene.add(mist)
+  }
+  const side = -t.lean
+  {
+    const house = new THREE.Group()
+    const wall = felt("#efe2c7", "#ffffff", { roughness: 0.95 })
+    add(house, displace(new THREE.CylinderGeometry(0.34, 0.42, 0.74, 40), (p) => 0.01 * noise(p.x * 12, p.y * 12, p.z * 12)), wall, 0, 0.37, 0)
+    const roof = add(house, displace(new THREE.SphereGeometry(0.66, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), (p) => 0.01 * noise(p.x * 9, p.y * 9, p.z * 9)), new THREE.MeshPhysicalMaterial({ color: "#c9302c", roughness: 0.45, clearcoat: 0.5 }), 0, 0.72, 0)
+    roof.scale.set(1, 0.68, 1)
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.3
+      const tt = 0.2 + (i % 4) * 0.17
+      const spot = add(house, new THREE.SphereGeometry(0.05 + (i % 3) * 0.015, 12, 8), plain("#fff8ef"), Math.cos(a) * 0.66 * Math.cos(tt), 0.72 + 0.66 * 0.68 * Math.sin(tt), Math.sin(a) * 0.66 * Math.cos(tt))
+      spot.scale.y = 0.5
+    }
+    const door = add(house, new THREE.CapsuleGeometry(0.11, 0.16, 6, 16), plain("#6b4226", { roughness: 0.8 }), 0, 0.2, 0.39)
+    door.scale.z = 0.35
+    add(house, new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: "#ffcf5c", metalness: 0.9, roughness: 0.25 }), 0.06, 0.2, 0.43)
+    const windowMat = new THREE.MeshStandardMaterial({ color: "#ffd27a", emissive: "#ffb347", emissiveIntensity: 3.2 })
+    for (const [wx, wy] of [[-0.2, 0.52], [0.21, 0.5]] as const) {
+      const win = add(house, new THREE.CircleGeometry(0.07, 24), windowMat, wx, wy, Math.sqrt(0.36 ** 2 - wx * wx) + 0.005)
+      win.lookAt(wx * 3, wy, 3)
+      win.castShadow = false
+      const frame = add(house, new THREE.TorusGeometry(0.075, 0.012, 8, 24), plain("#6b4226"), wx, wy, Math.sqrt(0.36 ** 2 - wx * wx) + 0.008)
+      frame.lookAt(wx * 3, wy, 3)
+    }
+    const hl = new THREE.PointLight("#ffb347", 1.2, 2.5, 1.6)
+    hl.position.set(0, 0.5, 0.6)
+    house.add(hl)
+    glows.push({ light: hl, base: 1.2 })
+    for (let i = 0; i < 4; i++) {
+      const stone = add(house, new THREE.CylinderGeometry(0.07, 0.08, 0.03, 10), plain("#9a9aa0", { roughness: 0.9 }), 0.08 * Math.sin(i), 0.01, 0.55 + i * 0.17)
+      stone.castShadow = false
+    }
+    const hx = side * 2.0
+    const hz = -2.6
+    house.position.set(hx, groundAt(hx, hz) - 0.05, hz)
+    house.rotation.y = -side * 0.45
+    scene.add(house)
+  }
+  {
+    // glowing toadstools on the other side, softly lit from inside
+    const glowCap = new THREE.MeshStandardMaterial({ color: "#5fbfb3", emissive: "#3fb3a6", emissiveIntensity: 0.65, roughness: 0.5 })
+    const stemMat = felt("#e8e0cc", undefined, { roughness: 0.9 })
+    for (const [dx, dz, sc] of [[0, 0, 1], [0.42, 0.35, 0.6], [-0.3, 0.4, 0.45]] as const) {
+      const m = new THREE.Group()
+      add(m, new THREE.CylinderGeometry(0.06, 0.09, 0.62, 16), stemMat, 0, 0.31, 0)
+      const cap = add(m, new THREE.SphereGeometry(0.3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glowCap, 0, 0.6, 0)
+      cap.scale.set(1, 0.6, 1)
+      cap.castShadow = false
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.3
+        add(m, new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#e9fffb" }), Math.cos(a) * 0.2, 0.7, Math.sin(a) * 0.2).scale.y = 0.5
+      }
+      const x = -side * 2.1 + dx
+      const z = -2.4 + dz
+      m.position.set(x, groundAt(x, z) - 0.03, z)
+      m.scale.setScalar(sc * 1.15)
+      scene.add(m)
+    }
+    const gl = new THREE.PointLight("#6fe0d0", 0.9, 2.2, 1.6)
+    gl.position.set(-side * 2.0, 0.9, -1.9)
+    scene.add(gl)
+    glows.push({ light: gl, base: 0.9 })
+  }
+  for (const [rx, rz, rs] of [[-1.7, 0.6, 1], [1.75, 0.45, 0.8], [-0.9, -1.2, 0.7]] as const) {
+    const rock = new THREE.Group()
+    const stone = add(rock, displace(new THREE.IcosahedronGeometry(0.2, 3), (p) => 0.04 * noise(p.x * 9, p.y * 9, p.z * 9)), plain("#7d7f86", { roughness: 0.95 }))
+    stone.scale.set(1.3, 0.75, 1)
+    const moss = add(rock, displace(new THREE.SphereGeometry(0.21, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.6), (p) => 0.02 * noise(p.x * 30, p.y * 30, p.z * 30)), felt("#5e8c3a", undefined, { roughness: 1 }), 0, 0.04, 0)
+    moss.scale.set(1.3, 0.7, 1)
+    rock.position.set(rx, groundAt(rx, rz) + 0.03, rz)
+    rock.scale.setScalar(rs)
+    scene.add(rock)
+  }
+
   // Fireflies.
   const flies: THREE.Mesh[] = []
   for (let i = 0; i < 7; i++) {
@@ -494,64 +583,63 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
     flies.push(f)
   }
 
-  // ---- the gnome ----
+  // ---- the gnome (chibi proportions: a big head, a stubby round body, big boots) ----
   const g = new THREE.Group()
   const coatMat = felt(t.coat[0])
   const coatDark = felt(t.coat[1], t.coat[0])
   const skinMat = new THREE.MeshPhysicalMaterial({ color: t.skin, roughness: 0.55, sheen: 0.6, sheenColor: new THREE.Color("#ffd0c0"), sheenRoughness: 0.5 })
   // fur a touch below pure white, so it reads as fur and doesn't bloom
-  const furMat = felt(new THREE.Color(t.beard[0]).multiplyScalar(0.86).getStyle(), t.beard[1], { roughness: 1 })
-  const furDark = felt(new THREE.Color(t.beard[1]).multiplyScalar(0.86).getStyle(), undefined, { roughness: 1 })
+  const furMat = felt(new THREE.Color(t.beard[0]).multiplyScalar(0.88).getStyle(), t.beard[1], { roughness: 1 })
+  const furDark = felt(new THREE.Color(t.beard[1]).multiplyScalar(0.88).getStyle(), undefined, { roughness: 1 })
   const leather = new THREE.MeshPhysicalMaterial({ color: "#4a3020", roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.5 })
-  const gold = new THREE.MeshStandardMaterial({ color: "#ffcf5c", metalness: 0.9, roughness: 0.25 })
+  const gold = new THREE.MeshStandardMaterial({ color: "#c99a3e", metalness: 0.75, roughness: 0.42 }) // brass: shines without blooming
   const mittenMat = felt(t.hat[1], t.hat[0])
 
   // Boots with soles and curled toes.
   for (const side of [-1, 1]) {
     const boot = new THREE.Group()
-    const shoe = add(boot, new THREE.SphereGeometry(0.2, 32, 20), leather)
-    shoe.scale.set(0.95, 0.62, 1.45)
-    add(boot, new THREE.CylinderGeometry(0.2, 0.2, 0.04, 32), plain("#24160d", { roughness: 0.9 }), 0, -0.11, 0.02).scale.set(1, 1, 1.45)
-    const curl = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0.24), new THREE.Vector3(0, 0.06, 0.34), new THREE.Vector3(0, 0.14, 0.33), new THREE.Vector3(0, 0.15, 0.27)])
-    add(boot, new THREE.TubeGeometry(curl, 16, 0.035, 10, false), leather)
-    boot.position.set(side * 0.24, 0.12, 0.06)
+    const shoe = add(boot, new THREE.SphereGeometry(0.24, 32, 20), leather)
+    shoe.scale.set(0.95, 0.62, 1.4)
+    add(boot, new THREE.CylinderGeometry(0.24, 0.24, 0.045, 32), plain("#24160d", { roughness: 0.9 }), 0, -0.13, 0.02).scale.set(0.95, 1, 1.4)
+    const curl = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0.29), new THREE.Vector3(0, 0.07, 0.4), new THREE.Vector3(0, 0.17, 0.39), new THREE.Vector3(0, 0.18, 0.32)])
+    add(boot, new THREE.TubeGeometry(curl, 16, 0.042, 10, false), leather)
+    boot.position.set(side * 0.27, 0.13, 0.08)
     boot.rotation.y = side * 0.15
     g.add(boot)
   }
 
-  // Coat: a flared lathe with a hem, a belt with a gold buckle, buttons.
+  // Coat: a short, round lathe with a hem, a belt with a gold buckle, a button.
   const coatProfile = [
-    [0.0, 0.2], [0.66, 0.2], [0.7, 0.24], [0.66, 0.3], [0.6, 0.55], [0.52, 0.85], [0.44, 1.05], [0.36, 1.18], [0.0, 1.2],
+    [0.0, 0.2], [0.72, 0.2], [0.76, 0.24], [0.72, 0.3], [0.7, 0.45], [0.64, 0.62], [0.54, 0.76], [0.42, 0.86], [0.0, 0.9],
   ].map(([r, y]) => new THREE.Vector2(r, y))
   add(g, displace(new THREE.LatheGeometry(coatProfile, 72), (p) => 0.006 * noise(p.x * 10, p.y * 10, p.z * 10)), coatMat)
-  const hem = add(g, new THREE.TorusGeometry(0.68, 0.04, 12, 72), coatDark, 0, 0.24, 0)
+  const hem = add(g, new THREE.TorusGeometry(0.74, 0.045, 12, 72), coatDark, 0, 0.24, 0)
   hem.rotation.x = Math.PI / 2
-  add(g, new THREE.CylinderGeometry(0.612, 0.632, 0.11, 72, 1, true), leather, 0, 0.48, 0)
+  add(g, new THREE.CylinderGeometry(0.704, 0.716, 0.1, 72, 1, true), leather, 0, 0.43, 0)
   const buckle = new THREE.Group()
-  for (const [w, h, x, y] of [[0.2, 0.03, 0, 0.075], [0.2, 0.03, 0, -0.075], [0.03, 0.18, 0.085, 0], [0.03, 0.18, -0.085, 0]] as const) {
+  for (const [w, h, x, y] of [[0.2, 0.03, 0, 0.07], [0.2, 0.03, 0, -0.07], [0.03, 0.17, 0.085, 0], [0.03, 0.17, -0.085, 0]] as const) {
     add(buckle, new THREE.BoxGeometry(w, h, 0.03), gold, x, y, 0)
   }
-  buckle.position.set(0, 0.48, 0.64)
+  buckle.position.set(0, 0.43, 0.725)
   g.add(buckle)
-  add(g, new THREE.SphereGeometry(0.032, 16, 10), gold, 0, 0.34, 0.655).scale.z = 0.6
+  add(g, new THREE.SphereGeometry(0.034, 16, 10), gold, 0, 0.3, 0.75).scale.z = 0.6
 
   // Arms: sleeves with fur cuffs and mittens. The right fist is the grip the item hangs from or
-  // passes through; its thumb closes in front.
-  // a lantern is held up so it hangs clear of the grass
-  const grip = t.item === "lantern" ? new THREE.Vector3(0.86, 0.95, 0.44) : new THREE.Vector3(0.8, 0.62, 0.42)
+  // passes through; its thumb closes in front. A lantern is held up so it hangs clear of the grass.
+  const grip = t.item === "lantern" ? new THREE.Vector3(0.88, 0.84, 0.5) : new THREE.Vector3(0.8, 0.5, 0.48)
   for (const side of [-1, 1]) {
-    const hand = side === 1 ? grip : new THREE.Vector3(-0.78, 0.6, 0.38)
+    const hand = side === 1 ? grip : new THREE.Vector3(-0.78, 0.48, 0.44)
     const sleeve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.36, 1.02, 0.02),
-      new THREE.Vector3(side * 0.6, 0.92, 0.12),
+      new THREE.Vector3(side * 0.4, 0.8, 0.04),
+      new THREE.Vector3(side * 0.62, 0.72, 0.16),
       new THREE.Vector3(hand.x - side * 0.07, hand.y + 0.1, hand.z - 0.1),
     ])
-    add(g, new THREE.TubeGeometry(sleeve, 24, 0.13, 20, false), coatMat)
-    const cuff = add(g, displace(new THREE.TorusGeometry(0.12, 0.055, 14, 32), (p) => 0.012 * noise(p.x * 30, p.y * 30, p.z * 30)), furMat, hand.x - side * 0.06, hand.y + 0.09, hand.z - 0.08)
+    add(g, new THREE.TubeGeometry(sleeve, 24, 0.14, 20, false), coatMat)
+    const cuff = add(g, displace(new THREE.TorusGeometry(0.13, 0.058, 14, 32), (p) => 0.012 * noise(p.x * 30, p.y * 30, p.z * 30)), furMat, hand.x - side * 0.06, hand.y + 0.09, hand.z - 0.08)
     cuff.lookAt(hand.x + side * 0.2, hand.y - 0.2, hand.z + 0.2)
-    const mitten = add(g, new THREE.SphereGeometry(0.12, 24, 16), mittenMat, hand.x, hand.y, hand.z)
+    const mitten = add(g, new THREE.SphereGeometry(0.13, 24, 16), mittenMat, hand.x, hand.y, hand.z)
     mitten.scale.set(1, 1.05, 0.95)
-    const thumb = add(g, new THREE.SphereGeometry(0.05, 16, 10), mittenMat, hand.x - side * 0.05, hand.y + 0.05, hand.z + 0.1)
+    const thumb = add(g, new THREE.SphereGeometry(0.055, 16, 10), mittenMat, hand.x - side * 0.05, hand.y + 0.05, hand.z + 0.11)
     thumb.scale.set(1, 0.8, 1.1)
   }
   const { item: heldItem, swing } = buildItem(t, glows)
@@ -560,62 +648,66 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
   held.add(heldItem)
   g.add(held)
 
-  // Head: ears, face, cheeks, nose, eyes with lids, brows.
+  // Head: big and round, with ears, rosy cheeks, a big nose, sparkling eyes with lids, brows.
   const head = new THREE.Group()
-  head.position.set(0, 1.62, 0)
-  add(head, new THREE.SphereGeometry(0.52, 64, 40), skinMat)
-  const blush = new THREE.MeshPhysicalMaterial({ color: "#ff8fa3", roughness: 0.6, transparent: true, opacity: 0.55 })
+  head.position.set(0, 1.42, 0)
+  add(head, new THREE.SphereGeometry(0.64, 64, 40), skinMat)
+  const blush = new THREE.MeshPhysicalMaterial({ color: "#ff7f9a", roughness: 0.6, transparent: true, opacity: 0.6 })
   for (const side of [-1, 1]) {
-    const ear = add(head, new THREE.SphereGeometry(0.13, 24, 16), skinMat, side * 0.5, -0.02, -0.02)
+    const ear = add(head, new THREE.SphereGeometry(0.15, 24, 16), skinMat, side * 0.62, -0.02, -0.02)
     ear.scale.set(0.55, 1, 0.8)
-    const cheek = add(head, new THREE.SphereGeometry(0.13, 24, 16), blush, side * 0.29, -0.08, 0.39)
-    cheek.scale.z = 0.4
+    const cheek = add(head, new THREE.SphereGeometry(0.16, 24, 16), blush, side * 0.36, -0.1, 0.49)
+    cheek.scale.z = 0.35
   }
-  add(head, displace(new THREE.SphereGeometry(0.19, 48, 32), (p) => 0.006 * noise(p.x * 20, p.y * 20, p.z * 20)),
-    new THREE.MeshPhysicalMaterial({ color: "#ec8c74", roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.35, sheen: 0.5, sheenColor: new THREE.Color("#ffc0b0") }), 0, -0.1, 0.52)
-  const irises = ["#5b3a29", "#3b6ea5", "#3a7d44", "#6b4f2a"]
+  add(head, displace(new THREE.SphereGeometry(0.25, 48, 32), (p) => 0.006 * noise(p.x * 20, p.y * 20, p.z * 20)),
+    new THREE.MeshPhysicalMaterial({ color: "#ee8a72", roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3, sheen: 0.5, sheenColor: new THREE.Color("#ffc0b0") }), 0, -0.1, 0.63)
+  const irises = ["#5b3a29", "#3b6ea5", "#3a7d44", "#7a5230"]
   const lids: THREE.Mesh[] = []
+  const sparkle = new THREE.MeshBasicMaterial({ color: "#ffffff" })
   for (const side of [-1, 1]) {
-    const ex = side * 0.18
+    const ex = side * 0.24
     if (t.eyes === "bright") {
-      add(head, new THREE.SphereGeometry(0.075, 24, 16), plain("#fbfbfb", { roughness: 0.2 }), ex, 0.08, 0.43)
-      add(head, new THREE.SphereGeometry(0.045, 20, 12), plain(irises[byte(17) % 4], { roughness: 0.25 }), ex, 0.08, 0.49)
-      add(head, new THREE.SphereGeometry(0.024, 12, 8), plain("#0c0c0c", { roughness: 0.1 }), ex, 0.08, 0.525)
-      add(head, new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }), ex + 0.018, 0.1, 0.535)
-      const lid = add(head, new THREE.SphereGeometry(0.082, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), skinMat, ex, 0.08, 0.43)
+      add(head, new THREE.SphereGeometry(0.11, 32, 20), plain("#fbfbfb", { roughness: 0.15 }), ex, 0.1, 0.52)
+      add(head, new THREE.SphereGeometry(0.078, 32, 20), new THREE.MeshPhysicalMaterial({ color: irises[byte(17) % 4], roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }), ex, 0.1, 0.6)
+      add(head, new THREE.SphereGeometry(0.045, 20, 12), new THREE.MeshPhysicalMaterial({ color: "#0b0b0b", roughness: 0.1, clearcoat: 1 }), ex, 0.1, 0.645)
+      add(head, new THREE.SphereGeometry(0.024, 12, 8), sparkle, ex + 0.03, 0.135, 0.68)
+      add(head, new THREE.SphereGeometry(0.012, 8, 6), sparkle, ex - 0.022, 0.072, 0.677)
+      const lid = add(head, new THREE.SphereGeometry(0.115, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), skinMat, ex, 0.1, 0.52)
       lid.rotation.x = 0.35
       lid.scale.y = 0.15 // open; a blink closes it
       lids.push(lid)
     } else {
-      const arc = add(head, new THREE.TorusGeometry(0.068, 0.02, 10, 24, Math.PI), plain("#1b1b1b", { roughness: 0.3 }), ex, 0.07, 0.47)
+      const arc = add(head, new THREE.TorusGeometry(0.09, 0.025, 12, 28, Math.PI), plain("#1b1b1b", { roughness: 0.3 }), ex, 0.1, 0.58)
       if (t.eyes === "sleepy") arc.rotation.z = Math.PI
+      // happy or sleepy, a little lash flick at the outer corner
+      const lash = add(head, new THREE.CapsuleGeometry(0.012, 0.05, 4, 8), plain("#1b1b1b"), ex + side * 0.095, 0.1 + (t.eyes === "happy" ? 0.02 : -0.02), 0.56)
+      lash.rotation.z = side * (t.eyes === "happy" ? -0.9 : 0.9)
     }
-    // an arched, bushy brow just under the brim
-    const brow = add(head, displace(new THREE.TorusGeometry(0.075, 0.026, 10, 20, Math.PI * 0.75), (p) => 0.006 * noise(p.x * 60, p.y * 60, p.z * 60)), furDark, ex, 0.13, 0.46)
+    const brow = add(head, displace(new THREE.TorusGeometry(0.095, 0.032, 10, 20, Math.PI * 0.75), (p) => 0.006 * noise(p.x * 60, p.y * 60, p.z * 60)), furDark, ex, 0.25, 0.55)
     brow.rotation.z = Math.PI * 0.125 + side * 0.08
     brow.rotation.x = -0.25
   }
   g.add(head)
 
-  // Beard: a curly mass (layered noise), a scalloped hem of curls, and a tapered moustache.
+  // Beard: a curly mass under the face, a scalloped hem of curls, a tapered moustache, and a smile.
   const beard = new THREE.Group()
-  const mass = add(beard, displace(new THREE.SphereGeometry(0.5, 96, 64), (p) => 0.03 * noise(p.x * 14, p.y * 14, p.z * 14) + 0.012 * noise(p.x * 41, p.y * 41, p.z * 41)), furMat, 0, 1.12, 0.22)
-  mass.scale.set(0.98, 1.14, 0.64)
+  const mass = add(beard, displace(new THREE.SphereGeometry(0.5, 96, 64), (p) => 0.03 * noise(p.x * 14, p.y * 14, p.z * 14) + 0.012 * noise(p.x * 41, p.y * 41, p.z * 41)), furMat, 0, 0.98, 0.3)
+  mass.scale.set(1.12, 1.02, 0.7)
   for (let i = 0; i < 7; i++) {
-    const x = (i - 3) * 0.13
-    const curl = add(beard, displace(new THREE.SphereGeometry(0.14, 40, 28), (p) => 0.02 * noise(p.x * 30 + i, p.y * 30, p.z * 30)), i % 2 ? furDark : furMat, x, 0.64 + Math.abs(i - 3) * 0.05, 0.3 - Math.abs(i - 3) * 0.03)
+    const x = (i - 3) * 0.15
+    const curl = add(beard, displace(new THREE.SphereGeometry(0.16, 40, 28), (p) => 0.02 * noise(p.x * 30 + i, p.y * 30, p.z * 30)), i % 2 ? furDark : furMat, x, 0.52 + Math.abs(i - 3) * 0.05, 0.38 - Math.abs(i - 3) * 0.03)
     curl.scale.set(1, 1.2, 0.8)
   }
   for (const side of [-1, 1]) {
     const path = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 1.45, 0.62),
-      new THREE.Vector3(side * 0.14, 1.42, 0.6),
-      new THREE.Vector3(side * 0.28, 1.36, 0.5),
-      new THREE.Vector3(side * 0.34, 1.42, 0.42),
+      new THREE.Vector3(0, 1.27, 0.76),
+      new THREE.Vector3(side * 0.17, 1.24, 0.74),
+      new THREE.Vector3(side * 0.33, 1.17, 0.62),
+      new THREE.Vector3(side * 0.42, 1.24, 0.5),
     ])
     const segs = 32
     const radial = 16
-    const tube = new THREE.TubeGeometry(path, segs, 0.06, radial, false)
+    const tube = new THREE.TubeGeometry(path, segs, 0.075, radial, false)
     const pos = tube.attributes.position
     const v = new THREE.Vector3()
     for (let i = 0; i < pos.count; i++) {
@@ -628,15 +720,20 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
     tube.computeVertexNormals()
     add(beard, tube, furDark)
   }
+  // a small open smile just under the moustache
+  const mouth = add(beard, new THREE.SphereGeometry(0.08, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), plain("#7a2b33", { roughness: 0.5 }), 0, 1.03, 0.74)
+  mouth.scale.set(1.25, 0.95, 0.45)
+  add(beard, new THREE.SphereGeometry(0.038, 16, 10), plain("#e5737f", { roughness: 0.5 }), 0, 0.985, 0.765).scale.set(1.3, 0.6, 0.5)
   g.add(beard)
 
   const hat = buildHat(t)
-  hat.position.set(0, 1.92, 0)
+  hat.scale.setScalar(1.18)
+  hat.position.set(0, 1.84, 0)
   g.add(hat)
   scene.add(g)
 
-  // ---- light ----
-  const key = new THREE.DirectionalLight("#fff1dc", 2.0)
+  // ---- light: warm key and bounce, a cool rim, soft sky fill ----
+  const key = new THREE.DirectionalLight("#ffe2bf", 2.3)
   key.position.set(3.2, 5.5, 4.2)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
@@ -646,17 +743,20 @@ export function buildScene(t: GnomeTraits, aspect = 1): GnomeScene {
   key.shadow.normalBias = 0.045
   key.shadow.radius = 5
   scene.add(key)
-  const rim = new THREE.DirectionalLight("#a8cfff", 1.6)
+  const rim = new THREE.DirectionalLight("#9ec5ff", 1.3)
   rim.position.set(-4, 3.5, -4)
   scene.add(rim)
-  const fill = new THREE.DirectionalLight("#ffffff", 0.35)
+  const fill = new THREE.DirectionalLight("#fff1e0", 0.45)
   fill.position.set(0, 2.2, 8)
   scene.add(fill)
-  scene.add(new THREE.HemisphereLight(t.sky[1], t.ground[1], 0.45))
+  const bounce = new THREE.DirectionalLight("#ffcf99", 0.35)
+  bounce.position.set(0, -1, 5)
+  scene.add(bounce)
+  scene.add(new THREE.HemisphereLight(t.sky[1], t.ground[1], 0.6))
 
-  const camera = new THREE.PerspectiveCamera(28, aspect, 0.1, 60)
-  camera.position.set(0, 1.95, 9)
-  camera.lookAt(0, 1.42, 0)
+  const camera = new THREE.PerspectiveCamera(30, aspect, 0.1, 60)
+  camera.position.set(0, 1.75, 8.6)
+  camera.lookAt(0, 1.3, 0)
 
   const update = (time: number) => {
     g.position.y = Math.sin(time * 1.8) * 0.02
@@ -712,7 +812,7 @@ export function makeRenderer(canvas?: HTMLCanvasElement) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })
   r.outputColorSpace = THREE.SRGBColorSpace
   r.toneMapping = THREE.ACESFilmicToneMapping
-  r.toneMappingExposure = 1.0
+  r.toneMappingExposure = 1.12
   r.shadowMap.enabled = true
   r.shadowMap.type = THREE.PCFSoftShadowMap
   return r
@@ -721,7 +821,7 @@ export function makeRenderer(canvas?: HTMLCanvasElement) {
 /** Renders a scene through bloom, so lanterns, candles, the moon and fireflies glow. */
 export function makeComposer(renderer: THREE.WebGLRenderer, s: GnomeScene, width: number, height: number) {
   s.scene.environment = environment(renderer)
-  s.scene.environmentIntensity = 0.25
+  s.scene.environmentIntensity = 0.35
   const composer = new EffectComposer(renderer)
   composer.setPixelRatio(renderer.getPixelRatio())
   composer.setSize(width, height)

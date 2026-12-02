@@ -23,7 +23,7 @@ export default function Gnome3D({ traits, className, autoRotate = true, label }:
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
 
     const controls = new OrbitControls(s.camera, canvas)
-    controls.target.set(0, 1.42, 0)
+    controls.target.set(0, 1.3, 0)
     controls.enablePan = false
     controls.enableZoom = false
     controls.enableDamping = true
