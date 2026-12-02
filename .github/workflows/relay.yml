@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
-  push: # TEMP: test run on the branch; removed before merge
-    branches: [ci/relay-actions]
 
 concurrency:
   group: relay-bots
