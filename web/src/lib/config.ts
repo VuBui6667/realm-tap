@@ -14,6 +14,7 @@ export const CONFIG = {
   mainnetRelay: params.get("mainnetRelay") ?? `gno.land/r/${NS}/btcrelay/v2`,
   wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall/v2`,
   home: params.get("home") ?? `gno.land/r/${NS}/realmtap`,
+  btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay`,
   refreshMs: 30_000,
 }
 

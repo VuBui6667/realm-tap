@@ -81,6 +81,22 @@ export type WallPost = {
   height: number
 }
 
+export type Invoice = {
+  id: number
+  merchant: string
+  merchant_pkg: string
+  address: string
+  asked_sats: number
+  sats: number
+  memo: string
+  confirmations: number
+  after: number
+  deadline: number
+  status: "open" | "paid" | "expired"
+  paid_tx: string
+  paid_height: number
+}
+
 /** A payment to an order's address that matches its reservation. */
 export type Payment = {
   txid: string

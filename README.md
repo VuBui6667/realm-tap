@@ -24,11 +24,13 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2) |
+| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay) |
+| Example integration: names paid in bitcoin | [`testnet4/btcnames`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 2 minutes on
-GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps and publishes paid wall posts. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
+GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
 fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name;
 `testnet4/btcwall` is the wall before its gnoweb form.)
 
@@ -68,6 +70,10 @@ sequenceDiagram
   so buyers pay from any wallet — no OP_RETURN needed.
 - **`r/btcinvoice`** — a ~100-line example: any realm can accept bitcoin with
   `btcspv.ParseTx` + `btcrelay.VerifyTx` and expose `IsPaid(id)`.
+- **`r/btcpay`** — the integration layer: any realm opens an invoice (`btcpay.Open`), sends the
+  payer to the shared checkout page, and checks `btcpay.IsPaid`. btcpay keeps each open invoice's
+  amount unique, enforces the window, and asks the relay for the confirmations the merchant chose.
+  [docs/INTEGRATING.md](docs/INTEGRATING.md) is the guide; **`r/btcnames`** is a 60-line example.
 - **`r/btcwall`** — that idea, live: post a message, pay a few sats from any Bitcoin wallet, and
   the realm publishes it once the relay has the payment confirmed. Each waiting post holds its own
   amount, so one payment can only publish one post. Payments go to the address in `PayTo`.
@@ -89,9 +95,9 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap` — 32 tests;
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames` — 34 tests;
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
-testnet4 headers); `python3 scripts/test_relay_bot.py` — 10 tests for the bot.
+testnet4 headers); `python3 scripts/test_relay_bot.py` — 11 tests for the bot.
 
 ## Cost on Onyx
 
@@ -115,6 +121,8 @@ gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
 gno/r/btcwall/           Bitcoin wall: a second realm that takes bitcoin
 gno/r/realmtap/          front page on gnoweb (reads the other realms)
+gno/r/btcpay/            invoices any realm can open: the integration layer
+gno/r/btcnames/          example btcpay integration: names paid in bitcoin
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
@@ -127,7 +135,7 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames
 ```
 
 Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from
@@ -172,6 +180,6 @@ Point it elsewhere with URL parameters, e.g.
 - Hackathon code: tested, internally reviewed, not audited.
 - Mainnet (`gnoland-1`) deployment and a mainnet swap after the hackathon, with order caps.
 - Longer pruning windows once storage per header drops further (several headers per tree node).
-- Help other realms accept bitcoin: `btcinvoice` and `btcwall` are the templates.
+- More realms taking bitcoin through `btcpay` ([docs/INTEGRATING.md](docs/INTEGRATING.md)).
 
 License: MIT.
