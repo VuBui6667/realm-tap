@@ -28,6 +28,7 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Example integration: names paid in bitcoin | [`testnet4/btcnames/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
+| For developers | [`#/build`](https://vubui6667.github.io/realm-tap/#/build) guide with a prompt for AI assistants · [TypeScript SDK](sdk/) · [MCP server](mcp/) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 2 minutes on
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
@@ -125,6 +126,8 @@ gno/r/realmtap/          front page on gnoweb (reads the other realms)
 gno/r/btcpay/            invoices any realm can open: the integration layer
 gno/r/btcnames/          example btcpay integration: names paid in bitcoin
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
+sdk/                     @realmtap/btcpay: zero-dependency TypeScript client for btcpay
+mcp/                     MCP server on the SDK, for AI agents (claude mcp add btcpay -- node mcp/server.ts)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
 scripts/*                fixture generators, batch relayer, local end-to-end run

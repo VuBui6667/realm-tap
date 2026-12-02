@@ -21,6 +21,7 @@ const SECTIONS = [
   ["ai", "Let an AI do it"],
   ["realm", "In a Gno realm"],
   ["app", "In a web app or backend"],
+  ["tools", "SDK and MCP server"],
   ["rules", "Rules to know"],
   ["reference", "Reference"],
   ["live", "Invoices on chain"],
@@ -67,6 +68,20 @@ const APP_OPEN = `gnokey maketx call -pkgpath ${CONFIG.btcpay} -func Open \\
 const APP_READ = `EXPR='${CONFIG.btcpay}.Status(1)'
 curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
   -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\\n')"'"}}'`
+
+const SDK_SNIPPET = `import { BtcPay } from "@realmtap/btcpay" // sdk/ in the repo, no dependencies
+
+const pay = new BtcPay() // Gno.land Onyx + Bitcoin testnet4
+const id = await pay.openWithAdena(window.adena, { btcAddress: "tb1q…", sats: 5_000, memo: "order 42" })
+location.href = pay.checkoutUrl(id)
+
+pay.watch(id, (invoice) => {
+  if (invoice.status === "paid") deliver(invoice)
+})`
+
+const MCP_ADD = `claude mcp add btcpay -- node /path/to/realm-tap/mcp/server.ts`
+
+const REPO = "https://github.com/VuBui6667/realm-tap/tree/main"
 
 const RULES: [string, string][] = [
   ["Ask for the exact amount.", "Show the payer Get(id).Sats, not your price. The checkout page already does."],
@@ -328,6 +343,20 @@ export function IntegratePage({ section }: { section?: string }) {
           Either ask every minute or so (Bitcoin is slow, that’s plenty), or listen for the <Mono>InvoicePaid</Mono> event. Asking is one HTTP request; it answers <Mono>("paid" string)</Mono>, base64-encoded:
         </p>
         <Code code={APP_READ} what="Command" />
+
+        <h2 id="tools" className={H2}>SDK and MCP server</h2>
+        <p>
+          <strong>TypeScript SDK.</strong> <Mono>@realmtap/btcpay</Mono> has no dependencies and runs in browsers and Node. It reads invoices, watches one until it’s paid, follows events, finds the payment on Bitcoin, and opens invoices with Adena, or prints the <Mono>gnokey</Mono> command for a server.
+        </p>
+        <Code code={SDK_SNIPPET} what="Code" />
+        <p>
+          <strong>MCP server.</strong> Lets an AI agent check invoices and payments, follow events and prepare new invoices. It never holds a key: opening an invoice still needs the user to sign.
+        </p>
+        <Code code={MCP_ADD} what="Command" />
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href={`${REPO}/sdk`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm">SDK on GitHub</ButtonLink>
+          <ButtonLink href={`${REPO}/mcp`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm">MCP server on GitHub</ButtonLink>
+        </div>
 
         <h2 id="rules" className={H2}>Rules to know</h2>
         <ul className="flex flex-col gap-3">
