@@ -4,6 +4,10 @@
 
 *Tap other chains from Gno realms.*
 
+<p align="center">
+  <a href="https://vubui6667.github.io/realm-tap/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
+</p>
+
 Realm Tap brings other blockchains into Gno.land the trustless way: as light clients written in
 Gno, so a realm checks another chain's consensus itself instead of trusting a bridge, multisig or
 oracle. **The first tap is Bitcoin**: a realm verifies Bitcoin's proof-of-work and can release GNOT
@@ -14,6 +18,40 @@ Next taps (roadmap): Bitcoin Cash (same proof-of-work, different difficulty rule
 through IBC as Gno.land adds it, Ethereum once Gno has BLS12-381.
 
 Built for the Gnome Tavern hackathon (Gno.land, December 2026).
+
+## Judges' quickstart: 3 links, 3 minutes
+
+Nothing to install, no wallet needed.
+
+1. **Bitcoin, verified on Gno.** Open the [front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v4). The tip
+   heights it shows for Bitcoin mainnet and testnet4 are headers a realm checked itself
+   (proof-of-work, difficulty rules, chain work), kept current by a bot anyone can run.
+2. **A real bitcoin payment, proven on chain.** Open [Sats Gnome #1 on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v2:1).
+   It was minted because Bitcoin testnet4 transaction
+   [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid 3,000 sats to the collection's
+   address; the realm minted it only after the relay verified the transaction's Merkle proof
+   against a header it had checked. Its art is drawn from that transaction's hash.
+3. **The app.** Open the [gnomes gallery](https://vubui6667.github.io/realm-tap/#/gnomes) (drag the 3D gnome), then
+   [Build](https://vubui6667.github.io/realm-tap/#/build): a realm takes bitcoin in about three calls, and the page has a prompt
+   you can paste into an AI assistant to do the integration for you.
+
+Want to pay yourself? Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**
+and pay from any testnet4 wallet (fee at least 1 sat/vB). The gnome is minted a few minutes after
+the payment's block, when the relay bot next runs.
+
+Where the code is: [`gno/p/btcspv`](gno/p/btcspv) (Bitcoin in Gno) ·
+[`gno/r/btcrelay`](gno/r/btcrelay) (the light client) · [`gno/r/btcpay`](gno/r/btcpay) (invoices
+for any realm) · [`gno/r/btcgnomes`](gno/r/btcgnomes) (a 3,000-sat NFT built on it) ·
+[`web/`](web) · [`sdk/`](sdk) · [`mcp/`](mcp).
+
+## Architecture
+
+<p align="center">
+  <img src="docs/img/architecture.svg" alt="Architecture: Bitcoin headers flow through a relay bot into the btcrelay realm, which checks them with the btcspv package. btcpay, btcswap and btcwall use the relay to prove payments. Realms like Sats Gnomes and btcnames build on btcpay. The web app, gnoweb, the TypeScript SDK and AI assistants read and use these realms." width="100%">
+</p>
+
+The relay bot only carries data. Every header and every payment proof is checked by Gno code on
+chain, so a bot can be slow but cannot lie; anyone can run another one.
 
 ## Live on Gno.land Onyx (testnet)
 
@@ -37,6 +75,24 @@ Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs ev
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
 fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name;
 `testnet4/btcwall` is the wall before its gnoweb form.)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://vubui6667.github.io/realm-tap/#/pay/4"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
+    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v2:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 rendered by the realm on gnoweb, with its owner, paying Bitcoin transaction, invoice and token id"></a></td>
+  </tr>
+  <tr>
+    <td><b>Checkout.</b> One page for every realm that uses btcpay: exact amount, QR code, a payment window counted in blocks of work, and a fee hint.</td>
+    <td><b>On gnoweb.</b> The realm renders the same gnome as an SVG, with the Bitcoin transaction that paid for it.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2"><img src="docs/img/gnoweb-wall.png" alt="The Bitcoin wall on gnoweb: post #1, gm from Bitcoin testnet4, paid with 1,282 sats in block 164,377" width="70%"></a><br>
+  <sub>The first paid wall post: 1,282 sats in testnet4 block 164,377, published by the realm once the payment was proven.</sub>
+</p>
 
 ## How it works
 

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 560" width="1040" height="560" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#f7931a"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="560" rx="18" fill="#fbfaf7"/>
+
+  <!-- column labels -->
+  <text x="40" y="44" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="1">BITCOIN</text>
+  <text x="300" y="44" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="1">GNO.LAND · VERIFY</text>
+  <text x="560" y="44" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="1">GNO.LAND · USE IT</text>
+  <text x="820" y="44" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="1">PEOPLE &amp; APPS</text>
+
+  <!-- Bitcoin -->
+  <rect x="40" y="70" width="210" height="96" rx="12" fill="#fff4e6" stroke="#f7931a" stroke-width="1.5"/>
+  <text x="60" y="102" font-size="17" font-weight="700" fill="#1f2937">Bitcoin network</text>
+  <text x="60" y="126" font-size="13" fill="#4b5563">mainnet and testnet4</text>
+  <text x="60" y="146" font-size="13" fill="#4b5563">blocks, proof-of-work</text>
+
+  <rect x="40" y="300" width="210" height="96" rx="12" fill="#fff4e6" stroke="#f7931a" stroke-width="1.5"/>
+  <text x="60" y="332" font-size="17" font-weight="700" fill="#1f2937">Any Bitcoin wallet</text>
+  <text x="60" y="356" font-size="13" fill="#4b5563">pays the exact amount</text>
+  <text x="60" y="376" font-size="13" fill="#4b5563">to the merchant's address</text>
+  <path d="M145 300 V 172" stroke="#f7931a" stroke-width="2" fill="none" marker-end="url(#o)"/>
+  <text x="152" y="246" font-size="12" fill="#c46f0c">payment tx</text>
+
+  <!-- relay bot -->
+  <rect x="40" y="440" width="210" height="84" rx="12" fill="#f3f4f6" stroke="#d1d5db"/>
+  <text x="60" y="470" font-size="15" font-weight="700" fill="#1f2937">Relay bot (anyone)</text>
+  <text x="60" y="492" font-size="12.5" fill="#4b5563">submits headers and proofs;</text>
+  <text x="60" y="510" font-size="12.5" fill="#4b5563">can delay, never forge</text>
+
+  <!-- Verify column -->
+  <rect x="300" y="70" width="220" height="120" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="320" y="102" font-size="17" font-weight="700" fill="#065f46">btcrelay</text>
+  <text x="320" y="124" font-size="12.5" fill="#374151">checks every header: link,</text>
+  <text x="320" y="142" font-size="12.5" fill="#374151">difficulty rules, PoW, time;</text>
+  <text x="320" y="160" font-size="12.5" fill="#374151">heaviest chain wins (reorgs)</text>
+  <text x="320" y="178" font-size="12.5" fill="#065f46" font-family="ui-monospace, Menlo, monospace">VerifyTx · Confirmations</text>
+
+  <rect x="300" y="220" width="220" height="86" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="320" y="250" font-size="17" font-weight="700" fill="#065f46">btcspv (package)</text>
+  <text x="320" y="272" font-size="12.5" fill="#374151">headers, Merkle proofs, tx</text>
+  <text x="320" y="290" font-size="12.5" fill="#374151">parsing, segwit/taproot addresses</text>
+  <path d="M410 220 V 196" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+
+  <path d="M250 118 H 294" stroke="#f7931a" stroke-width="2" fill="none" marker-end="url(#o)"/>
+  <text x="256" y="110" font-size="12" fill="#c46f0c">headers</text>
+  <path d="M250 482 H 280 Q 288 482 288 474 V 140 Q 288 132 294 132" stroke="#6b7280" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#a)"/>
+
+  <!-- Use column -->
+  <rect x="560" y="70" width="220" height="104" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="580" y="102" font-size="17" font-weight="700" fill="#3730a3">btcpay</text>
+  <text x="580" y="124" font-size="12.5" fill="#374151">invoices for any realm or app:</text>
+  <text x="580" y="142" font-size="12.5" fill="#374151">exact amounts, windows by work</text>
+  <text x="580" y="162" font-size="12" fill="#3730a3" font-family="ui-monospace, Menlo, monospace">Open · IsPaid · events</text>
+
+  <rect x="560" y="196" width="220" height="70" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="580" y="226" font-size="17" font-weight="700" fill="#3730a3">btcswap</text>
+  <text x="580" y="248" font-size="12.5" fill="#374151">GNOT ↔ BTC, no custodian</text>
+
+  <rect x="560" y="288" width="220" height="70" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="580" y="318" font-size="17" font-weight="700" fill="#3730a3">btcwall</text>
+  <text x="580" y="340" font-size="12.5" fill="#374151">pay sats, post a message</text>
+
+  <rect x="560" y="388" width="220" height="136" rx="12" fill="#fdf4ff" stroke="#c026d3" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="580" y="418" font-size="15" font-weight="700" fill="#86198f">Realms built on btcpay</text>
+  <text x="580" y="442" font-size="13" fill="#374151">• Sats Gnomes (GRC-721,</text>
+  <text x="592" y="460" font-size="13" fill="#374151">art from the paying tx)</text>
+  <text x="580" y="482" font-size="13" fill="#374151">• btcnames</text>
+  <text x="580" y="504" font-size="13" fill="#374151">• your realm: ~3 calls</text>
+
+  <path d="M520 130 H 554" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <path d="M536 130 V 232 H 554" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <path d="M536 232 V 324 H 554" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+
+  <!-- People & apps -->
+  <rect x="820" y="70" width="180" height="96" rx="12" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="840" y="100" font-size="15" font-weight="700" fill="#1f2937">Web app</text>
+  <text x="840" y="122" font-size="12.5" fill="#4b5563">checkout, market, wall,</text>
+  <text x="840" y="140" font-size="12.5" fill="#4b5563">3D gnomes (three.js)</text>
+
+  <rect x="820" y="186" width="180" height="76" rx="12" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="840" y="216" font-size="15" font-weight="700" fill="#1f2937">gnoweb</text>
+  <text x="840" y="238" font-size="12.5" fill="#4b5563">realms render themselves</text>
+
+  <rect x="820" y="282" width="180" height="96" rx="12" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="840" y="312" font-size="15" font-weight="700" fill="#1f2937">TypeScript SDK</text>
+  <text x="840" y="334" font-size="12.5" fill="#4b5563">browsers and Node,</text>
+  <text x="840" y="352" font-size="12.5" fill="#4b5563">no dependencies</text>
+
+  <rect x="820" y="398" width="180" height="126" rx="12" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="840" y="428" font-size="15" font-weight="700" fill="#1f2937">AI assistants</text>
+  <text x="840" y="450" font-size="12.5" fill="#4b5563">MCP server for agents,</text>
+  <text x="840" y="468" font-size="12.5" fill="#4b5563">one-paste prompt for</text>
+  <text x="840" y="486" font-size="12.5" fill="#4b5563">Claude, ChatGPT, Cursor</text>
+  <text x="840" y="508" font-size="12.5" fill="#9ca3af">(never holds a key)</text>
+
+  <path d="M814 118 H 786" stroke="#6b7280" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <path d="M814 330 H 800 V 140 H 786" stroke="#6b7280" stroke-width="1.5" fill="none"/>
+  <path d="M814 460 H 800 V 330" stroke="#6b7280" stroke-width="1.5" fill="none"/>
+</svg>
