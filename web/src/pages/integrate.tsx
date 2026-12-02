@@ -18,6 +18,7 @@ const SECTIONS = [
   ["steps", "Three steps"],
   ["guarantees", "What btcpay guarantees"],
   ["yours", "Your responsibilities"],
+  ["offchain", "From an app off chain"],
   ["api", "API"],
   ["live", "Invoices on chain"],
 ] as const
@@ -40,6 +41,20 @@ const DELIVER = `func Deliver(cur realm, id uint64) {
 	}
 	// hand over orders[id]
 }`
+
+const READ = `EXPR='${CONFIG.btcpay}.InvoiceJSON(1)'
+curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\\n')"'"}}'`
+
+const OPEN_CLI = `gnokey maketx call -pkgpath ${CONFIG.btcpay} -func Open \\
+  -args tb1q… -args 5000 -args "order 42" -args 1 \\
+  -gas-wanted 25000000 -gas-fee 25001ugnot -max-deposit 1000000ugnot \\
+  -broadcast -chainid ${CONFIG.chainId} -remote ${CONFIG.rpc} shop-key`
+
+const EVENTS: [string, string][] = [
+  ["InvoiceOpened", "id, merchant, merchant_pkg, address, sats, after, deadline"],
+  ["InvoicePaid", "id, merchant, merchant_pkg, sats, tx, height"],
+]
 
 const API: [string, string][] = [
   ["Open(cur, btcAddress, sats, memo, confirmations) uint64", "Opens an invoice; the caller is its merchant."],
@@ -65,7 +80,7 @@ function Code({ code, what }: { code: string; what: string }) {
 }
 
 function Mono({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em]">{children}</code>
+  return <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">{children}</code>
 }
 
 function RealmLink({ path }: { path: string }) {
@@ -103,7 +118,7 @@ function LiveInvoices() {
           {invoices.map((inv) => (
             <TableRow key={inv.id}>
               <TableCell><a href={`#/pay/${inv.id}`} className="font-mono underline-offset-4 hover:underline">#{inv.id}</a></TableCell>
-              <TableCell className="font-mono">{inv.merchant_pkg ? inv.merchant_pkg.split("/").slice(-1)[0] : shortAddress(inv.merchant)}</TableCell>
+              <TableCell className="font-mono">{inv.merchant_pkg ? inv.merchant_pkg.replace(/\/v\d+$/, "").split("/").pop() : shortAddress(inv.merchant)}</TableCell>
               <TableCell className="max-w-[220px] truncate">{inv.memo || "—"}</TableCell>
               <TableCell className="text-right tabular-nums">{num(inv.sats)}</TableCell>
               <TableCell>
@@ -192,6 +207,55 @@ export function IntegratePage({ section }: { section?: string }) {
         <Alert>
           <AlertTitle>Hackathon software</AlertTitle>
           <AlertDescription>Unaudited, and running on test networks only.</AlertDescription>
+        </Alert>
+
+        <h2 id="offchain" className={H2}>From an app off chain, in any language</h2>
+        <p>
+          A web shop, a bot or a backend can use btcpay without writing a realm. Everything goes through Gno.land’s JSON-RPC at <Mono>{CONFIG.rpc}</Mono>.
+        </p>
+
+        <h3 className={H3}>Read an invoice</h3>
+        <p>
+          <Mono>abci_query</Mono> on the path <Mono>vm/qeval</Mono> runs a read-only expression, sent in base64. The reply’s <Mono>result.response.ResponseBase.Data</Mono> is base64 of <Mono>("&lt;the JSON, Go-quoted&gt;" string)</Mono>.
+        </p>
+        <Code code={READ} what="Command" />
+
+        <h3 className={H3}>Open an invoice</h3>
+        <p>
+          This one is a transaction: a call to <Mono>Open</Mono>, signed by an account holding a little GNOT (about 17M gas, plus a ~0.55 GNOT storage deposit). The signer becomes the merchant, so check <Mono>merchant</Mono> against your own address before you trust an invoice.
+        </p>
+        <ul className="flex list-disc flex-col gap-2 pl-5">
+          <li><strong>In the browser</strong>, an Adena wallet signs it: <Mono>adena.DoContract</Mono> with a <Mono>/vm.m_call</Mono> message.</li>
+          <li><strong>On a server</strong>, sign with the server’s own key: <Mono>gnokey</Mono> from any language, Go’s <Mono>gnoclient</Mono>, or TypeScript’s <Mono>@gnolang/gno-js-client</Mono>.</li>
+        </ul>
+        <Code code={OPEN_CLI} what="Command" />
+        <p>The new id is in the transaction’s result and in its <Mono>InvoiceOpened</Mono> event. Send the payer to the checkout page; the relay bot submits the proof once the payment confirms.</p>
+
+        <h3 className={H3}>Learn that it was paid</h3>
+        <p>btcpay emits two events, readable from each block’s <Mono>block_results</Mono> on the RPC or from a tx-indexer:</p>
+        <div className="min-w-0 overflow-x-auto rounded-lg border">
+          <Table className="text-[13px]">
+            <TableHeader>
+              <TableRow><TableHead>Event</TableHead><TableHead>Attributes</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {EVENTS.map(([name, attrs]) => (
+                <TableRow key={name}>
+                  <TableCell className="align-top font-mono">{name}</TableCell>
+                  <TableCell className="min-w-[200px] align-top font-mono whitespace-normal text-muted-foreground">{attrs}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <p>
+          Or simply poll <Mono>Status(id)</Mono>: Bitcoin makes a block every ten minutes, so once a minute is plenty. Expiry is not a transaction and has no event: an open invoice is expired once the relay tip passes <Mono>deadline</Mono> + 36.
+        </p>
+        <Alert>
+          <AlertTitle>When btcpay is the right tool</AlertTitle>
+          <AlertDescription>
+            If none of your logic lives on Gno.land, a Bitcoin payment processor is simpler. btcpay earns its place when something on chain (a name, a token, an NFT, GNOT in escrow) should change because bitcoin was paid, with no one trusted in between.
+          </AlertDescription>
         </Alert>
 
         <h2 id="api" className={H2}>API</h2>

@@ -8,8 +8,8 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 
 | | Path |
 |---|---|
-| Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay) |
-| Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames) (source: `gno/r/btcnames`) |
+| Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2) |
+| Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v2) (source: `gno/r/btcnames`) |
 | Checkout page | `https://vubui6667.github.io/realm-tap/#/pay/<invoice id>` |
 | This guide on the web, with live invoices | https://vubui6667.github.io/realm-tap/#/build |
 
@@ -18,7 +18,7 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 **1. Open an invoice from your realm.** Your realm becomes its merchant.
 
 ```go
-import "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay"
+import "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2"
 
 func Buy(cur realm, item string) uint64 {
 	// a Bitcoin address you control, the price in sats, a memo, confirmations wanted (1 to 6)
@@ -30,7 +30,7 @@ func Buy(cur realm, item string) uint64 {
 
 **2. Send the payer to the checkout page:** `https://vubui6667.github.io/realm-tap/#/pay/<id>`. It
 shows the QR code and the exact amount, watches the address, and lets anyone submit the proof.
-gnoweb also shows each invoice at `/r/…/testnet4/btcpay:<id>`.
+gnoweb also shows each invoice at `/r/…/testnet4/btcpay/v2:<id>`.
 
 **3. Act once it's paid.** No callback is needed: ask btcpay when your realm needs to know.
 
@@ -69,6 +69,59 @@ func Deliver(cur realm, id uint64) {
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are
   easy to tell apart.
 - Unaudited hackathon software on test networks.
+
+## From an app off chain, in any language
+
+A web shop, a bot or a backend can use btcpay without writing a realm. Everything goes through
+Gno.land's JSON-RPC (`https://rpc.onyx.testnets.gno.land:443` on Onyx).
+
+**Read an invoice.** `abci_query` on the path `vm/qeval` runs a read-only expression; `data` is the
+expression in base64. The reply's `result.response.ResponseBase.Data` is base64 of
+`("<the JSON, Go-quoted>" string)`.
+
+```bash
+EXPR='gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2.InvoiceJSON(1)'
+curl -s https://rpc.onyx.testnets.gno.land:443 -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"abci_query","params":{"path":"vm/qeval","data":"'"$(printf %s "$EXPR" | base64 | tr -d '\n')"'"}}'
+```
+
+`qevalJSON` in [`web/src/lib/gno.ts`](../web/src/lib/gno.ts) does the same in a dozen lines of
+TypeScript, unquoting included.
+
+**Open an invoice.** This one is a transaction: a `MsgCall` to `Open`, signed by an account with a
+little GNOT (about 17M gas, plus a ~0.55 GNOT storage deposit for the new invoice). The signer
+becomes the merchant, so check `merchant` against your own address before you trust an invoice.
+
+- In the browser, the payer's or the shop's Adena wallet signs it: `adena.DoContract` with a
+  `/vm.m_call` message (see `callSwap` in [`web/src/lib/adena.ts`](../web/src/lib/adena.ts)).
+- On a server, sign with the server's own key: `gnokey` from any language (the relay bot shells
+  out to it), Go's `gnoclient` package, or TypeScript's `@gnolang/gno-js-client`.
+
+```bash
+gnokey maketx call -pkgpath gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v2 -func Open \
+  -args tb1q… -args 5000 -args "order 42" -args 1 \
+  -gas-wanted 25000000 -gas-fee 25001ugnot -max-deposit 1000000ugnot \
+  -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 shop-key
+```
+
+The new id is in the transaction's result and in its `InvoiceOpened` event. Send the payer to
+the checkout page; the relay bot submits the proof once the payment confirms.
+
+**Learn that it was paid.** btcpay emits two events, readable from every block's
+`block_results` on the RPC or from a tx-indexer:
+
+| Event | Attributes |
+|---|---|
+| `InvoiceOpened` | `id`, `merchant`, `merchant_pkg`, `address`, `sats`, `after`, `deadline` |
+| `InvoicePaid` | `id`, `merchant`, `merchant_pkg`, `sats`, `tx`, `height` |
+
+Or simply poll `Status(id)`: Bitcoin makes a block every ten minutes, so once a minute is plenty.
+Expiry is not a transaction and has no event: an open invoice is expired once the relay tip passes
+`deadline` + 36.
+
+If none of your logic lives on Gno.land, a Bitcoin payment processor is the simpler tool. btcpay
+earns its place when something on chain (a name, a token, an NFT, GNOT in escrow) should change
+because bitcoin was paid, with no one trusted in between.
 
 ## API
 
