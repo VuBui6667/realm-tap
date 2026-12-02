@@ -1,46 +1,71 @@
-# Demo video script (about 3 minutes)
+# Demo video script (about 3½ minutes)
 
-Goal: show real Bitcoin (testnet4) payments acting on Gno.land with nothing trusted in between:
-one realm publishes a message, another releases GNOT. Record at 1080p; speed up the waits.
+Goal: show real Bitcoin (testnet4) payments acting on Gno.land with nothing trusted in between,
+then show how another builder plugs in. Three payments: a wall post, a GNOT-for-bitcoin swap, and
+a name bought through btcpay. Record at 1080p; time-lapse the waits.
 
 ## Before recording
 
-- **Gno side.** Two Adena accounts on Onyx, **Seller** and **Buyer**, each with a few GNOT from
-  https://faucet.gno.land (Onyx). Add the network in Adena if asked (chain id `onyx-1`,
-  RPC `https://rpc.onyx.testnets.gno.land:443`; the web app offers it on Connect).
-- **Bitcoin side.** A testnet4 wallet with about 50,000 tBTC sats from a testnet4 faucet, for
-  example Electrum started with `--testnet4`, or Sparrow on testnet4. The **seller** needs a
-  fresh receive address in a second wallet or account.
-- **Check the relays are current:** https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3
-  should show a tip checked within the last ~10 minutes. The bots run every 10 minutes on
-  GitHub Actions (Actions tab › Relay bots); "Run workflow" there forces a run.
-- Open in tabs: the front page above, https://vubui6667.github.io/realm-tap/ , the Actions tab.
-- Testnet4 blocks are irregular. Record the wall first (1 confirmation), then the swap
-  (2 confirmations counted by work, often 20–40 minutes). Time-lapse the waits.
+- **Gno side.** Two Adena accounts on Onyx, **Seller** and **Buyer**, each with a few GNOT. Add
+  the network in Adena if asked (chain id `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443`;
+  the web app offers it on Connect).
+- **Bitcoin side.** Sparrow (Tools › Restart in Testnet4, server: public mempool.space) or
+  Electrum `--testnet4`, with about 20,000 tBTC sats in the Buyer's wallet. The Seller needs a
+  receive address in a second wallet.
+- **Fees.** Use at least the fee the payment card suggests (mempool.space's half-hour rate, usually
+  1 sat/vB on testnet4). A 0.5 sat/vB payment can sit in the mempool for hours.
+- **Relays current:** the front page
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v3 shows a
+  tip checked in the last few minutes. The bot runs every 2 minutes on GitHub Actions (Actions ›
+  Relay bots); "Run workflow" starts it if the chain of runs ever stops.
+- **MCP (for the last part):** `cd mcp && npm install`, then
+  `claude mcp add btcpay -- node "$PWD/server.ts"`.
+- Tabs: the front page, https://vubui6667.github.io/realm-tap/ , the Actions tab, and
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v3 .
+- **Testnet4 is irregular.** Real blocks can be 20 to 60 minutes apart, with runs of easy blocks in
+  between. Start all three payments early, then record each part once its payment confirms.
 
 ## Shots
 
 | Time | Screen | Say |
 |---|---|---|
-| 0:00 | gnoweb: the `realmtap` front page | "Realm Tap taps other chains from Gno realms. This is a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
-| 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows real Bitcoin mainnet. Every header was checked inside the realm: it links to its parent, has exactly the difficulty Bitcoin requires, meets it, and follows the heaviest chain." |
-| 0:30 | gnoweb: `testnet4/btcwall/v3`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can accept bitcoin. Here's a wall: I post a message from gnoweb and ask to pay 1,337 sats." |
-| 0:45 | Bitcoin wallet: pay exactly 1,337 sats to the wall's address | "From any Bitcoin wallet. The exact amount ties the payment to my post." |
-| 0:55 | Web app › Wall, your post's card (time-lapse to "Confirmed") | "Gno doesn't trust a server about this: it waits for the payment to be in a block the relay verified." |
-| 1:05 | Actions log `published wall post #…`, then the message on the wall | "Anyone can submit the proof; the bot did. The realm parsed the Bitcoin transaction itself and published the message." |
-| 1:20 | Web app › Market, Seller: List GNOT, 5 GNOT for 5,000 sats, seller's tb1 address | "The same light client runs a GNOT-for-bitcoin market. The seller's GNOT is now locked in the realm." |
-| 1:35 | Buyer: Reserve | "The buyer reserves with a 1 GNOT deposit and gets an exact amount, unique to this reservation." Show the QR code and the payment window. |
-| 1:50 | Bitcoin wallet: pay exactly that amount | "Paid straight to the seller. No escrow on the Bitcoin side." |
-| 2:00 | Pay page, time-lapse of the window and "1 of 2 confirmations" | "On testnet4 anyone can mine free minimum-difficulty blocks, so the relay counts confirmations by proof-of-work, not by blocks." |
-| 2:20 | Actions log `claimed order #…`, the order page "Settled", Buyer's balance in Adena | "The bot submitted the proof; the realm checked amount, address, window and work, and released the GNOT. The buyer has GNOT, the seller has bitcoin." |
-| 2:40 | gnoweb: Source tab of `btcwall/v3`, the `Confirm` function | "Accepting bitcoin in your own realm is a few dozen lines: parse the transaction, check it, ask the relay." |
-| 2:50 | Front page, "What you are trusting" | "You trust Bitcoin's proof-of-work and code you can read. Hackathon software, test networks only, and Bitcoin is only the first tap." |
+| 0:00 | gnoweb: the `realmtap/v3` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
+| 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows real Bitcoin mainnet. Every header is checked in the realm: it links to its parent, carries the difficulty Bitcoin requires, meets it, and the heaviest chain wins." |
+| 0:30 | gnoweb: `testnet4/btcwall/v3`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can take bitcoin. This wall publishes a message once it's paid. I post from gnoweb and ask to pay 1,337 sats." |
+| 0:45 | Web app › Wall, your post's card: "About 12 blocks left · use at least 1 sat/vB"; pay from the wallet | "Any Bitcoin wallet. The exact amount ties the payment to my post. The window is counted in proof-of-work, so the free blocks anyone can mine on testnet don't run it out." |
+| 1:00 | Time-lapse to "Confirmed", Actions log `published wall post #…`, the message on the wall | "Gno waits for the payment to be in a block the relay verified. Anyone can submit the proof; the bot did, and the realm parsed the Bitcoin transaction itself." |
+| 1:15 | Web app › Market, Seller: List GNOT, 5 GNOT for 5,000 sats, seller's tb1 address | "The same light client runs a GNOT-for-bitcoin market. The seller's GNOT is locked in the realm." |
+| 1:30 | Buyer: Reserve; the order page with the QR code and the window of 12 blocks of work | "The buyer reserves with a 1 GNOT deposit and gets an amount unique to this reservation." |
+| 1:40 | Wallet: pay exactly that amount | "Paid straight to the seller. No escrow on the Bitcoin side." |
+| 1:50 | Time-lapse: "1 of 2 confirmations", then Actions log `claimed order #…`, the order "Settled", Buyer's balance in Adena | "Confirmations are counted by work too. Once there are two, the realm checks amount, address, window and work, and releases the GNOT. The buyer has GNOT, the seller has bitcoin." |
+| 2:10 | gnoweb: `btcnames/v3`, Register a name; then its invoice's **Pay** link opens the checkout page | "Now the part for builders. btcpay turns this into invoices any realm can open. This names realm is about a hundred lines and never touches a Bitcoin transaction: it opens an invoice and asks btcpay whether it's paid." |
+| 2:30 | Checkout page `#/pay/<id>`: pay, time-lapse to Paid; the name listed as owned on `btcnames/v3` | "A shared checkout page, the relay bot settles it, and the name is mine. No callback, no second step." |
+| 2:45 | Web app › Build: **Copy prompt**, paste into Claude with "My app: …" filled in | "To integrate, copy one prompt into your AI assistant. It has the live paths, the rules and working code for a realm, a web app or a backend." |
+| 3:00 | Claude Code with the MCP server: "Has invoice <id> been paid?" → `btcpay_payment_status` | "Or give your agent the MCP server: it can check invoices and payments and prepare new ones, and it never holds a key. There's a zero-dependency TypeScript SDK too." |
+| 3:15 | Front page, "What you are trusting" | "You trust Bitcoin's proof-of-work and code you can read. Hackathon software on test networks, and Bitcoin is only the first tap." |
+
+## Proof it already ran (2 December 2026)
+
+If the network stalls on recording day, show these real runs on testnet4 and Onyx:
+
+- **Wall post #1**, "gm from Bitcoin testnet4 🧡", paid with 1,282 sats in
+  [d4057919…](https://mempool.space/testnet4/tx/d4057919f94571d9fd9ef64d6023c34c7e74519a05129c0c483b6b0bc2bf8a67)
+  (block 164,377) and published by the relay bot:
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2
+- **Swap order #1**, 5 GNOT for 5,001 sats, paid in
+  [536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)
+  (block 164,377), settled after 2 confirmations of work:
+  https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3:1
+
+Those two ran on the earlier versions, whose windows were counted in blocks. A run of empty
+minimum-difficulty blocks nearly expired both that day, which is why windows are now counted by
+work (wall v3, swap v5, btcpay v3).
 
 ## If something stalls
 
-- **No new blocks for a while:** testnet4 sometimes pauses. Record the post or the
-  reservation, stop, and record the confirmation in a second session.
-- **Payment confirmed but not published or claimed after 10 minutes:** run the Relay bots
-  workflow by hand, or press **Publish my message** / **Claim GNOT for the buyer** in the web
-  app; anyone may submit the proof.
+- **No new blocks for a while:** testnet4 pauses sometimes. Record up to the payment, stop, and
+  record the confirmation later. Windows counted by work don't run out while the network is quiet.
+- **Confirmed but not published, claimed or settled after 10 minutes:** run the Relay bots
+  workflow by hand, or press **Publish my message**, **Claim GNOT for the buyer** or **Settle the
+  invoice** in the web app. Anyone may submit the proof.
 - **Last resort:** `scripts/e2e_local.py` replays a real mainnet payment on a local chain.
