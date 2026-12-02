@@ -18,7 +18,9 @@ permissions:
   contents: read
 
 env:
-  GNO_TAG: chain/mainnet # gnokey from this tag signs transactions Onyx accepts
+  # gnokey must match Onyx: head of gnolang/gno's chain/mainnet branch as of 2026-11-18 (the tag of
+  # the same name builds a gnokey whose transactions Onyx rejects with "tx decode error").
+  GNO_COMMIT: 83648210e6097ad730fc133ab9a50826ea237fa1
   NS: g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma
   KEY_NAME: orangetap-onyx
 
@@ -29,23 +31,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve the gno tag
-        id: gno
-        run: echo "sha=$(git ls-remote https://github.com/gnolang/gno "refs/tags/$GNO_TAG" | cut -f1)" >> "$GITHUB_OUTPUT"
-
       - name: Restore gnokey
         id: cache
         uses: actions/cache@v4
         with:
           path: ~/gnokey-bin
-          key: gnokey-${{ runner.os }}-${{ steps.gno.outputs.sha }}
+          key: gnokey-${{ runner.os }}-${{ env.GNO_COMMIT }}
 
       - name: Fetch gno source
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           git init -q "$RUNNER_TEMP/gno"
           cd "$RUNNER_TEMP/gno"
-          git fetch -q --depth 1 https://github.com/gnolang/gno "refs/tags/$GNO_TAG"
+          git fetch -q --depth 1 https://github.com/gnolang/gno "$GNO_COMMIT"
           git checkout -q FETCH_HEAD
 
       - name: Set up Go

@@ -168,8 +168,10 @@ Every 32nd block also deletes 32 old blocks (≈1 M gas each when batched), so t
 ≈17.5 M per block, ≈2.5 GNOT/day. Realms cannot be replaced, so the optimized relay lives at a
 new path: `REALM=btcrelay/v2 scripts/deploy_onyx.sh orangetap-onyx`.
 
-`bin/gnokey` must match the chain: build it from the `chain/mainnet` tag. A gnokey built
-from `chain/onyx` gets `tx decode error` from the current Onyx nodes.
+`bin/gnokey` must match the chain: build it from the `chain/mainnet` branch of gnolang/gno
+(commit `83648210e6097ad730fc133ab9a50826ea237fa1`, what `git clone --branch chain/mainnet`
+checks out). A gnokey built from `chain/onyx`, or from the `chain/mainnet` tag, gets
+`tx decode error` from the current Onyx nodes.
 
 ## Deploying to Onyx (testnet)
 
