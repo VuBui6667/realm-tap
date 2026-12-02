@@ -1,5 +1,5 @@
-import { ExternalLinkIcon, InfoIcon, SparklesIcon } from "lucide-react"
-import { useCallback, useEffect, useState } from "react"
+import { ExternalLinkIcon, InfoIcon, Move3dIcon, SparklesIcon } from "lucide-react"
+import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,34 @@ import { useWallet } from "@/hooks/use-wallet"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
 import { num, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalString } from "@/lib/gno"
+import { gnomeTraits, sampleTraits, type GnomeTraits } from "@/lib/gnome-traits"
 import type { Gnome, GnomesConfig, Invoice } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+// three.js loads only on this page.
+const Gnome3D = lazy(() => import("@/components/gnome-3d"))
+
+/** 3D snapshots of the gallery, rendered one by one with a single offscreen renderer. */
+function useSnapshots(gnomes: Gnome[]) {
+  const [shots, setShots] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const { snapshot } = await import("@/lib/gnome-scene")
+      for (const g of gnomes) {
+        if (!live) return
+        const t = await gnomeTraits(g.paid_tx, g.id)
+        const url = snapshot(t, 360)
+        if (live) setShots((s) => (s[g.id] ? s : { ...s, [g.id]: url }))
+        await new Promise((r) => setTimeout(r, 0)) // let the page breathe between renders
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [gnomes])
+  return shots
+}
 
 function useGnomes() {
   const { updatedAt } = useChain()
@@ -72,6 +99,14 @@ export function GnomesPage() {
   }
 
   const soldOut = !!config && config.minted + config.waiting >= config.max_supply
+  const shots = useSnapshots(gnomes)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [shown, setShown] = useState<GnomeTraits | null>(null)
+  const focus = gnomes.find((g) => g.id === selected) ?? gnomes[0]
+  useEffect(() => {
+    if (focus) gnomeTraits(focus.paid_tx, focus.id).then(setShown)
+    else sampleTraits("a gnome yet to be paid for").then(setShown)
+  }, [focus?.id, focus?.paid_tx])
 
   return (
     <div className="flex flex-col gap-8">
@@ -105,6 +140,40 @@ export function GnomesPage() {
         <Alert variant="destructive"><InfoIcon /><AlertDescription>Can’t read the gnomes realm: {error}</AlertDescription></Alert>
       )}
 
+      <section aria-label="Gnome in 3D" className="flex flex-wrap items-center gap-6">
+        <div className="relative aspect-square w-full max-w-[380px] overflow-hidden rounded-2xl border bg-muted">
+          {shown ? (
+            <Suspense fallback={<Skeleton className="absolute inset-0" />}>
+              <Gnome3D traits={shown} className="absolute inset-0" />
+            </Suspense>
+          ) : (
+            <Skeleton className="absolute inset-0" />
+          )}
+        </div>
+        <div className="flex min-w-[240px] flex-1 flex-col gap-2">
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Move3dIcon className="size-4" aria-hidden="true" />Drag to turn it</span>
+          {focus ? (
+            <>
+              <span className="text-xl font-semibold tracking-tight">Sats Gnome #{focus.id}</span>
+              <span className="text-[13px] text-muted-foreground">
+                Owned by <span className="font-mono">{account === focus.owner ? "you" : shortAddress(focus.owner)}</span>. Its hat, coat, beard, sky and what it carries all come from
+                Bitcoin transaction{" "}
+                <a href={`${explorerFor(network)}/tx/${focus.paid_tx}`} target="_blank" rel="noopener noreferrer" className="font-mono underline underline-offset-4">{short(focus.paid_tx, 6)}</a>.
+                The same gnome is drawn on chain as an SVG.
+              </span>
+              <ButtonLink href={`${gnowebUrl(CONFIG.gnomes)}:${focus.id}`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm" className="self-start">
+                On gnoweb <ExternalLinkIcon />
+              </ButtonLink>
+            </>
+          ) : (
+            <>
+              <span className="text-xl font-semibold tracking-tight">Your gnome could look like this</span>
+              <span className="text-[13px] text-muted-foreground">Every trait comes from the Bitcoin transaction that pays for it, so nobody knows what a gnome looks like until it’s paid.</span>
+            </>
+          )}
+        </div>
+      </section>
+
       <ol className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
         {[
           ["Mint", "You get a btcpay invoice for the exact amount."],
@@ -131,8 +200,18 @@ export function GnomesPage() {
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {gnomes.map((g) => (
               <li key={g.id}>
-                <Card className="gap-0 overflow-hidden py-0">
-                  <img src={svgSrc(g.svg)} alt={`Sats Gnome #${g.id}`} className="aspect-square w-full" />
+                <Card className={cn("gap-0 overflow-hidden py-0 transition-shadow", focus?.id === g.id && "ring-2 ring-brand")}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(g.id)
+                      window.scrollTo({ top: 0, behavior: "smooth" })
+                    }}
+                    aria-label={`Show Sats Gnome #${g.id} in 3D`}
+                    className="block"
+                  >
+                    <img src={shots[g.id] ?? svgSrc(g.svg)} alt={`Sats Gnome #${g.id}`} className="aspect-square w-full" />
+                  </button>
                   <div className="flex flex-col gap-0.5 px-3 py-2.5 text-[13px]">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-semibold">#{g.id}</span>
