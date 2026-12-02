@@ -1,0 +1,87 @@
+# Keeps both Bitcoin relays on Onyx at the tip and settles paid swaps, every 10 minutes.
+# The swap refuses reservations once the relay's tip is 3 hours old, so a few late or
+# skipped scheduled runs do no harm.
+name: Relay bots
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: relay-bots
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # gnokey must match Onyx: head of gnolang/gno's chain/mainnet branch as of 2026-11-18 (the tag of
+  # the same name builds a gnokey whose transactions Onyx rejects with "tx decode error").
+  GNO_COMMIT: 83648210e6097ad730fc133ab9a50826ea237fa1
+  NS: g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma
+  KEY_NAME: orangetap-onyx
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore gnokey
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/gnokey-bin
+          key: gnokey-${{ runner.os }}-${{ env.GNO_COMMIT }}
+
+      - name: Fetch gno source
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/gno"
+          cd "$RUNNER_TEMP/gno"
+          git fetch -q --depth 1 https://github.com/gnolang/gno "$GNO_COMMIT"
+          git checkout -q FETCH_HEAD
+
+      - name: Set up Go
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ runner.temp }}/gno/go.mod
+          cache: false
+
+      - name: Build gnokey
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP/gno"
+          go build -o ~/gnokey-bin/gnokey ./gno.land/cmd/gnokey
+
+      - name: Import the relay key
+        env:
+          ARMOR: ${{ secrets.RELAY_KEY_ARMOR }}
+          PASSPHRASE: ${{ secrets.RELAY_KEY_PASSPHRASE }}
+        run: |
+          umask 077
+          printf '%s\n' "$ARMOR" > "$RUNNER_TEMP/key.armor"
+          # armor passphrase, then an empty password for the job's own keybase (twice)
+          printf '%s\n\n\n' "$PASSPHRASE" | ~/gnokey-bin/gnokey import -home "$RUNNER_TEMP/gnohome" \
+            -insecure-password-stdin -armor-path "$RUNNER_TEMP/key.armor" -name "$KEY_NAME" > /dev/null
+          rm -f "$RUNNER_TEMP/key.armor"
+
+      # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
+      - name: testnet4 relay, and settle paid swaps
+        run: >
+          python3 -I scripts/relay_bot.py --once --network testnet4
+          --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS"
+          --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v3"
+
+      - name: mainnet relay
+        run: >
+          python3 -I scripts/relay_bot.py --once --network mainnet
+          --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS"
+          --pkgpath "gno.land/r/$NS/btcrelay/v2"
+
+      - name: Forget the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/gnohome" "$RUNNER_TEMP/key.armor"
