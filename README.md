@@ -21,7 +21,7 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| Web app | `web/` (React + shadcn/ui, builds to a static site; see [Run the web app](#run-the-web-app)) |
+| Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`; the testnet4 bot also settles
 swaps automatically. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
@@ -138,6 +138,8 @@ initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, henc
 `testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths.
 
 ## Run the web app
+
+Live at https://vubui6667.github.io/realm-tap/ (GitHub Pages, served from the `gh-pages` branch). To run it locally:
 
 ```bash
 cd web && npm install

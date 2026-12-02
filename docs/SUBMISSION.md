@@ -10,6 +10,7 @@ client written in Gno verifies Bitcoin's proof-of-work inside a realm.
 
 **Links**
 - GitHub: https://github.com/VuBui6667/realm-tap
+- Web app: https://vubui6667.github.io/realm-tap/
 - Demo video: <video URL>
 - Live swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3
 - Live relay (Bitcoin mainnet, real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
@@ -28,7 +29,7 @@ a peer-to-peer GNOT ↔ BTC market.
    Bitcoin mainnet and testnet4, kept at the tip by an open-source bot.
 3. `btcswap` (realm) is the market. A seller locks GNOT and names a Bitcoin address; a buyer
    reserves and pays an exact, reservation-unique amount from any wallet; after 6 confirmations
-   anyone submits the transaction and its Merkle proof, the realm verifies it against the relay
+   (2 on testnet4, counted by work) anyone submits the transaction and its Merkle proof, the realm verifies it against the relay
    and releases the GNOT to the buyer. Deadlines are Bitcoin block heights.
 4. `btcinvoice` shows that any realm can accept bitcoin in a few lines.
 
