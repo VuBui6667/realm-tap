@@ -1,4 +1,4 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, ListIcon, MessageSquareTextIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, ListIcon, MessageSquareTextIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
@@ -16,6 +16,7 @@ const NAV = [
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
   { page: "how", href: "#/how", label: "How it works", icon: BookOpenIcon },
+  { page: "build", href: "#/build", label: "Build with it", icon: CodeIcon },
 ] as const
 
 /** Current page for navigation; an order page belongs to My orders. */
@@ -37,7 +38,7 @@ export function AppHeader({ route }: { route: Route }) {
           <Mark />
           <span className="text-[15px] font-semibold tracking-tight">Realm Tap</span>
         </a>
-        <nav aria-label="Main" className="hidden gap-1 md:flex">
+        <nav aria-label="Main" className="hidden gap-1 lg:flex">
           {NAV.map((item) => {
             const current = section(route) === item.page
             return (
@@ -74,12 +75,12 @@ export function AppHeader({ route }: { route: Route }) {
   )
 }
 
-/** Phone navigation, pinned to the bottom of the screen below md. */
+/** Phone and tablet navigation, pinned to the bottom of the screen below lg. */
 export function TabBar({ route }: { route: Route }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
     >
       {NAV.map((item) => {
         const current = section(route) === item.page
@@ -95,7 +96,7 @@ export function TabBar({ route }: { route: Route }) {
             )}
           >
             <Icon className="size-5" aria-hidden="true" />
-            {item.label === "How it works" ? "Learn" : item.label === "My orders" ? "Orders" : item.label}
+            {item.label === "How it works" ? "Learn" : item.label === "My orders" ? "Orders" : item.label === "Build with it" ? "Build" : item.label}
           </a>
         )
       })}

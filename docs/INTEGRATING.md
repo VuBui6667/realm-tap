@@ -11,6 +11,7 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 | Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay) |
 | Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames) (source: `gno/r/btcnames`) |
 | Checkout page | `https://vubui6667.github.io/realm-tap/#/pay/<invoice id>` |
+| This guide on the web, with live invoices | https://vubui6667.github.io/realm-tap/#/build |
 
 ## Three steps
 

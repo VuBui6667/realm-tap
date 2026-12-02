@@ -6,6 +6,7 @@ import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
 import { CONFIG, gnowebUrl } from "@/lib/config"
 import { HowPage } from "@/pages/how"
+import { IntegratePage } from "@/pages/integrate"
 import { MarketPage } from "@/pages/market"
 import { OrderPage } from "@/pages/order"
 import { OrdersPage } from "@/pages/orders"
@@ -25,6 +26,8 @@ function Page({ route }: { route: Route }) {
       return <WallPage />
     case "pay":
       return <PayPage id={route.id} />
+    case "build":
+      return <IntegratePage section={route.section} />
     case "how":
       return <HowPage section={route.section} />
     default:
@@ -51,10 +54,10 @@ function Shell() {
     <div className="flex min-h-svh flex-col">
       <AppHeader route={route} />
       <ErrorBanner />
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-8 pb-28 sm:px-6 md:pb-14">
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-8 pb-28 sm:px-6 lg:pb-14">
         <Page route={route} />
       </main>
-      <footer className="hidden border-t md:block">
+      <footer className="hidden border-t lg:block">
         <div className="mx-auto flex max-w-[1280px] flex-wrap gap-x-6 gap-y-2 px-6 py-4 text-xs text-muted-foreground">
           <a href={gnowebUrl(CONFIG.swap)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-foreground">
             {CONFIG.swap.replace(/g1[a-z0-9]{38}/, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`)}
