@@ -15,18 +15,22 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
 ## Live on Gno.land Onyx (testnet)
 
+Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap)**, a front page with live numbers from every realm below.
+
 | What | Link |
 |---|---|
+| Front page | [`realmtap`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap) |
 | Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v3`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v3) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
-| Bitcoin wall, **testnet4** (pay sats, post a message) | [`testnet4/btcwall`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall) |
+| Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v2) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
 | Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 10 minutes on
 GitHub Actions (`.github/workflows/relay.yml`); the testnet4 run also settles paid swaps and publishes paid wall posts. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
-fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name.)
+fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the project's earlier name;
+`testnet4/btcwall` is the wall before its gnoweb form.)
 
 ## How it works
 
@@ -85,7 +89,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall` — 31 tests;
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap` — 32 tests;
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `python3 scripts/test_relay_bot.py` — 10 tests for the bot.
 
@@ -110,6 +114,7 @@ gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/te
 gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
 gno/r/btcwall/           Bitcoin wall: a second realm that takes bitcoin
+gno/r/realmtap/          front page on gnoweb (reads the other realms)
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
@@ -122,7 +127,7 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap
 ```
 
 Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from
@@ -133,14 +138,15 @@ Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648
 ```bash
 gnokey add mykey                                   # fund it at https://faucet.gno.land (Onyx)
 NETWORK=testnet4 SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v3 \
-  WALL=testnet4/btcwall GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall first
+  WALL=testnet4/btcwall/v2 HUB=realmtap GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey   # set PayTo in btcwall first
 python3 scripts/relay_bot.py --network testnet4 --key mykey \
   --pkgpath gno.land/r/<g1addr>/testnet4/btcrelay/v2 --swap gno.land/r/<g1addr>/testnet4/btcswap/v3
 ```
 
 Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GNOT refundable,
 initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, hence
-`testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths.
+`testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths. A new package
+shows "Not Yet Enabled" on gnoweb until Onyx's package approver enables it, which took about a minute.
 
 ## Run the web app
 

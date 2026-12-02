@@ -50,9 +50,22 @@ func TestWallPaidByRealBitcoinTx(cur realm, t *testing.T) {
 	})
 
 	page := Render("")
-	if !strings.Contains(page, `gm from \*bitcoin\* \[link\]\(x\)`) || strings.Contains(page, "second") {
+	if !strings.Contains(page, `gm from \*bitcoin\* \[link\]\(x\)`) || strings.Contains(page, "> second") {
 		t.Fatalf("unexpected wall:\n%s", page)
 	}
+	for _, want := range []string{`<gno-form exec="Post">`, "| #2 | **" + commas(pay.sats) + " sats** |", "/r/realmtap/btcrelay", "### 1\npaid messages"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("wall page lacks %q:\n%s", want, page)
+		}
+	}
+	recent := Recent(5)
+	uassert.Equal(t, 1, len(recent))
+	uassert.Equal(t, id, recent[0].ID)
+	n, paid := Stats()
+	uassert.Equal(t, uint64(2), n)
+	uassert.Equal(t, uint64(1), paid)
+	uassert.Equal(t, "1,234,567", commas(1234567))
+	uassert.Equal(t, "999", commas(999))
 	uassert.True(t, strings.Contains(PostsJSON("paid", 10), `"id":1,`))
 	uassert.True(t, strings.Contains(PostsJSON("paid", 10), `"height":977780`))
 	uassert.True(t, strings.Contains(PostsJSON("pending", 10), `"id":2,`))

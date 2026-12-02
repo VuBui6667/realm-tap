@@ -172,6 +172,21 @@ func Confirm(_ realm, id uint64, rawTxHex string, height uint64, proofHex string
 // Address is where payments go.
 func Address() string { return payTo }
 
+// Stats returns how many posts were made and how many were paid.
+func Stats() (posts, paid uint64) { return count, paidCount }
+
+// Recent returns up to max paid notes, newest first.
+func Recent(max int) []Note {
+	out := []Note{}
+	posts.ReverseIterate("", "", func(_ string, v any) bool {
+		if p := v.(*Note); p.PaidTx != "" {
+			out = append(out, *p)
+		}
+		return len(out) >= max
+	})
+	return out
+}
+
 // PostsJSON returns up to max posts, newest first. status is "paid",
 // "pending" (still waiting, window or grace not over) or "" for all.
 func PostsJSON(status string, max int) string {
