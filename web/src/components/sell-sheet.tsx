@@ -53,7 +53,17 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 sm:max-w-md">
+      <SheetContent
+        className="w-full gap-0 sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          // The sheet opens from a link (#/sell), not a Radix trigger: hand focus back to the Sell button on the page.
+          const opener = document.querySelector<HTMLElement>('main a[href="#/sell"]')
+          if (opener) {
+            event.preventDefault()
+            opener.focus()
+          }
+        }}
+      >
         <form onSubmit={submit} className="flex h-full flex-col" noValidate>
           <SheetHeader className="border-b p-6">
             <SheetTitle className="text-lg">List GNOT for sale</SheetTitle>
@@ -100,19 +110,19 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <Separator />
             <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 text-[13px] tabular-nums">
               <dt className="text-muted-foreground">Locked now</dt>
-              <dd className="text-right">{ugnot > 0 ? `${gnot(ugnot)} GNOT` : "—"}</dd>
+              <dd className="text-right">{!errors.amount ? `${gnot(ugnot)} GNOT` : "—"}</dd>
               <dt className="text-muted-foreground">Buyer’s deposit</dt>
-              <dd className="text-right">{gnot(deposit)} GNOT, yours if they don’t pay</dd>
+              <dd className="text-right">{!errors.amount ? `${gnot(deposit)} GNOT, yours if they don’t pay` : "—"}</dd>
               <dt className="text-muted-foreground">You receive</dt>
-              <dd className="text-right font-medium">{sats > 0 ? `${num(sats)} sats or a few more` : "—"}</dd>
+              <dd className="text-right font-medium">{!errors.price ? `${num(sats)} sats or a few more` : "—"}</dd>
             </dl>
           </div>
-          <SheetFooter className="flex-row gap-2 border-t p-6">
+          <SheetFooter className="flex-row gap-2 border-t px-4 py-6 sm:px-6">
             <SheetClose asChild>
-              <Button type="button" variant="outline" size="lg" className="flex-1">Cancel</Button>
+              <Button type="button" variant="outline" size="lg" className="min-w-0 flex-1">Cancel</Button>
             </SheetClose>
-            <Button type="submit" size="lg" className="flex-[2]" disabled={!!busy}>
-              {busy?.startsWith("List") ? "Waiting for Adena…" : `Lock ${ugnot > 0 ? gnot(ugnot) : ""} GNOT and list`}
+            <Button type="submit" size="lg" className="min-w-0 flex-[2]" disabled={!!busy}>
+              {busy?.startsWith("List") ? "Waiting for Adena…" : !errors.amount ? `Lock ${gnot(ugnot)} GNOT and list` : "Lock GNOT and list"}
             </Button>
           </SheetFooter>
         </form>

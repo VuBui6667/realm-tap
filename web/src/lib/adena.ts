@@ -22,10 +22,11 @@ declare global {
 const ok = (r?: AdenaResult) => !!r && (r.status === "success" || r.type === "ALREADY_CONNECTED")
 
 export class WalletError extends Error {}
+export class WalletMissing extends WalletError {}
 
 export async function connectAdena(): Promise<string> {
   const adena = window.adena
-  if (!adena) throw new WalletError("Adena wallet not found. Install it from adena.app, then reload this page.")
+  if (!adena) throw new WalletMissing("Adena wallet not found. Install it from adena.app, then reload this page.")
   const established = await adena.AddEstablish("Realm Tap")
   if (!ok(established)) throw new WalletError(`Adena did not connect: ${established?.message ?? "request declined"}`)
   // Make sure Adena knows this chain; DoContract's networkInfo then pins each call to it.

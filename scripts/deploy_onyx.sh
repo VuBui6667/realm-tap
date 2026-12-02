@@ -12,7 +12,7 @@
 #   REALM=btcrelay        relay path under gno.land/r/<addr>/
 #   SWAP=                 swap realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   WALL=                 Bitcoin wall realm path under gno.land/r/<addr>/ (not deployed when empty)
-#   HUB=                  front-page realm path under gno.land/r/<addr>/ (needs SWAP and WALL; not deployed when empty)
+#   HUB=                  front-page realm path under gno.land/r/<addr>/ (needs SWAP, WALL, PAY, NAMES and GNOMES; not deployed when empty)
 #   PAY=                  btcpay invoices realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   NAMES=                btcnames example realm path under gno.land/r/<addr>/ (needs PAY; not deployed when empty)
 #   GNOMES=               btcgnomes (Sats Gnomes NFT) example realm path under gno.land/r/<addr>/ (needs PAY)
@@ -134,9 +134,6 @@ fi
 if [ -n "$W_PATH" ]; then
   exists "$W_PATH" && echo "== $W_PATH already deployed" || { deploy "$BUILD/btcwall" "$W_PATH"; sleep 6; }
 fi
-if [ -n "$H_PATH" ]; then
-  exists "$H_PATH" && echo "== $H_PATH already deployed" || { deploy "$BUILD/realmtap" "$H_PATH"; sleep 6; }
-fi
 if [ -n "$PAY_PATH" ]; then
   exists "$PAY_PATH" && echo "== $PAY_PATH already deployed" || { deploy "$BUILD/btcpay" "$PAY_PATH"; sleep 6; }
 fi
@@ -144,7 +141,11 @@ if [ -n "$N_PATH" ]; then
   exists "$N_PATH" && echo "== $N_PATH already deployed" || { deploy "$BUILD/btcnames" "$N_PATH"; sleep 6; }
 fi
 if [ -n "$G_PATH" ]; then
-  exists "$G_PATH" && echo "== $G_PATH already deployed" || deploy "$BUILD/btcgnomes" "$G_PATH"
+  exists "$G_PATH" && echo "== $G_PATH already deployed" || { deploy "$BUILD/btcgnomes" "$G_PATH"; sleep 6; }
+fi
+# The front page reads every realm above, so it goes last.
+if [ -n "$H_PATH" ]; then
+  exists "$H_PATH" && echo "== $H_PATH already deployed" || { deploy "$BUILD/realmtap" "$H_PATH"; sleep 6; }
 fi
 echo "Done. Relay: https://onyx.testnets.gno.land/r/$ADDR/${REALM:-btcrelay}"
 [ -n "$S_PATH" ] && echo "      Swap:  https://onyx.testnets.gno.land/r/$ADDR/$SWAP"

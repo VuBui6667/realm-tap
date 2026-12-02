@@ -33,6 +33,13 @@ export function MarketPage({ sell }: { sell: boolean }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <p className="max-w-[820px] text-[15px] text-muted-foreground">
+        <span className="font-medium text-foreground">Realm Tap checks Bitcoin’s proof-of-work on Gno.land</span>, so a realm can take real
+        bitcoin with no bridge and no custodian. Trade GNOT for bitcoin here, mint a{" "}
+        <a href="#/gnomes" className="font-medium text-foreground underline underline-offset-4">Sats Gnome</a>, post on the{" "}
+        <a href="#/wall" className="font-medium text-foreground underline underline-offset-4">wall</a>, or{" "}
+        <a href="#/build" className="font-medium text-foreground underline underline-offset-4">take bitcoin in your own realm</a>.
+      </p>
       <section aria-labelledby="chain-h" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -71,7 +78,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                 {loading && !orders.length ? (
                   <div className="flex flex-col gap-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
                 ) : shownOpen.length === 0 ? (
-                  <Empty>{filter ? "No open order from that seller." : "No open orders right now. List GNOT to start the book."}</Empty>
+                  <Empty action={false}>{filter ? "No open order from that seller." : "No open orders right now. Use Sell GNOT to start the book."}</Empty>
                 ) : (
                   <>
                     <Table className="hidden tabular-nums md:table">

@@ -107,7 +107,7 @@ export function WallPage() {
           {config && <Composer config={config} taken={new Set(pending.map((p) => p.sats))} onPosted={reload} />}
           {config && (
             <p className="px-1 text-xs text-muted-foreground">
-              {pending.length} waiting for payment · payments go to <span className="font-mono">{shortAddress(config.address)}</span> · {config.confirmations} confirmation, counted by work
+              <span className="whitespace-nowrap">{pending.length} waiting for payment</span> · <span className="whitespace-nowrap">payments go to <span className="font-mono">{shortAddress(config.address)}</span></span> · <span className="whitespace-nowrap">{config.confirmations} {config.confirmations === 1 ? "confirmation" : "confirmations"}, counted by work</span>
             </p>
           )}
         </aside>
@@ -172,7 +172,7 @@ function Composer({ config, taken, onPosted }: { config: WallConfig; taken: Set<
           <div className="flex flex-col gap-2">
             <Label htmlFor="wall-msg">Message</Label>
             <Textarea id="wall-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3}
-              aria-invalid={touched && !!errors.message} aria-describedby="wall-msg-help" placeholder="gm from Bitcoin" />
+              aria-invalid={touched && !!errors.message} aria-describedby="wall-msg-help" placeholder="Write your message…" />
             <span id="wall-msg-help" className={cn("text-xs tabular-nums", touched && errors.message ? "text-destructive" : "text-muted-foreground")}>
               {touched && errors.message ? errors.message : `${length} / ${config.max_message} characters, shown as plain text`}
             </span>
@@ -185,7 +185,7 @@ function Composer({ config, taken, onPosted }: { config: WallConfig; taken: Set<
               <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted-foreground">sats</span>
             </div>
             <span id="wall-sats-help" className={cn("text-xs", touched && errors.sats ? "text-destructive" : "text-muted-foreground")}>
-              {touched && errors.sats ? errors.sats : `From ${num(config.min_sats)} sats. Each waiting post needs its own amount, so your payment can only match yours.`}
+              {touched && errors.sats ? errors.sats : `A free amount, picked for you; change it if you like (from ${num(config.min_sats)} sats). Each waiting post needs its own amount, so your payment can only match yours.`}
             </span>
           </div>
         </CardContent>

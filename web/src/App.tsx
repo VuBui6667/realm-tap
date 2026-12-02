@@ -1,3 +1,5 @@
+import { useEffect } from "react"
+import { ButtonLink } from "@/components/ui/button-link"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AppHeader, TabBar } from "@/components/app-header"
@@ -33,8 +35,51 @@ function Page({ route }: { route: Route }) {
       return <IntegratePage section={route.section} />
     case "how":
       return <HowPage section={route.section} />
+    case "notfound":
+      return <NotFound path={route.path} />
     default:
       return <MarketPage sell={route.sell} />
+  }
+}
+
+function NotFound({ path }: { path: string }) {
+  return (
+    <div className="mx-auto flex max-w-[640px] flex-col items-start gap-3 py-12">
+      <h1 className="text-2xl font-semibold tracking-tight">There is no page here</h1>
+      <p className="text-muted-foreground">
+        Nothing lives at <code className="font-mono text-foreground break-all">#/{path}</code>. Check the link you were given.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink href="#/" variant="outline">Market</ButtonLink>
+        <ButtonLink href="#/gnomes" variant="outline">Sats Gnomes</ButtonLink>
+        <ButtonLink href="#/build" variant="outline">Build with it</ButtonLink>
+      </div>
+    </div>
+  )
+}
+
+const TITLES: Record<Route["page"], string> = {
+  market: "Market",
+  order: "Order",
+  orders: "My activity",
+  relay: "Relay",
+  how: "How it works",
+  wall: "Bitcoin wall",
+  pay: "Bitcoin payment",
+  build: "Build with it",
+  gnomes: "Sats Gnomes",
+  notfound: "Not found",
+}
+
+/** The realm a page reads, shown in the footer. */
+function footerRealm(route: Route) {
+  switch (route.page) {
+    case "wall": return CONFIG.wall
+    case "gnomes": return CONFIG.gnomes
+    case "relay": return CONFIG.relay
+    case "pay":
+    case "build": return CONFIG.btcpay
+    default: return CONFIG.swap
   }
 }
 
@@ -53,6 +98,11 @@ function ErrorBanner() {
 
 function Shell() {
   const route = useRoute()
+  const id = route.page === "order" || route.page === "pay" ? ` ${route.id}` : ""
+  useEffect(() => {
+    document.title = `${TITLES[route.page]}${id} · Realm Tap`
+  }, [route.page, id])
+  const realm = footerRealm(route)
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader route={route} />
@@ -62,8 +112,8 @@ function Shell() {
       </main>
       <footer className="hidden border-t lg:block">
         <div className="mx-auto flex max-w-[1280px] flex-wrap gap-x-6 gap-y-2 px-6 py-4 text-xs text-muted-foreground">
-          <a href={gnowebUrl(CONFIG.swap)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-foreground">
-            {CONFIG.swap.replace(/g1[a-z0-9]{38}/, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`)}
+          <a href={gnowebUrl(realm)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-foreground">
+            {realm.replace(/g1[a-z0-9]{38}/, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`)}
           </a>
           <a href={gnowebUrl(CONFIG.home)} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
             Realm Tap on gnoweb
@@ -82,7 +132,7 @@ export default function App() {
       <WalletProvider>
         <TooltipProvider>
           <Shell />
-          <Toaster position="top-center" />
+          <Toaster position="top-center" offset={{ top: 68 }} mobileOffset={{ top: 64 }} />
         </TooltipProvider>
       </WalletProvider>
     </ChainProvider>

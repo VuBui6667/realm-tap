@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"gno.land/p/nt/grc721/v0"
+
+	"gno.land/r/realmtap/btcpay"
 )
 
 const payPage = "https://vubui6667.github.io/realm-tap/#/pay/"
@@ -62,13 +64,53 @@ func renderGnome(tid string) string {
 	o := v.(*Order)
 	owner, _ := teller.OwnerOf(grc721.TokenID(tid))
 	inv := strconv.FormatUint(o.Invoice, 10)
-	return "# Sats Gnome #" + tid + "\n\n![Gnome #" + tid + "](" + imageURI(tid, o.PaidTx) + ")\n\n" +
-		"| | |\n|---|---|\n" +
-		"| Owner | `" + owner.String() + "` |\n" +
-		"| Paid by | Bitcoin transaction `" + o.PaidTx + "` |\n" +
-		"| Invoice | [#" + inv + "](" + link("gno.land/r/realmtap/btcpay") + ":" + inv + ") |\n" +
-		"| Token | `" + token.ID() + "` / " + tid + " |\n\n" +
-		"[All gnomes](" + link("gno.land/r/realmtap/btcgnomes") + ")\n"
+	tx := "[" + o.PaidTx[:8] + "…" + o.PaidTx[len(o.PaidTx)-6:] + "](" + explorer() + "/tx/" + o.PaidTx + ")"
+	paid := "Bitcoin transaction " + tx
+	if btcpay.IsPaid(o.Invoice) {
+		in := btcpay.Get(o.Invoice)
+		paid = commas(in.Sats) + " sats in Bitcoin block " + commas(in.PaidHeight) + ", transaction " + tx
+	}
+	var b strings.Builder
+	b.WriteString("# Sats Gnome #" + tid + "\n\n![Gnome #" + tid + "](" + imageURI(tid, o.PaidTx) + ")\n\n")
+	b.WriteString("- **Owner:** `" + owner.String() + "`\n")
+	b.WriteString("- **Paid with:** " + paid + "\n")
+	b.WriteString("- **Invoice:** [btcpay #" + inv + "](" + link("gno.land/r/realmtap/btcpay") + ":" + inv + ")\n")
+	b.WriteString("- **Token:** " + Symbol() + " #" + tid + ", GRC-721 in this realm\n\n")
+	b.WriteString("Its sky, hat, coat, beard, eyes and what it carries are read from sha256 of the paying transaction and the " +
+		"token id, so the same payment always draws the same gnome.\n\n")
+	if isCarried(o.Invoice) {
+		b.WriteString("> [!NOTE] Carried over\n> This gnome was first minted by the collection's first version, which drew " +
+			"simpler art, and was minted here again for the same payment. That is why the invoice names the first version " +
+			"as its merchant. Earlier versions are retired; this realm is the collection.\n\n")
+	}
+	b.WriteString("[All gnomes](" + link("gno.land/r/realmtap/btcgnomes") + ")\n")
+	return b.String()
+}
+
+func isCarried(invoice uint64) bool {
+	for _, c := range carried {
+		if c.Invoice == invoice {
+			return true
+		}
+	}
+	return false
+}
+
+// explorer follows the network of the collection's address.
+func explorer() string {
+	if strings.HasPrefix(payTo, "bc1") {
+		return "https://mempool.space"
+	}
+	return "https://mempool.space/testnet4"
+}
+
+// commas formats 1234567 as 1,234,567.
+func commas(v uint64) string {
+	s := strconv.FormatUint(v, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 func link(pkgPath string) string { return strings.TrimPrefix(pkgPath, "gno.land") }

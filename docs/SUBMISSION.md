@@ -10,12 +10,12 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 
 **Links**
 - GitHub: https://github.com/VuBui6667/realm-tap
-- Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v4
+- Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v5
 - Web app: https://vubui6667.github.io/realm-tap/
 - Demo video: <video URL>
 - For builders (guide, AI prompt, SDK, MCP): https://vubui6667.github.io/realm-tap/#/build
 - btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
-- Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v2
+- Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v3
 - Example integration, names paid in bitcoin: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4
 - Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6
 - Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4
