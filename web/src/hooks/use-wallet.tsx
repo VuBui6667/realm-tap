@@ -1,26 +1,58 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import { callSwap, connectAdena } from "@/lib/adena"
+import { callSwap, connectAdena, onAccountChange, silentAccount } from "@/lib/adena"
 import { useChain } from "@/hooks/use-chain"
 
 type WalletState = {
   account: string | null
   busy: string | null
   connect: () => Promise<string | null>
-  /** Signs a swap call with Adena; returns true when the chain accepted it. */
+  disconnect: () => void
+  /** Signs a realm call with Adena; returns true when the chain accepted it. */
   call: (label: string, func: string, args: (string | number)[], sendUgnot?: number, pkgPath?: string) => Promise<boolean>
 }
 
 const WalletContext = createContext<WalletState | null>(null)
+
+// Remembers that this browser connected Adena, so a reload reconnects without a prompt.
+const REMEMBER = "realmtap.wallet"
+const remembered = () => {
+  try {
+    return localStorage.getItem(REMEMBER) === "adena"
+  } catch {
+    return false
+  }
+}
+const remember = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(REMEMBER, "adena")
+    else localStorage.removeItem(REMEMBER)
+  } catch {
+    // private mode: just don't remember
+  }
+}
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const { refresh } = useChain()
   const [account, setAccount] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
+  // Reconnect silently on load, and follow account switches made in Adena.
+  useEffect(() => {
+    let live = true
+    if (remembered()) silentAccount().then((a) => live && a && setAccount(a))
+    onAccountChange((a) => {
+      if (live && remembered()) setAccount(a)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
   const connect = useCallback(async () => {
     try {
       const address = await connectAdena()
+      remember(true)
       setAccount(address)
       return address
     } catch (error) {
@@ -29,10 +61,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const disconnect = useCallback(() => {
+    remember(false)
+    setAccount(null)
+  }, [])
+
   const call = useCallback(
     async (label: string, func: string, args: (string | number)[], sendUgnot = 0, pkgPath?: string) => {
-      const caller = account ?? (await connect())
+      // Ask Adena for the current account each time: the user may have switched or locked it.
+      const caller = (remembered() ? await silentAccount() : null) ?? account ?? (await connect())
       if (!caller) return false
+      if (caller !== account) setAccount(caller)
       setBusy(label)
       try {
         await callSwap(caller, func, args, sendUgnot, pkgPath)
@@ -49,7 +88,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [account, connect, refresh],
   )
 
-  const value = useMemo(() => ({ account, busy, connect, call }), [account, busy, connect, call])
+  const value = useMemo(() => ({ account, busy, connect, disconnect, call }), [account, busy, connect, disconnect, call])
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>
 }
 

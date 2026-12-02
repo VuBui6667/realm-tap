@@ -9,6 +9,8 @@ type Adena = {
   AddNetwork(network: { chainId: string; chainName: string; rpcUrl: string }): Promise<AdenaResult>
   GetAccount(): Promise<AdenaResult<{ address: string }>>
   DoContract(tx: unknown, options?: unknown): Promise<AdenaResult>
+  /** Adena calls back with the new address ("" when locked or disconnected). */
+  On?(event: "changedAccount" | "changedNetwork", callback: (value: string) => void): void
 }
 
 declare global {
@@ -35,6 +37,26 @@ export async function connectAdena(): Promise<string> {
   const account = await adena.GetAccount()
   if (!ok(account) || !account.data?.address) throw new WalletError("Adena did not share an account.")
   return account.data.address
+}
+
+/** Adena injects window.adena shortly after the page loads; wait a little for it. */
+async function waitForAdena(ms = 2000): Promise<Adena | undefined> {
+  for (let t = 0; !window.adena && t < ms; t += 100) await new Promise((r) => setTimeout(r, 100))
+  return window.adena
+}
+
+/** The connected account without any prompt, if this site was connected before; else null. */
+export async function silentAccount(): Promise<string | null> {
+  const adena = await waitForAdena()
+  if (!adena) return null
+  const account = await adena.GetAccount().catch(() => undefined)
+  return ok(account) && account?.data?.address ? account.data.address : null
+}
+
+/** Follows the account selected in Adena. */
+export async function onAccountChange(callback: (address: string | null) => void) {
+  const adena = await waitForAdena()
+  adena?.On?.("changedAccount", (address) => callback(address || null))
 }
 
 /** Calls a function of the swap realm (or another realm), optionally attaching ugnot. */
