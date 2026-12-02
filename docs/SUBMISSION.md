@@ -15,7 +15,7 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 - Demo video: <video URL>
 - For builders (guide, AI prompt, SDK, MCP): https://vubui6667.github.io/realm-tap/#/build
 - btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
-- Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes
+- Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://vubui6667.github.io/realm-tap/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v2
 - Example integration, names paid in bitcoin: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4
 - Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6
 - Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4
@@ -40,7 +40,8 @@ and their AI assistants.
    proof, and the realm asks `btcpay.IsPaid`. Off-chain apps follow `InvoiceOpened` /
    `InvoicePaid` events. Two example integrations never touch a Bitcoin transaction themselves:
    `btcnames` sells names, and `btcgnomes` sells **Sats Gnomes**, standard GRC-721 NFTs whose art
-   is drawn from the Bitcoin transaction that paid for each one.
+   is drawn from the Bitcoin transaction that paid for each one: an SVG on chain (shown on gnoweb)
+   and the same gnome in 3D with three.js on the web app.
 4. `btcswap` (realm) is the market. A seller locks GNOT and names a Bitcoin address; a buyer
    reserves with a deposit and pays an amount unique to the reservation; after 6 confirmations
    (2 of work on testnet4) anyone submits the proof and the realm releases the GNOT.

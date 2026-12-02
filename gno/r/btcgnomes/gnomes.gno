@@ -58,9 +58,22 @@ var (
 	price = uint64(Price)
 )
 
+// carried are the gnomes minted by this collection's first version (testnet4/btcgnomes, which
+// drew simpler art), minted here again to the same owners for the same Bitcoin payments.
+var carried = []Order{
+	{Invoice: 3, Buyer: address("g1um5fs8rsj2lgrgjj66eg7fzhwm3pgszgqx60vv"), Gnome: "1", PaidTx: "4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c"},
+}
+
 func init(cur realm) {
 	token, ledger = grc721.NewToken("Sats Gnomes", "SATGNOME", 0, cur)
 	teller = ledger.CallerTeller()
+	for i := range carried {
+		o := carried[i]
+		check(ledger.Mint(o.Buyer, grc721.TokenID(o.Gnome)))
+		minted++
+		orders.Set(key(o.Invoice), &o)
+		gnomes.Set(o.Gnome, &o)
+	}
 }
 
 // Mint asks for a gnome and returns the btcpay invoice to pay. Pay it within about 12 Bitcoin
