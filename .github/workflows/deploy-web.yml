@@ -49,6 +49,7 @@ jobs:
       # The main address, https://realm-tap.pages.dev/. Runs before the demo video is added: Cloudflare
       # Pages takes files up to 25 MB and the video is 27 MB. Skipped until the repo has the token.
       - name: Publish to Cloudflare Pages
+        continue-on-error: true # a Cloudflare problem must not stop the GitHub Pages deploy below
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: f75fc012ff844e57f3b61064b220baf4
