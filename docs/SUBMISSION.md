@@ -88,9 +88,10 @@ squat, a way to escape a payment window by reorging its first block, a reorg dou
 client issues (a late duplicate hiding the real payment, URL overrides on the published site).
 All are fixed; what remains is listed in SECURITY.md.
 
-**Roadmap: from one tap to many**
+**Roadmap: from one tap to many** (replaces the earlier "Next taps" paragraph; the image is
+pinned to a commit so the link keeps working)
 
-![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/main/docs/img/roadmap.png)
+![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/13a0ae06a9b469ad8ec944513504075a59b6f9d5/docs/img/roadmap.png)
 
 Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no
 oracle.
@@ -109,8 +110,9 @@ oracle.
   chain. Subscriptions (one invoice per period), a one-tag checkout widget for any website, and
   the swap for any GRC-20 token with partial fills.
 - **Next taps: more chains.** Bitcoin Cash (same SHA-256 headers, its own difficulty rule), Cosmos
-  chains through IBC as Gno.land adds it, Ethereum once Gno can check BLS12-381 signatures, and
-  one interface so a realm asks "was this paid?" the same way for every chain.
+  chains through IBC as Gno.land adds it, and Ethereum once Gno can check BLS12-381 signatures.
+  One light client per chain, one interface for all of them: a realm asks "was this paid?" the
+  same way whichever chain paid it.
 
 **Security**: see SECURITY.md (SPV assumptions, order cap, stale-relay guard, known limits).
 Hackathon software, unaudited, test networks only.
