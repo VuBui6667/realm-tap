@@ -20,8 +20,8 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
   Relay bots); "Run workflow" starts it if the chain of runs ever stops.
 - **MCP (for the last part):** `cd mcp && npm install`, then
   `claude mcp add btcpay -- node "$PWD/server.ts"`.
-- Tabs: the front page, https://vubui6667.github.io/realm-tap/ , the Actions tab, and
-  https://vubui6667.github.io/realm-tap/#/gnomes . (btcnames/v4 works the same way, if you'd rather
+- Tabs: the front page, https://realm-tap.pages.dev/ , the Actions tab, and
+  https://realm-tap.pages.dev/#/gnomes . (btcnames/v4 works the same way, if you'd rather
   show a name: Register from gnoweb, then its invoice's Pay link.)
 - **Testnet4 is irregular.** Real blocks can be 20 to 60 minutes apart, with runs of easy blocks in
   between. Start all three payments early, then record each part once its payment confirms.
