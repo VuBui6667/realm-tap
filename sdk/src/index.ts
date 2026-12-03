@@ -13,7 +13,7 @@ export const ONYX = {
   btcpay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4",
   relay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2",
   esplora: "https://mempool.space/testnet4/api",
-  checkout: "https://vubui6667.github.io/realm-tap/#/pay/",
+  checkout: "https://realm-tap.vubui6667.workers.dev/#/pay/",
 } as const
 
 export type Options = {

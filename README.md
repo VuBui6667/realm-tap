@@ -5,7 +5,7 @@
 *Tap other chains from Gno realms.*
 
 <p align="center">
-  <a href="https://vubui6667.github.io/realm-tap/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
+  <a href="https://realm-tap.vubui6667.workers.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
 </p>
 
 Realm Tap brings other blockchains into Gno.land the trustless way: as light clients written in
@@ -35,8 +35,8 @@ walks through all of it.
    transaction's Merkle proof against a header it had checked. Its art is drawn from that
    transaction's hash. (Gnome #1 was first minted by the collection's first version and carried
    into this one; the page explains.)
-3. **The app.** Open the [gnomes gallery](https://vubui6667.github.io/realm-tap/#/gnomes) (drag the 3D gnome), then
-   [Build](https://vubui6667.github.io/realm-tap/#/build): a realm takes bitcoin in about three calls, and the page has a prompt
+3. **The app.** Open the [gnomes gallery](https://realm-tap.vubui6667.workers.dev/#/gnomes) (drag the 3D gnome), then
+   [Build](https://realm-tap.vubui6667.workers.dev/#/build): a realm takes bitcoin in about three calls, and the page has a prompt
    you can paste into an AI assistant to do the integration for you.
 
 Want to pay yourself? Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**
@@ -69,11 +69,11 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
 | **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
-| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://vubui6667.github.io/realm-tap/#/gnomes)) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
+| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://realm-tap.vubui6667.workers.dev/#/gnomes)) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
 | Example integration: names paid in bitcoin | [`testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| Web app | **https://vubui6667.github.io/realm-tap/** (source `web/`; see [Run the web app](#run-the-web-app)) |
-| For developers | [`#/build`](https://vubui6667.github.io/realm-tap/#/build) guide with a prompt for AI assistants · [TypeScript SDK](sdk/) · [MCP server](mcp/) |
+| Web app | **https://realm-tap.vubui6667.workers.dev/** (source `web/`; see [Run the web app](#run-the-web-app)) |
+| For developers | [`#/build`](https://realm-tap.vubui6667.workers.dev/#/build) guide with a prompt for AI assistants · [TypeScript SDK](sdk/) · [MCP server](mcp/) |
 
 Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 2 minutes on
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next); the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices. (`testnet4/btcrelay` and `testnet4/btcswap` without a version predate the security-review
@@ -84,7 +84,7 @@ fixes and are deprecated; `testnet4/btcswap/v2` is the same code under the proje
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vubui6667.github.io/realm-tap/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
+    <td width="50%"><a href="https://realm-tap.vubui6667.workers.dev/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
     <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 on gnoweb: its 3D render, owner, the 3,001-sat Bitcoin transaction that paid for it, invoice and token id"></a></td>
   </tr>
   <tr>
@@ -233,7 +233,10 @@ shows "Not Yet Enabled" on gnoweb until Onyx's package approver enables it, whic
 
 ## Run the web app
 
-Live at https://vubui6667.github.io/realm-tap/ (GitHub Pages, served from the `gh-pages` branch). To run it locally:
+Live at https://realm-tap.vubui6667.workers.dev/ (Cloudflare Workers, built from `web/` on every push to
+`main`). The same build is also published to GitHub Pages at https://vubui6667.github.io/realm-tap/
+(the `gh-pages` branch), because the realms deployed on chain link there and gnoweb only loads
+images (the 3D gnome renders) from `*.github.io`. To run it locally:
 
 ```bash
 cd web && npm install

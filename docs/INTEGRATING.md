@@ -10,8 +10,8 @@ Live on Gno.land Onyx (Bitcoin testnet4):
 |---|---|
 | Invoices | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
 | Example integration | [`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) (source: `gno/r/btcnames`) |
-| Checkout page | `https://vubui6667.github.io/realm-tap/#/pay/<invoice id>` |
-| This guide on the web, with live invoices and a prompt to hand to an AI assistant | https://vubui6667.github.io/realm-tap/#/build |
+| Checkout page | `https://realm-tap.vubui6667.workers.dev/#/pay/<invoice id>` |
+| This guide on the web, with live invoices and a prompt to hand to an AI assistant | https://realm-tap.vubui6667.workers.dev/#/build |
 
 ## Three steps
 
@@ -28,7 +28,7 @@ func Buy(cur realm, item string) uint64 {
 }
 ```
 
-**2. Send the payer to the checkout page:** `https://vubui6667.github.io/realm-tap/#/pay/<id>`. It
+**2. Send the payer to the checkout page:** `https://realm-tap.vubui6667.workers.dev/#/pay/<id>`. It
 shows the QR code and the exact amount, watches the address, and lets anyone submit the proof.
 gnoweb also shows each invoice at `/r/…/testnet4/btcpay/v4:<id>`.
 
