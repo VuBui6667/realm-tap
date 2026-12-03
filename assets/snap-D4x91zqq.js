@@ -1,0 +1,1 @@
+import{r as e,s as t,t as n}from"./gnome-traits-Clh6zlJd.js";import{a as r}from"./gnome-scene-u9lMBOHn.js";async function i(){let i=await e(t.gnomes,`GnomesJSON(100)`),a=[];for(let e of i){let t=await n(e.paid_tx,e.id);a.push({id:e.id,large:r(t,512),small:r(t,180)})}window.__snaps=a}i().catch(e=>{window.__snapError=String(e)});
