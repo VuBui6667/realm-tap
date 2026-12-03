@@ -14,8 +14,7 @@ oracle. **The first tap is Bitcoin**: a realm verifies Bitcoin's proof-of-work a
 the moment a real Bitcoin payment is proven — and any other realm can accept bitcoin the same way.
 On it runs a GNOT ↔ BTC market with no custodian.
 
-Next taps (roadmap): Bitcoin Cash (same proof-of-work, different difficulty rule), Cosmos chains
-through IBC as Gno.land adds it, Ethereum once Gno has BLS12-381.
+Next taps: Bitcoin Cash, Cosmos chains through IBC, Ethereum. See the [roadmap](#roadmap).
 
 Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
@@ -253,11 +252,53 @@ backend). The UI is built from shadcn/ui components on the palette in `web/src/t
 Point it elsewhere with URL parameters, e.g.
 `?rpc=http://127.0.0.1:26657&chain=dev&ns=<g1addr>`. Signing uses the Adena wallet.
 
-## Status and next steps
+## Roadmap
 
-- Hackathon code: tested, internally reviewed, not audited.
-- Mainnet (`gnoland-1`) deployment and a mainnet swap after the hackathon, with order caps.
-- Longer pruning windows once storage per header drops further (several headers per tree node).
-- More realms taking bitcoin through `btcpay` ([docs/INTEGRATING.md](docs/INTEGRATING.md)).
+<p align="center">
+  <img src="docs/img/roadmap.svg" alt="Roadmap in five stages. Live now, December 2026: Bitcoin tapped. Q1 2027: harden. Q2 2027: mainnet. H2 2027: pay and trade. Next taps: Bitcoin Cash, Cosmos through IBC, Ethereum." width="100%">
+</p>
+
+Every step keeps the rule the project is built on: a realm checks the other chain itself, with no
+bridge, multisig or oracle in between. Today this is hackathon code: tested, internally reviewed,
+not audited, and on test networks only.
+
+**Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx: the light client,
+relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
+btcnames, the SDK, the MCP server and the web app.
+
+**Q1 2027: Harden.**
+- An external security audit of `btcspv`, `btcrelay`, `btcpay` and `btcswap`. So far the code has
+  had two internal reviews.
+- Close the limits still open in [SECURITY.md](SECURITY.md): reservations that fill the swap's
+  global cap, and invoice spam against realms that let anyone open invoices (a refundable deposit
+  becomes the default in the integration guide).
+- **Proof bounties.** An invoice or order can carry a small GNOT tip for whoever submits its
+  payment proof, so settlement doesn't depend on one bot staying up.
+- The relay bot in one command (a container image and a reusable GitHub Action), so independent
+  operators can each run one.
+
+**Q2 2027: Mainnet.**
+- `btcrelay` and `btcpay` on Gno.land mainnet, settling real bitcoin. Testnet4 stays for testing.
+- Caps per order and per invoice, raised as audits and time in production allow.
+- Longer proof windows: several headers per storage node, so the relay keeps more than the one to
+  two days of blocks it keeps now for the same storage.
+- The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
+  SDK and the AI prompt on [`#/build`](https://realm-tap.pages.dev/#/build) are made for this.
+
+**H2 2027: Pay and trade.**
+- **Price in dollars, pay in sats.** A merchant sets a price in USD; the checkout converts it to an
+  exact amount of sats when the invoice opens and shows the rate. The realm still checks only
+  sats, so there is no price oracle on chain.
+- Subscriptions: a realm opens one invoice per period and checks `IsPaid` for the current one.
+- A checkout widget: one script tag puts the btcpay checkout on any website, not only Gno apps.
+- The swap for any GRC-20 token, not only GNOT, with partial fills and a price history on gnoweb.
+
+**Next taps: more chains.** Bitcoin is the first tap, not the last.
+- Bitcoin Cash: the same 80-byte headers and SHA-256 proof-of-work, so `btcspv` carries over with
+  its own difficulty rule (ASERT).
+- Cosmos chains through IBC, as Gno.land adds it.
+- Ethereum, once Gno can check BLS12-381 signatures for a sync-committee light client.
+- One interface for every tap, so a realm asks "was this invoice paid?" the same way whichever
+  chain paid it.
 
 License: MIT.

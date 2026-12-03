@@ -88,6 +88,30 @@ squat, a way to escape a payment window by reorging its first block, a reorg dou
 client issues (a late duplicate hiding the real payment, URL overrides on the published site).
 All are fixed; what remains is listed in SECURITY.md.
 
+**Roadmap: from one tap to many**
+
+![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/main/docs/img/roadmap.png)
+
+Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no
+oracle.
+
+- **Live now (December 2026): Bitcoin, tapped.** Light client, mainnet and testnet4 relays,
+  btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes, btcnames, SDK, MCP server and web app,
+  all running on Onyx.
+- **Q1 2027: Harden.** External security audit; close the limits still open in SECURITY.md;
+  **proof bounties**, so an invoice or order can tip whoever proves its payment and settlement
+  never depends on one bot; the relay bot in one command for independent operators.
+- **Q2 2027: Mainnet.** btcrelay and btcpay on Gno.land mainnet with real bitcoin, capped per
+  order and invoice; longer proof windows (several headers per storage node); the first outside
+  realms selling for bitcoin through btcpay.
+- **H2 2027: Pay and trade.** **Price in dollars, pay in sats**: the checkout converts a USD price
+  to exact sats when the invoice opens, and the realm still checks only sats, so no oracle on
+  chain. Subscriptions (one invoice per period), a one-tag checkout widget for any website, and
+  the swap for any GRC-20 token with partial fills.
+- **Next taps: more chains.** Bitcoin Cash (same SHA-256 headers, its own difficulty rule), Cosmos
+  chains through IBC as Gno.land adds it, Ethereum once Gno can check BLS12-381 signatures, and
+  one interface so a realm asks "was this paid?" the same way for every chain.
+
 **Security**: see SECURITY.md (SPV assumptions, order cap, stale-relay guard, known limits).
 Hackathon software, unaudited, test networks only.
 

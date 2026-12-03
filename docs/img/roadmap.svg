@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 500" width="1320" height="500" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Realm Tap roadmap</title>
+  <desc>Five stages. Now (December 2026): Bitcoin tapped. Q1 2027: harden. Q2 2027: mainnet. H2 2027: pay and trade. Later: more taps (Bitcoin Cash, Cosmos through IBC, Ethereum).</desc>
+  <rect width="1320" height="500" rx="18" fill="#fbfaf7"/>
+
+  <!-- heading -->
+  <text x="30" y="52" font-size="26" font-weight="800" fill="#1f2937">Roadmap: from one tap to many</text>
+  <text x="30" y="80" font-size="14.5" fill="#4b5563">Each step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no oracle.</text>
+
+  <!-- the line: done part in Bitcoin orange, the rest dashed -->
+  <line x1="54" y1="130" x2="306" y2="130" stroke="#f7931a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="306" y1="130" x2="1062" y2="130" stroke="#d1d5db" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
+  <path d="M1062 130 H 1290" stroke="#c7d2fe" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
+  <path d="M1280 121 L1294 130 L1280 139" fill="none" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- stations -->
+  <circle cx="54" cy="130" r="13" fill="#f7931a"/>
+  <path d="M47.5 130.5 L52 135 L60.5 125.5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="306" cy="130" r="10" fill="#fbfaf7" stroke="#f7931a" stroke-width="3"/>
+  <circle cx="558" cy="130" r="10" fill="#fbfaf7" stroke="#9ca3af" stroke-width="3"/>
+  <circle cx="810" cy="130" r="10" fill="#fbfaf7" stroke="#9ca3af" stroke-width="3"/>
+  <circle cx="1062" cy="130" r="10" fill="#fbfaf7" stroke="#6366f1" stroke-width="3"/>
+
+  <!-- 1. now -->
+  <rect x="30" y="160" width="236" height="310" rx="14" fill="#fff4e6" stroke="#f7931a" stroke-width="1.5"/>
+  <text x="48" y="190" font-size="11.5" font-weight="700" fill="#c46f0c" letter-spacing="1.2">LIVE · DECEMBER 2026</text>
+  <text x="48" y="218" font-size="20" font-weight="800" fill="#1f2937">Bitcoin, tapped</text>
+  <g font-size="12.5" fill="#374151">
+    <circle cx="52" cy="246" r="2.5" fill="#f7931a"/>
+    <text x="62" y="250">Bitcoin light client in Gno,</text>
+    <text x="62" y="268">relays for mainnet + testnet4</text>
+    <circle cx="52" cy="294" r="2.5" fill="#f7931a"/>
+    <text x="62" y="298">btcpay: any realm takes</text>
+    <text x="62" y="316">bitcoin in about three calls</text>
+    <circle cx="52" cy="342" r="2.5" fill="#f7931a"/>
+    <text x="62" y="346">GNOT ↔ BTC market, a paid</text>
+    <text x="62" y="364">wall, Sats Gnomes, names</text>
+    <circle cx="52" cy="390" r="2.5" fill="#f7931a"/>
+    <text x="62" y="394">TypeScript SDK, MCP server</text>
+    <text x="62" y="412">for AI agents, web app</text>
+  </g>
+  <text x="48" y="450" font-size="12" font-weight="600" fill="#c46f0c">Running on Onyx today</text>
+
+  <!-- 2. harden -->
+  <rect x="282" y="160" width="236" height="310" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="300" y="190" font-size="11.5" font-weight="700" fill="#6b7280" letter-spacing="1.2">Q1 2027</text>
+  <text x="300" y="218" font-size="20" font-weight="800" fill="#1f2937">Harden</text>
+  <g font-size="12.5" fill="#374151">
+    <circle cx="304" cy="246" r="2.5" fill="#9ca3af"/>
+    <text x="314" y="250">External security audit</text>
+    <text x="314" y="268">of the light client and btcpay</text>
+    <circle cx="304" cy="294" r="2.5" fill="#9ca3af"/>
+    <text x="314" y="298">Close the open limits listed</text>
+    <text x="314" y="316">in SECURITY.md</text>
+    <circle cx="304" cy="342" r="2.5" fill="#9ca3af"/>
+    <text x="314" y="346">Proof bounties: an invoice can</text>
+    <text x="314" y="364">tip whoever proves its payment,</text>
+    <text x="314" y="382">so no single bot is needed</text>
+    <circle cx="304" cy="408" r="2.5" fill="#9ca3af"/>
+    <text x="314" y="412">Relay bot in one command,</text>
+    <text x="314" y="430">for independent operators</text>
+  </g>
+
+  <!-- 3. mainnet -->
+  <rect x="534" y="160" width="236" height="310" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="552" y="190" font-size="11.5" font-weight="700" fill="#6b7280" letter-spacing="1.2">Q2 2027</text>
+  <text x="552" y="218" font-size="20" font-weight="800" fill="#1f2937">Mainnet</text>
+  <g font-size="12.5" fill="#374151">
+    <circle cx="556" cy="246" r="2.5" fill="#9ca3af"/>
+    <text x="566" y="250">btcrelay + btcpay on Gno.land</text>
+    <text x="566" y="268">mainnet, with real bitcoin</text>
+    <circle cx="556" cy="294" r="2.5" fill="#9ca3af"/>
+    <text x="566" y="298">Caps per order and invoice,</text>
+    <text x="566" y="316">raised as audits land</text>
+    <circle cx="556" cy="342" r="2.5" fill="#9ca3af"/>
+    <text x="566" y="346">Longer proof windows: several</text>
+    <text x="566" y="364">headers per storage node</text>
+    <circle cx="556" cy="390" r="2.5" fill="#9ca3af"/>
+    <text x="566" y="394">First outside realms selling</text>
+    <text x="566" y="412">for bitcoin through btcpay</text>
+  </g>
+
+  <!-- 4. pay and trade -->
+  <rect x="786" y="160" width="236" height="310" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="804" y="190" font-size="11.5" font-weight="700" fill="#6b7280" letter-spacing="1.2">H2 2027</text>
+  <text x="804" y="218" font-size="20" font-weight="800" fill="#1f2937">Pay and trade</text>
+  <g font-size="12.5" fill="#374151">
+    <circle cx="808" cy="246" r="2.5" fill="#9ca3af"/>
+    <text x="818" y="250">Price in dollars, pay in sats:</text>
+    <text x="818" y="268">no price oracle on chain</text>
+    <circle cx="808" cy="294" r="2.5" fill="#9ca3af"/>
+    <text x="818" y="298">Subscriptions: recurring</text>
+    <text x="818" y="316">invoices, one per period</text>
+    <circle cx="808" cy="342" r="2.5" fill="#9ca3af"/>
+    <text x="818" y="346">Checkout widget: one script</text>
+    <text x="818" y="364">tag on any website</text>
+    <circle cx="808" cy="390" r="2.5" fill="#9ca3af"/>
+    <text x="818" y="394">Swap any GRC-20 token for</text>
+    <text x="818" y="412">BTC, with partial fills</text>
+  </g>
+
+  <!-- 5. more taps -->
+  <rect x="1038" y="160" width="252" height="310" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="1056" y="190" font-size="11.5" font-weight="700" fill="#4f46e5" letter-spacing="1.2">NEXT TAPS</text>
+  <text x="1056" y="218" font-size="20" font-weight="800" fill="#1f2937">More chains</text>
+  <g font-size="12.5" fill="#374151">
+    <circle cx="1060" cy="246" r="2.5" fill="#6366f1"/>
+    <text x="1070" y="250">Bitcoin Cash: same SHA-256</text>
+    <text x="1070" y="268">proof-of-work, its own</text>
+    <text x="1070" y="286">difficulty rule</text>
+    <circle cx="1060" cy="312" r="2.5" fill="#6366f1"/>
+    <text x="1070" y="316">Cosmos chains through IBC,</text>
+    <text x="1070" y="334">as Gno.land adds it</text>
+    <circle cx="1060" cy="360" r="2.5" fill="#6366f1"/>
+    <text x="1070" y="364">Ethereum, once Gno has</text>
+    <text x="1070" y="382">BLS12-381 signatures</text>
+    <circle cx="1060" cy="408" r="2.5" fill="#6366f1"/>
+    <text x="1070" y="412">One interface for every tap:</text>
+    <text x="1070" y="430" font-family="ui-monospace, Menlo, monospace" font-size="12" fill="#3730a3">IsPaid(chain, invoice)</text>
+  </g>
+</svg>
