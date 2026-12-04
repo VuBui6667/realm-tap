@@ -91,7 +91,7 @@ All are fixed; what remains is listed in SECURITY.md.
 **Roadmap: from one tap to many** (replaces the earlier "Next taps" paragraph; the image is
 pinned to a commit so the link keeps working)
 
-![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/13a0ae06a9b469ad8ec944513504075a59b6f9d5/docs/img/roadmap.png)
+![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/02c9509e5f19561abdae6827ba03452f7f483f9d/docs/img/roadmap.png)
 
 Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no
 oracle.
