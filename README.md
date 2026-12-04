@@ -255,7 +255,7 @@ Point it elsewhere with URL parameters, e.g.
 ## Roadmap
 
 <p align="center">
-  <img src="docs/img/roadmap.svg" alt="Roadmap in five stages. Live now, December 2026: Bitcoin tapped. Q1 2027: harden. Q2 2027: mainnet. H2 2027: pay and trade. Next taps: Bitcoin Cash, Cosmos through IBC, Ethereum." width="100%">
+  <img src="docs/img/roadmap.svg" alt="Roadmap in five stages. Live now, December 2026: Bitcoin tapped. Q1 2027: mainnet. Q2 2027: harden. H2 2027: pay and trade. Next taps: Bitcoin Cash, Cosmos through IBC, Ethereum." width="100%">
 </p>
 
 Every step keeps the rule the project is built on: a realm checks the other chain itself, with no
@@ -266,24 +266,25 @@ not audited, and on test networks only.
 relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
 btcnames, the SDK, the MCP server and the web app.
 
-**Q1 2027: Harden.**
-- An external security audit of `btcspv`, `btcrelay`, `btcpay` and `btcswap`. So far the code has
-  had two internal reviews.
+**Q1 2027: Mainnet.**
+- `btcrelay` and `btcpay` on Gno.land mainnet by March, settling real bitcoin. Testnet4 stays for
+  testing.
+- Low caps per order and per invoice until the audit is done, so a mistake can only cost a little.
+- The relay bot in one command (a container image and a reusable GitHub Action), so independent
+  operators can each run one.
+- The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
+  SDK and the AI prompt on [`#/build`](https://realm-tap.pages.dev/#/build) are made for this.
+
+**Q2 2027: Harden.**
+- An external security audit of `btcspv`, `btcrelay`, `btcpay` and `btcswap`, after which the caps
+  go up. So far the code has had two internal reviews.
 - Close the limits still open in [SECURITY.md](SECURITY.md): reservations that fill the swap's
   global cap, and invoice spam against realms that let anyone open invoices (a refundable deposit
   becomes the default in the integration guide).
 - **Proof bounties.** An invoice or order can carry a small GNOT tip for whoever submits its
   payment proof, so settlement doesn't depend on one bot staying up.
-- The relay bot in one command (a container image and a reusable GitHub Action), so independent
-  operators can each run one.
-
-**Q2 2027: Mainnet.**
-- `btcrelay` and `btcpay` on Gno.land mainnet, settling real bitcoin. Testnet4 stays for testing.
-- Caps per order and per invoice, raised as audits and time in production allow.
 - Longer proof windows: several headers per storage node, so the relay keeps more than the one to
   two days of blocks it keeps now for the same storage.
-- The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
-  SDK and the AI prompt on [`#/build`](https://realm-tap.pages.dev/#/build) are made for this.
 
 **H2 2027: Pay and trade.**
 - **Price in dollars, pay in sats.** A merchant sets a price in USD; the checkout converts it to an

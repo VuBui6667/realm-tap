@@ -91,7 +91,7 @@ All are fixed; what remains is listed in SECURITY.md.
 **Roadmap: from one tap to many** (replaces the earlier "Next taps" paragraph; the image is
 pinned to a commit so the link keeps working)
 
-![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/13a0ae06a9b469ad8ec944513504075a59b6f9d5/docs/img/roadmap.png)
+![Realm Tap roadmap](https://raw.githubusercontent.com/VuBui6667/realm-tap/02c9509e5f19561abdae6827ba03452f7f483f9d/docs/img/roadmap.png)
 
 Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no
 oracle.
@@ -99,12 +99,12 @@ oracle.
 - **Live now (December 2026): Bitcoin, tapped.** Light client, mainnet and testnet4 relays,
   btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes, btcnames, SDK, MCP server and web app,
   all running on Onyx.
-- **Q1 2027: Harden.** External security audit; close the limits still open in SECURITY.md;
-  **proof bounties**, so an invoice or order can tip whoever proves its payment and settlement
-  never depends on one bot; the relay bot in one command for independent operators.
-- **Q2 2027: Mainnet.** btcrelay and btcpay on Gno.land mainnet with real bitcoin, capped per
-  order and invoice; longer proof windows (several headers per storage node); the first outside
-  realms selling for bitcoin through btcpay.
+- **Q1 2027: Mainnet.** btcrelay and btcpay on Gno.land mainnet by March, with real bitcoin and
+  low caps per order and invoice until the audit is done; the relay bot in one command for
+  independent operators; the first outside realms selling for bitcoin through btcpay.
+- **Q2 2027: Harden.** An external security audit, then higher caps; close the limits still open
+  in SECURITY.md; **proof bounties**, so an invoice or order can tip whoever proves its payment and
+  settlement never depends on one bot; longer proof windows (several headers per storage node).
 - **H2 2027: Pay and trade.** **Price in dollars, pay in sats**: the checkout converts a USD price
   to exact sats when the invoice opens, and the realm still checks only sats, so no oracle on
   chain. Subscriptions (one invoice per period), a one-tag checkout widget for any website, and
