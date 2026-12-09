@@ -46,6 +46,13 @@ const link = (href: string, text: string) => (
   <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>
 )
 
+/** testnet4 miners may stamp a block up to two hours ahead of the clock; say so rather than "stamped 10:26 PM". */
+function minedWhen(time: number | null) {
+  if (!time) return ""
+  if (time - Date.now() / 1000 > 90) return "Its header carries a time ahead of the clock, which testnet4 miners are allowed to do."
+  return `Mined ${ago(time)}.`
+}
+
 /** Follows a gnome the sponsor paid for, from the Gno call to the mint. */
 export function SponsoredPage({ id }: { id: number }) {
   const [m, setM] = useState<SponsoredMint | null>(null)
@@ -57,7 +64,11 @@ export function SponsoredPage({ id }: { id: number }) {
     let timer: ReturnType<typeof setTimeout>
     const tick = async () => {
       try {
-        const s = await sponsoredStatus(id)
+        // A read that hangs must not stop the page from updating: give each round 20 s.
+        const s = await Promise.race([
+          sponsoredStatus(id),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The chain is slow to answer; trying again.")), 20_000)),
+        ])
         if (!live) return
         setM(s)
         setError(null)
@@ -96,7 +107,7 @@ export function SponsoredPage({ id }: { id: number }) {
         {
           title: height ? `Mined in Bitcoin block ${num(height)}` : "Waiting for a Bitcoin block",
           state: height ? "done" : m.txid ? "now" : "next",
-          body: height ? <>Mined {m.bitcoin?.time ? ago(m.bitcoin.time) : ""}. {link(`${EXPLORER}/block/${height}`, "See the block")}</> : <>Testnet4 blocks come every 10 to 20 minutes, sometimes longer. This page updates by itself, so you can leave and come back to this link.</>,
+          body: height ? <>{minedWhen(m.bitcoin?.time ?? null)} {link(`${EXPLORER}/block/${height}`, "See the block")}</> : <>Testnet4 blocks come every 10 to 20 minutes, sometimes longer. This page updates by itself, so you can leave and come back to this link.</>,
         },
         {
           title: "The relay checked that block’s header",
