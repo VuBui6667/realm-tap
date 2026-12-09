@@ -20,7 +20,9 @@ const NS = "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma";
 const GNOMES = `gno.land/r/${NS}/testnet4/btcgnomes/v4`;
 const BTCPAY = `gno.land/r/${NS}/testnet4/btcpay/v4`;
 const RELAY = `gno.land/r/${NS}/testnet4/btcrelay/v2`;
-const ESPLORA = "https://mempool.space/testnet4/api";
+// Two Esplora servers for testnet4. From a Worker, mempool.space is sometimes slow or answers
+// 522; Blockstream serves the same API, so every request goes to both and the first answer wins.
+const ESPLORAS = ["https://mempool.space/testnet4/api", "https://blockstream.info/testnet4/api"];
 const TESTNET4 = { bech32: "tb", pubKeyHash: 0x6f, scriptHash: 0xc4, wif: 0xef };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -35,23 +37,27 @@ async function qeval(expr) {
 }
 const qevalString = async (expr) => JSON.parse((await qeval(expr)).match(/^\((".*") string\)/s)[1]);
 
-// mempool.space sometimes answers a Worker with a 5xx (522: connection timed out); retry those.
+async function esploraOnce(base, path, init) {
+  const res = await fetch(base + path, { ...init, signal: AbortSignal.timeout(6000), headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
+  const text = await res.text();
+  if (res.ok) return text;
+  throw Object.assign(new Error(`esplora ${new URL(base).host} ${path}: ${res.status} ${text.slice(0, 200)}`), { httpStatus: res.status });
+}
+
+// Asks both servers at once and takes the first good answer; one more round if both fail with a
+// timeout or a 5xx. A broadcast sent to both is harmless: the same transaction is accepted once.
 async function esplora(path, init) {
-  let last;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
+  let errors = [];
+  for (let round = 0; round < 2; round++) {
+    if (round) await new Promise((r) => setTimeout(r, 1000));
     try {
-      const res = await fetch(ESPLORA + path, { ...init, signal: AbortSignal.timeout(8000), headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
-      const text = await res.text();
-      if (res.ok) return text;
-      last = new Error(`esplora ${path}: ${res.status} ${text.slice(0, 200)}`);
-      if (res.status < 500) throw last;
+      return await Promise.any(ESPLORAS.map((base) => esploraOnce(base, path, init)));
     } catch (e) {
-      last = e;
-      if (/: 4\d\d /.test(String(e.message))) throw e;
+      errors = e.errors || [e];
+      if (errors.every((x) => x.httpStatus >= 400 && x.httpStatus < 500)) break;
     }
   }
-  throw last;
+  throw errors[0];
 }
 
 function hotWallet(env) {
@@ -62,7 +68,24 @@ function hotWallet(env) {
 async function hotBalance(env) {
   const { address } = hotWallet(env);
   const utxos = JSON.parse(await esplora(`/address/${address}/utxo`));
-  return { address, sats: utxos.reduce((s, u) => s + u.value, 0), utxos };
+  const sats = utxos.reduce((s, u) => s + u.value, 0);
+  await env.STATE.put("wallet", JSON.stringify({ sats, at: Date.now() }), { expirationTtl: 7 * 86400 }).catch(() => {});
+  return { address, sats, utxos };
+}
+
+// The balance for display and for the "is there anything left" check: live when the Esplora
+// servers answer in time, else the last balance seen (marked stale) so the page never waits.
+async function balanceForDisplay(env) {
+  const { address } = hotWallet(env);
+  const cached = JSON.parse((await env.STATE.get("wallet")) || "null");
+  if (cached && Date.now() - cached.at < 60_000) return { address, sats: cached.sats, checkedAt: new Date(cached.at).toISOString() };
+  try {
+    const live = await Promise.race([hotBalance(env), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]);
+    return { address, sats: live.sats, checkedAt: new Date().toISOString() };
+  } catch (e) {
+    if (!cached) throw e;
+    return { address, sats: cached.sats, checkedAt: new Date(cached.at).toISOString(), stale: true };
+  }
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -98,7 +121,7 @@ async function mintFromSponsor(env) {
 
 async function pay(env, address, sats) {
   const { priv, utxos } = { ...hotWallet(env), ...(await hotBalance(env)) };
-  const fees = JSON.parse(await esplora("/v1/fees/recommended").catch(() => "{}"));
+  const fees = JSON.parse(await esploraOnce(ESPLORAS[0], "/v1/fees/recommended").catch(() => "{}")); // mempool.space only
   const feeRate = BigInt(Math.max(2, Math.min(20, fees.fastestFee || 2)));
   const spend = btc.p2wpkh(secp256k1.getPublicKey(priv, true), TESTNET4);
   const inputs = utxos.map((u) => ({ txid: u.txid, index: u.vout, witnessUtxo: { script: spend.script, amount: BigInt(u.value) } }));
@@ -118,7 +141,8 @@ async function startMint(request, env) {
   if (used >= cap) return json({ error: `Today's ${cap} sponsored mints are used up. Try tomorrow, or mint with your own wallet.` }, 429);
   const prior = await env.STATE.get(`ip:${day}:${ip}`);
   if (prior) return json({ error: "One sponsored mint per visitor a day. Here is yours.", invoice: Number(prior) }, 429);
-  const { sats: balance } = await hotBalance(env);
+  // A stale or unknown balance doesn't block the mint: the payment is retried on GET /mint/<invoice>.
+  const balance = await balanceForDisplay(env).then((b) => b.sats).catch(() => Infinity);
   if (balance < 5000) return json({ error: "The sponsor's test wallet is empty. Try again later." }, 503);
 
   const mint = await mintFromSponsor(env);
@@ -169,9 +193,9 @@ export default {
       const m = url.pathname.match(/^\/mint\/(\d+)$/);
       if (m) return await mintStatus(env, Number(m[1]));
       if (url.pathname === "/") {
-        const { address, sats } = await hotBalance(env);
+        const { address, sats, checkedAt, stale } = await balanceForDisplay(env);
         const used = Number((await env.STATE.get(`day:${today()}`)) || 0);
-        return json({ sponsorWallet: address, sats, dailyCap: Number(env.DAILY_CAP || 20), usedToday: used, mintsLeftInWallet: Math.floor(sats / 3300) });
+        return json({ sponsorWallet: address, sats, checkedAt, ...(stale && { stale: true }), dailyCap: Number(env.DAILY_CAP || 20), usedToday: used, mintsLeftInWallet: Math.floor(sats / 3300) });
       }
       return json({ error: "Not found" }, 404);
     } catch (e) {
