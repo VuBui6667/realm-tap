@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckIcon, PlayIcon, RotateCcwIcon, ShieldCheckIcon, ShieldXIcon, XIcon } from "lucide-react"
 import { CopyIconButton } from "@/components/copy-button"
+import { SponsorMintButton } from "@/components/sponsor-mint-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonLink } from "@/components/ui/button-link"
@@ -43,7 +44,8 @@ export function ReplayPage() {
         <p className="text-[15px] text-muted-foreground">
           A realm on Gno.land can’t see Bitcoin. Realm Tap gives it a light client: block headers whose proof-of-work the realm checks
           itself, and Merkle proofs that put a transaction inside one of them. Below, replay a real payment step by step, with each check
-          redone in your browser, then ask the relay realm about any recent Bitcoin transaction, live.
+          redone in your browser, then ask the relay realm about any recent Bitcoin transaction, live. Or let us pay for a gnome and
+          follow a new payment from the first call to the mint.
         </p>
         <div className="flex flex-wrap gap-2">
           <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("replay-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm">
@@ -52,10 +54,14 @@ export function ReplayPage() {
           <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("live-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm" variant="outline">
             Ask the realm live
           </ButtonLink>
+          <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("sponsor-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm" variant="outline">
+            Watch a new one, live
+          </ButtonLink>
         </div>
       </header>
       <Replay />
       <LiveCheck />
+      <SponsoredMint />
     </div>
   )
 }
@@ -633,6 +639,27 @@ function LiveCheck() {
         The same call is how btcpay, the swap and the wall prove payments, inside a transaction instead of a query. Anyone can run the query
         with <span className="font-mono">gnokey query vm/qeval</span>; nothing here signs or spends.
       </p>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The replay is a payment that already happened; this starts a new one the visitor can follow.
+
+function SponsoredMint() {
+  return (
+    <section aria-labelledby="sponsor-h" className="flex scroll-mt-20 flex-col gap-4">
+      <div className="flex max-w-[720px] flex-col gap-1">
+        <h2 id="sponsor-h" className="text-xl font-semibold tracking-tight">3. Watch a new payment, start to finish</h2>
+        <p className="text-sm text-muted-foreground">
+          We order a Sats Gnome on Gno.land and pay its exact amount on testnet4 from our own wallet. A page then follows it live:
+          the Bitcoin block, the relay checking that block’s header, btcpay proving the payment, and the gnome it mints. It waits for
+          one testnet4 block, usually 10 to 30 minutes, and the link keeps working, so you can leave and come back. One per visitor a day.
+        </p>
+      </div>
+      <div>
+        <SponsorMintButton variant="default" />
+      </div>
     </section>
   )
 }

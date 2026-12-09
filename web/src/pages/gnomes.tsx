@@ -1,4 +1,4 @@
-import { EyeIcon, ExternalLinkIcon, HandCoinsIcon, InfoIcon, Move3dIcon, SparklesIcon } from "lucide-react"
+import { ExternalLinkIcon, InfoIcon, Move3dIcon, SparklesIcon } from "lucide-react"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -15,9 +15,8 @@ import { num, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalString } from "@/lib/gno"
 import { gnomeTraits, sampleTraits, type GnomeTraits } from "@/lib/gnome-traits"
 import type { Gnome, GnomesConfig, Invoice } from "@/lib/types"
-import { mySponsored, startSponsoredMint } from "@/lib/sponsor"
+import { SponsorMintButton } from "@/components/sponsor-mint-button"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
 
 // three.js loads only on this page.
 const Gnome3D = lazy(() => import("@/components/gnome-3d"))
@@ -101,14 +100,6 @@ export function GnomesPage() {
     if (id) go(`/pay/${id}`)
   })
 
-  const [sponsored] = useState(mySponsored)
-  const [sponsor, sponsoring] = usePending(async () => {
-    try {
-      go(`/gnomes/watch/${await startSponsoredMint()}`)
-    } catch (e) {
-      toast.error((e as Error).message)
-    }
-  })
 
   const soldOut = !!config && config.minted + config.waiting >= config.max_supply
   const shots = useSnapshots(gnomes)
@@ -140,14 +131,7 @@ export function GnomesPage() {
           <ButtonLink href={gnowebUrl(CONFIG.gnomes)} target="_blank" rel="noopener noreferrer" variant="outline">
             The realm on gnoweb <ExternalLinkIcon />
           </ButtonLink>
-          {sponsored ? (
-            <ButtonLink href={`#/gnomes/watch/${sponsored}`} variant="outline"><EyeIcon />Watch your sponsored gnome</ButtonLink>
-          ) : (
-            <Button variant="outline" onClick={sponsor} loading={sponsoring} disabled={!config || soldOut} title="We pay the test sats; you watch the payment get proven">
-              {!sponsoring && <HandCoinsIcon />}
-              {sponsoring ? "Paying the test sats…" : "No wallet? We pay the test sats"}
-            </Button>
-          )}
+          <SponsorMintButton disabled={!config || soldOut} />
           {pending ? (
             <ButtonLink href={`#/pay/${pending}`}>Pay for your gnome</ButtonLink>
           ) : (
