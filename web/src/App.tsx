@@ -9,6 +9,7 @@ import { WalletProvider } from "@/hooks/use-wallet"
 import { CONFIG, gnowebUrl } from "@/lib/config"
 import { HowPage } from "@/pages/how"
 import { GnomesPage } from "@/pages/gnomes"
+import { SponsoredPage } from "@/pages/sponsored"
 import { IntegratePage } from "@/pages/integrate"
 import { MarketPage } from "@/pages/market"
 import { OrderPage } from "@/pages/order"
@@ -32,6 +33,8 @@ function Page({ route }: { route: Route }) {
       return <PayPage id={route.id} />
     case "gnomes":
       return <GnomesPage />
+    case "sponsored":
+      return <SponsoredPage id={route.id} />
     case "replay":
       return <ReplayPage />
     case "build":
@@ -71,6 +74,7 @@ const TITLES: Record<Route["page"], string> = {
   pay: "Bitcoin payment",
   build: "Build with it",
   gnomes: "Sats Gnomes",
+  sponsored: "Watch a gnome get minted",
   replay: "Watch a payment get proven",
   notfound: "Not found",
 }
@@ -79,7 +83,8 @@ const TITLES: Record<Route["page"], string> = {
 function footerRealm(route: Route) {
   switch (route.page) {
     case "wall": return CONFIG.wall
-    case "gnomes": return CONFIG.gnomes
+    case "gnomes":
+    case "sponsored": return CONFIG.gnomes
     case "relay":
     case "replay": return CONFIG.relay
     case "pay":

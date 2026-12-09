@@ -19,6 +19,8 @@ export const CONFIG = {
   btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v4`,
   btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v4`,
   gnomes: params.get("gnomes") ?? `gno.land/r/${NS}/testnet4/btcgnomes/v4`,
+  // Pays the test sats for a gnome so anyone can watch a real payment get proven (sponsor/).
+  sponsor: "https://realm-tap-sponsor.vubui6667.workers.dev",
   refreshMs: 30_000,
 }
 

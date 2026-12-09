@@ -1,0 +1,15 @@
+name = "realm-tap-sponsor"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+DAILY_CAP = "20"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "463426c990b042f79ad6c9fc589dbb96"
+
+# Secrets (wrangler secret put): GNO_KEYS — sponsor accounts on Onyx, hex private keys separated by
+# whitespace; BTC_KEY — the testnet4 hot wallet's hex private key.

@@ -1,0 +1,1 @@
+{"name":"realm-tap-sponsor","private":true,"type":"module","dependencies":{"@gnolang/gno-js-client":"^4.1.0","@gnolang/tm2-js-client":"^4.0.0","@noble/hashes":"^2.5.0","@scure/btc-signer":"^2.4.1"}}

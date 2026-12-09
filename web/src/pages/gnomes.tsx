@@ -1,4 +1,4 @@
-import { ExternalLinkIcon, InfoIcon, Move3dIcon, SparklesIcon } from "lucide-react"
+import { EyeIcon, ExternalLinkIcon, HandCoinsIcon, InfoIcon, Move3dIcon, SparklesIcon } from "lucide-react"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -15,7 +15,9 @@ import { num, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalString } from "@/lib/gno"
 import { gnomeTraits, sampleTraits, type GnomeTraits } from "@/lib/gnome-traits"
 import type { Gnome, GnomesConfig, Invoice } from "@/lib/types"
+import { mySponsored, startSponsoredMint } from "@/lib/sponsor"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 // three.js loads only on this page.
 const Gnome3D = lazy(() => import("@/components/gnome-3d"))
@@ -99,6 +101,15 @@ export function GnomesPage() {
     if (id) go(`/pay/${id}`)
   })
 
+  const [sponsored] = useState(mySponsored)
+  const [sponsor, sponsoring] = usePending(async () => {
+    try {
+      go(`/gnomes/watch/${await startSponsoredMint()}`)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  })
+
   const soldOut = !!config && config.minted + config.waiting >= config.max_supply
   const shots = useSnapshots(gnomes)
   const [selected, setSelected] = useState<string | null>(null)
@@ -129,6 +140,14 @@ export function GnomesPage() {
           <ButtonLink href={gnowebUrl(CONFIG.gnomes)} target="_blank" rel="noopener noreferrer" variant="outline">
             The realm on gnoweb <ExternalLinkIcon />
           </ButtonLink>
+          {sponsored ? (
+            <ButtonLink href={`#/gnomes/watch/${sponsored}`} variant="outline"><EyeIcon />Watch your sponsored gnome</ButtonLink>
+          ) : (
+            <Button variant="outline" onClick={sponsor} loading={sponsoring} disabled={!config || soldOut} title="We pay the test sats; you watch the payment get proven">
+              {!sponsoring && <HandCoinsIcon />}
+              {sponsoring ? "Paying the test sats…" : "No wallet? We pay the test sats"}
+            </Button>
+          )}
           {pending ? (
             <ButtonLink href={`#/pay/${pending}`}>Pay for your gnome</ButtonLink>
           ) : (
@@ -188,7 +207,7 @@ export function GnomesPage() {
       <ol className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
         {[
           ["Mint", "You get a btcpay invoice for the exact amount."],
-          ["Pay in bitcoin", "From any wallet, within about 12 blocks."],
+          ["Pay in bitcoin", "From any testnet4 wallet within about 12 blocks, or let us pay the test sats."],
           ["Get your gnome", "Once it confirms, the relay bot mints it to you."],
         ].map(([title, text], i) => (
           <li key={title} className="flex items-start gap-2.5 rounded-xl border p-3.5">
