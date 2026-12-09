@@ -53,6 +53,25 @@ class SyncTest(unittest.TestCase):
         self.assertEqual([c[0] for c in relay.calls], [100, 103, 106])
         self.assertEqual(relay.blocks, chain)
 
+    def run_standby(self, minutes_ago, standby):
+        import time as _time
+        chain = {h: f"a{h}" for h in range(100, 103)}
+        relay = FakeRelay({100: "a100"})
+        mined = int(_time.time() - minutes_ago * 60)
+        header = "00" * 68 + mined.to_bytes(4, "little").hex() + "00" * 8
+        relay_bot.btc_tip_height = lambda: max(chain)
+        relay_bot.btc_hash_at = lambda h: chain[h]
+        relay_bot.btc_header = lambda block_hash: header
+        args = Args()
+        args.standby = standby
+        return relay_bot.sync_once(relay, args)
+
+    def test_standby_leaves_fresh_blocks_to_the_primary(self):
+        self.assertEqual(self.run_standby(minutes_ago=10, standby=30), 0)
+
+    def test_standby_relays_blocks_the_primary_missed(self):
+        self.assertEqual(self.run_standby(minutes_ago=45, standby=30), 2)
+
     def test_up_to_date_sends_nothing(self):
         chain = {h: f"a{h}" for h in range(100, 105)}
         relay, sent = self.run_sync(chain, chain)

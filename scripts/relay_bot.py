@@ -180,6 +180,15 @@ def sync_once(relay, a):
         log(f"reorg: relay tip {rtip}, last common block {fork}")
     if btip <= fork:
         return 0
+    if getattr(a, "standby", 0):
+        # A standby bot leaves the work to the primary until a block has waited this long.
+        raw = btc_header(btc_hash_at(fork + 1))
+        mined = int.from_bytes(bytes.fromhex(raw)[68:72], "little")
+        waited = (time.time() - mined) / 60
+        if waited < a.standby:
+            log(f"standby: block {fork + 1} out for {max(0, waited):.0f} min, leaving it to the primary bot")
+            return 0
+        log(f"standby: block {fork + 1} out for {waited:.0f} min, relaying it")
     parent = fork
     sent = 0
     while parent < btip:
@@ -359,6 +368,8 @@ def main():
     ap.add_argument("--interval", type=int, default=120, help="seconds between checks")
     ap.add_argument("--batch", type=int, default=100)
     ap.add_argument("--once", action="store_true")
+    ap.add_argument("--standby", type=int, default=0, metavar="MINUTES",
+                    help="act as a backup: relay only blocks that have waited this long for the primary bot")
     ap.add_argument("--network", choices=sorted(ESPLORA_BY_NETWORK), default="mainnet",
                     help="Bitcoin network the relay follows")
     ap.add_argument("--swap", default=None, help="btcswap realm whose reservations the bot settles")

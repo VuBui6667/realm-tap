@@ -8,6 +8,7 @@ judging). The text below is what the BUIDL page says, kept here so edits start f
 
 **One-liner:** Any Gno realm can take bitcoin, and anyone can trade GNOT for bitcoin, with no
 custodian, bridge or oracle: a Bitcoin light client written in Gno checks the proof-of-work itself.
+Live on Gno.land's Onyx testnet with Bitcoin testnet4 today; Gno.land mainnet planned for Q1 2027.
 
 **Type:** dApp + realms + package + developer tools (DeFi / infrastructure)
 
