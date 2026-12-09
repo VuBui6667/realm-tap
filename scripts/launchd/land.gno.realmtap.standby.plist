@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs the standby relay every 5 minutes while this Mac is awake.
+     Install: sed "s|REPO|$PWD|g" scripts/launchd/land.gno.realmtap.standby.plist > ~/Library/LaunchAgents/land.gno.realmtap.standby.plist
+              launchctl load ~/Library/LaunchAgents/land.gno.realmtap.standby.plist
+     Remove:  launchctl unload ~/Library/LaunchAgents/land.gno.realmtap.standby.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>land.gno.realmtap.standby</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>REPO/scripts/relay_standby.sh</string></array>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>REPO/logs/standby.log</string>
+  <key>StandardErrorPath</key><string>REPO/logs/standby.log</string>
+</dict>
+</plist>
