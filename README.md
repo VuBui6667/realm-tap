@@ -20,7 +20,7 @@ that follows Bitcoin mainnet); Gno.land mainnet is planned for Q1 2027.
 |---|---|
 | Gno checks Bitcoin itself | The [testnet4 relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and the [mainnet relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) show the tip header they verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/testnet4), or read the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/). |
 | A real bitcoin payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
-| Tested on real Bitcoin data | 42 Gno tests on real headers and transactions: Bitcoin Core's difficulty rule reproduced for 2,117 consecutive testnet4 blocks and a mainnet retarget, txids and Merkle proofs of legacy, segwit and Taproot transactions ([details](#verified-against-real-bitcoin-data)). CI runs them on every push. |
+| Tested on real Bitcoin data | 68 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
 | Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes, and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. A bot can be slow but cannot lie: the realm checks everything it sends. |
 | Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself below. |
@@ -160,6 +160,10 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 
 | Check | Data |
 |---|---|
+| **Every difficulty retarget since genesis** recomputed exactly by `RequiredBits` | all 485 mainnet retargets (heights 2,016–977,760) and all 82 testnet4 retargets so far (BIP94: 59 of them follow a min-difficulty block and come out wrong without it); `scripts/gen_retarget_fixtures.py` |
+| **Differential parsing against Esplora**: txid, inputs, coinbase flag, every output's value, script and address | 312 real mainnet transactions (1,029 outputs, 938 addresses) from 42 blocks, 2009–2026 (coinbase, P2PK, P2PKH, P2SH, bare multisig, OP_RETURN, P2WPKH, P2WSH, Taproot); bech32 addresses through `AddressScript`, Base58 ones through an independent decoder in the test; `scripts/gen_diff_tx_fixtures.py` |
+| **Mutation testing**: each safety check flipped, removed or moved by one must fail a test | `scripts/mutants.sh`: 98 mutants in `header.gno`, `difficulty.gno`, `merkle.gno`, `tx.gno`, `address.gno` and the relay's `relay.gno`, 98 killed (CI runs it) |
+| Relay rules, each pinned by a test | 360 consecutive mainnet headers (977761–978120) driven past the pruning window: batch limit, parent window, wrong bits, 2-hour future limit, median-time-past, less-work branch, accumulated work, `VerifyTx` / `VerifyRawTx` on a real Taproot proof |
 | Header hash, PoW, retarget to `1701f0a3` computed exactly | mainnet blocks 975744–977769 |
 | `RequiredBits` predicts every block's nBits | 2,117 consecutive testnet4 blocks (>1,000 min-difficulty, one BIP94 retarget) |
 | txid, outputs, addresses, Merkle proof | 4 real transactions (coinbase, legacy, P2WPKH, Taproot), block 977780 |
@@ -169,7 +173,8 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 42 tests;
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 68 tests (about 20 s);
+`scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `python3 -m unittest scripts/test_relay_bot.py` — 17 tests for the bot.
 
@@ -203,6 +208,7 @@ sdk/                     @realmtap/btcpay: zero-dependency TypeScript client for
 mcp/                     MCP server on the SDK, for AI agents (claude mcp add btcpay -- node mcp/server.ts)
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
+scripts/mutants.sh       mutation testing of btcspv and the relay
 scripts/*                fixture generators, batch relayer, local end-to-end run
 docs/                    engineering log, demo script
 ```
@@ -214,6 +220,9 @@ git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ..
 (cd ../gno/gnovm && go install ./cmd/gno)
 cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
 ```
+
+Mutation testing: `GNOROOT=../gno scripts/mutants.sh` applies each mutant to a temporary copy,
+runs the package's tests and prints `N mutants, N killed` (any survivor fails the run).
 
 Also `python3 scripts/test_relay_bot.py` (bot), `cd sdk && npm test` (SDK, live against Onyx) and
 `cd mcp && npm install && npm test` (MCP server over stdio). CI (`.github/workflows/test.yml`) runs
