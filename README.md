@@ -27,19 +27,20 @@ that follows Bitcoin mainnet); Gno.land mainnet is planned for Q1 2027.
 
 ## Try it in 3 minutes
 
-No wallet needed for the first three.
+No wallet needed for the first four.
 
 1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/replay)** (one minute). It replays a real bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
 2. **[The front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts.
 3. **[The app](https://realm-tap.pages.dev/#/gnomes)**: drag the 3D gnome, then open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
-4. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**, and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
+4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **No wallet? We pay the test sats**. A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. One per visitor a day; the payment waits for a testnet4 block, usually 10 to 30 minutes.
+5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**, and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
 
 **Demo video:** [2:28, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
 
 Where the code is: [`gno/p/btcspv`](gno/p/btcspv) (Bitcoin in Gno) ·
 [`gno/r/btcrelay`](gno/r/btcrelay) (the light client) · [`gno/r/btcpay`](gno/r/btcpay) (invoices
 for any realm) · [`gno/r/btcgnomes`](gno/r/btcgnomes) (a 3,000-sat NFT built on it) ·
-[`web/`](web) · [`sdk/`](sdk) · [`mcp/`](mcp) · [`watchdog/`](watchdog).
+[`web/`](web) · [`sdk/`](sdk) · [`mcp/`](mcp) · [`watchdog/`](watchdog) · [`sponsor/`](sponsor) (pays the test sats for no-wallet mints).
 
 ## Architecture
 

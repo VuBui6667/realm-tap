@@ -11,6 +11,7 @@ export type Route =
   | { page: "build"; section?: string }
   | { page: "gnomes" }
   | { page: "replay" }
+  | { page: "sponsored"; id: number }
   | { page: "notfound"; path: string }
 
 // Hash routes keep the build a plain static site: #/, #/sell, #/order/12, #/orders, #/wall, #/relay, #/how, #/build, #/replay
@@ -24,6 +25,7 @@ export function parseRoute(hash: string): Route {
   if (head === "wall") return { page: "wall" }
   if (head === "how") return { page: "how", section: arg }
   if (head === "build") return { page: "build", section: arg }
+  if (head === "gnomes" && arg === "watch") return { page: "sponsored", id: Number(path.split("/")[2]) || 0 }
   if (head === "gnomes") return { page: "gnomes" }
   if (head === "replay" || head === "try") return { page: "replay" }
   if (head === "" || head === "sell") return { page: "market", sell: head === "sell" }
