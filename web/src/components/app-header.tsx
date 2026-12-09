@@ -14,7 +14,7 @@ import { shortAddress } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const NAV = [
-  { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
+  { page: "market", href: "#/market", label: "Market", icon: ChartLineIcon },
   { page: "orders", href: "#/orders", label: "My activity", icon: ListIcon },
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },

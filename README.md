@@ -14,6 +14,18 @@ that follows Bitcoin mainnet); Gno.land mainnet is planned for Q1 2027.
   <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
 </p>
 
+## Try it in 3 minutes
+
+No wallet needed for the first four.
+
+1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/replay)** (one minute). It replays a real bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
+2. **[The front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts.
+3. **[The app](https://realm-tap.pages.dev/#/gnomes)**: drag the 3D gnome, then open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
+4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **No wallet? We pay the test sats**. A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day; the payment waits for a testnet4 block, usually 10 to 30 minutes.
+5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**, and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
+
+**Demo video:** [2:28, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
+
 ## Is it real?
 
 | Claim | Check it yourself |
@@ -22,20 +34,9 @@ that follows Bitcoin mainnet); Gno.land mainnet is planned for Q1 2027.
 | A real bitcoin payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
 | Tested on real Bitcoin data | 68 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
-| Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes, and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. A bot can be slow but cannot lie: the realm checks everything it sends. |
-| Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself below. |
+| Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes; a last-resort relay on Cloudflare (`sponsor/`) submits any block that waits 25 minutes, so the relay keeps up even when Actions stalls; and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
+| Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself above. |
 
-## Try it in 3 minutes
-
-No wallet needed for the first four.
-
-1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/replay)** (one minute). It replays a real bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
-2. **[The front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts.
-3. **[The app](https://realm-tap.pages.dev/#/gnomes)**: drag the 3D gnome, then open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
-4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **No wallet? We pay the test sats**. A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. One per visitor a day; the payment waits for a testnet4 block, usually 10 to 30 minutes.
-5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**, and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
-
-**Demo video:** [2:28, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
 
 Where the code is: [`gno/p/btcspv`](gno/p/btcspv) (Bitcoin in Gno) ·
 [`gno/r/btcrelay`](gno/r/btcrelay) (the light client) · [`gno/r/btcpay`](gno/r/btcpay) (invoices

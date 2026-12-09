@@ -3,11 +3,17 @@
 //
 // POST /mint  — one of a few sponsor accounts on Onyx calls btcgnomes.Mint, then this Worker pays
 //               the invoice's exact amount from its testnet4 hot wallet. Returns the invoice and txid.
+//               Body {"to": "g1…"} (optional): once minted, the gnome is sent to that address.
 // GET  /mint/<invoice> — that mint's record: the sponsor account, the invoice, the payment txid.
 // GET  /       — the sponsor's limits and what it has left.
 //
 // Everything after the payment is the normal path: the relay bot submits the block's header,
 // btcpay checks the Merkle proof against it, and btcgnomes mints. This Worker proves nothing.
+//
+// Every 5 minutes (cron) it also sends minted gnomes to the visitors who asked for them, and acts
+// as the last-resort testnet4 relay: when a Bitcoin block has waited BACKUP_AFTER minutes and
+// neither relay bot on GitHub Actions has sent it, it submits the missing headers itself. The
+// relay realm checks them like any other; Cloudflare simply keeps running when Actions stalls.
 // Test coins only. Limits: one mint per visitor per day, DAILY_CAP mints a day in all.
 import { GnoWallet, GnoJSONRPCProvider } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
@@ -133,8 +139,13 @@ async function pay(env, address, sats) {
   return { txid, fee: Number(sel.fee) };
 }
 
+const G1 = /^g1[02-9ac-hj-np-z]{38}$/;
+
 async function startMint(request, env) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const body = await request.json().catch(() => ({}));
+  const to = typeof body?.to === "string" && body.to.trim() ? body.to.trim() : null;
+  if (to && !G1.test(to)) return json({ error: "That isn't a Gno address (g1…)." }, 400);
   const day = today();
   const cap = Number(env.DAILY_CAP || 20);
   const used = Number((await env.STATE.get(`day:${day}`)) || 0);
@@ -148,8 +159,9 @@ async function startMint(request, env) {
   const mint = await mintFromSponsor(env);
   const inv = JSON.parse(await qevalString(`${BTCPAY}.InvoiceJSON(${mint.id})`));
   // Saved before paying: if the payment fails, GET /mint/<invoice> pays it on the next look.
-  const record = { invoice: mint.id, buyer: mint.buyer, gnoTx: mint.gnoTx, address: inv.address, sats: inv.sats, txid: null, fee: null, after: inv.after, createdAt: new Date().toISOString() };
+  const record = { invoice: mint.id, buyer: mint.buyer, gnoTx: mint.gnoTx, address: inv.address, sats: inv.sats, txid: null, fee: null, after: inv.after, to, sentTx: null, createdAt: new Date().toISOString() };
   await env.STATE.put(`mint:${mint.id}`, JSON.stringify(record), { expirationTtl: 30 * 86400 });
+  if (to) await env.STATE.put(`deliver:${mint.id}`, to, { expirationTtl: 2 * 86400 });
   await env.STATE.put(`ip:${day}:${ip}`, String(mint.id), { expirationTtl: 86400 });
   await env.STATE.put(`day:${day}`, String(used + 1), { expirationTtl: 2 * 86400 });
   await payRecord(env, record).catch(() => {});
@@ -178,13 +190,92 @@ async function mintStatus(env, id) {
   // The page reads the block, the relay tip, the invoice and the gnome itself (from mempool.space
   // and the chain); only the sponsor's own record lives here. Free a sponsor account whose mint
   // is settled either way, so it can carry the next one.
-  const order = await qeval(`${GNOMES}.OrderOf(${id}).Gnome`).then((s) => s.match(/\("(.*)" string\)/)?.[1] || "").catch(() => "")
+  const order = await gnomeOf(id)
   const status = await qevalString(`${BTCPAY}.InvoiceJSON(${id})`).then((s) => JSON.parse(s).status).catch(() => "")
   if (order || status === "expired") await env.STATE.delete(`busy:${record.buyer}`)
+  if (order && record.to && !record.sentTx) await deliver(env, record, order).catch((e) => (record.sendError = String(e?.message || e)))
   return json(record)
 }
 
+const gnomeOf = (id) => qeval(`${GNOMES}.OrderOf(${id}).Gnome`).then((s) => s.match(/\("(.*)" string\)/)?.[1] || "").catch(() => "");
+
+/** Sends a minted gnome from the sponsor account that bought it to the visitor's address. */
+async function deliver(env, record, gnome) {
+  const owner = await qeval(`${GNOMES}.OwnerOf("${gnome}")`).then((s) => s.match(/\(([^ ]+) [^)]*address\)/)?.[1] || s).catch(() => "");
+  if (owner.includes(record.to)) {
+    record.sentTx = record.sentTx || "already-sent";
+  } else {
+    let wallet;
+    for (const key of env.GNO_KEYS.trim().split(/\s+/)) {
+      const w = await GnoWallet.fromPrivateKey(hex.decode(key));
+      if ((await w.getAddress()) === record.buyer) wallet = w;
+      if (wallet) break;
+    }
+    if (!wallet) throw new Error("The sponsor account that bought this gnome is gone.");
+    wallet.connect(await GnoJSONRPCProvider.create(RPC));
+    const r = await wallet.callMethod(GNOMES, "TransferFrom", [record.buyer, record.to, gnome], TransactionEndpoint.BROADCAST_TX_COMMIT, undefined, undefined, { gas_fee: "50000ugnot", gas_wanted: 20000000n });
+    record.sentTx = r.hash;
+  }
+  delete record.sendError;
+  await env.STATE.put(`mint:${record.invoice}`, JSON.stringify(record), { expirationTtl: 30 * 86400 });
+  await env.STATE.delete(`deliver:${record.invoice}`);
+}
+
+const BACKUP_AFTER = 25; // minutes; the standby bot on Actions steps in at 30, the watchdog at 45
+
+/** Cron: submits the headers the testnet4 relay lacks, when both relay bots are late. */
+async function backupRelay(env) {
+  const tipOut = await qeval(`${RELAY}.Tip()`);
+  const tip = Number(tipOut.match(/\((\d+) uint64\)/)[1]);
+  const relayHash = tipOut.match(/"([0-9a-f]{64})"/)?.[1];
+  const bitcoinTip = Number((await esplora("/blocks/tip/height")).trim());
+  if (bitcoinTip <= tip) return null;
+  const next = (await esplora(`/block-height/${tip + 1}`)).trim();
+  const waited = (Date.now() / 1000 - JSON.parse(await esplora(`/block/${next}`)).timestamp) / 60;
+  if (waited < BACKUP_AFTER) return null;
+  // Only the plain case, extending the relay's tip. A reorg is left to the bots, which find the
+  // fork point (and the watchdog opens an issue if they don't).
+  if (relayHash !== (await esplora(`/block-height/${tip}`)).trim()) return null;
+  const end = Math.min(bitcoinTip, tip + 6);
+  const headers = [];
+  for (let h = tip + 1; h <= end; h++) {
+    const hash = h === tip + 1 ? next : (await esplora(`/block-height/${h}`)).trim();
+    headers.push((await esplora(`/block/${hash}/header`)).trim());
+  }
+  // The last sponsor account: mints take the first free one, so the two rarely meet.
+  const wallet = await GnoWallet.fromPrivateKey(hex.decode(env.GNO_KEYS.trim().split(/\s+/).at(-1)));
+  wallet.connect(await GnoJSONRPCProvider.create(RPC));
+  const n = headers.length;
+  const gas = 6_000_000 * n + 100_000_000; // what the relay bots allow
+  const r = await wallet.callMethod(RELAY, "SubmitHeaders", [String(tip), headers.join("")], TransactionEndpoint.BROADCAST_TX_COMMIT, undefined, new Map([["ugnot", 400_000 * n + 1_000_000]]), {
+    gas_fee: `${Math.ceil(gas / 1000) + 1}ugnot`,
+    gas_wanted: BigInt(gas),
+  });
+  if (r.deliver_tx?.ResponseBase?.Error) throw new Error(r.deliver_tx.ResponseBase.Log || "SubmitHeaders failed");
+  const done = { at: new Date().toISOString(), from: tip + 1, to: end, waitedMinutes: Math.round(waited), tx: r.hash };
+  await env.STATE.put("backup:last", JSON.stringify(done), { expirationTtl: 30 * 86400 });
+  return done;
+}
+
+/** Cron: delivers gnomes whose visitor closed the page before the mint. */
+async function deliverPending(env) {
+  const { keys } = await env.STATE.list({ prefix: "deliver:" });
+  for (const { name } of keys) {
+    const id = Number(name.slice("deliver:".length));
+    const record = JSON.parse((await env.STATE.get(`mint:${id}`)) || "null");
+    if (!record?.to || record.sentTx) {
+      await env.STATE.delete(name);
+      continue;
+    }
+    const gnome = await gnomeOf(id);
+    if (gnome) await deliver(env, record, gnome).catch((e) => console.error(`deliver ${id}:`, e));
+  }
+}
+
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(Promise.allSettled([deliverPending(env), backupRelay(env).catch((e) => console.error("backup relay:", e))]));
+  },
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(request.url);
@@ -195,7 +286,8 @@ export default {
       if (url.pathname === "/") {
         const { address, sats, checkedAt, stale } = await balanceForDisplay(env);
         const used = Number((await env.STATE.get(`day:${today()}`)) || 0);
-        return json({ sponsorWallet: address, sats, checkedAt, ...(stale && { stale: true }), dailyCap: Number(env.DAILY_CAP || 20), usedToday: used, mintsLeftInWallet: Math.floor(sats / 3300) });
+        const backup = JSON.parse((await env.STATE.get("backup:last")) || "null");
+        return json({ sponsorWallet: address, sats, checkedAt, ...(stale && { stale: true }), dailyCap: Number(env.DAILY_CAP || 20), usedToday: used, mintsLeftInWallet: Math.floor(sats / 3300), backupRelay: { afterMinutes: BACKUP_AFTER, last: backup } });
       }
       return json({ error: "Not found" }, 404);
     } catch (e) {

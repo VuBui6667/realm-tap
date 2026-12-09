@@ -13,6 +13,10 @@ export type SponsoredMint = {
   fee: number | null
   payError?: string
   after: number
+  /** Where the gnome goes once minted, if the visitor gave an address; the transfer's Gno tx. */
+  to?: string | null
+  sentTx?: string | null
+  sendError?: string
   createdAt: string
   bitcoin?: { confirmed: boolean; height: number | null; time: number | null }
   relayTip?: number
@@ -31,9 +35,11 @@ async function asJSON(res: Response) {
   return { ok: res.ok, status: res.status, body }
 }
 
-/** Asks the sponsor to mint a gnome and pay for it. Returns the invoice to watch. */
-export async function startSponsoredMint(): Promise<number> {
-  const { ok, body } = await asJSON(await fetch(`${CONFIG.sponsor}/mint`, { method: "POST" }))
+/** Asks the sponsor to mint a gnome and pay for it, and send it to `to` once minted. Returns the invoice to watch. */
+export async function startSponsoredMint(to?: string | null): Promise<number> {
+  const { ok, body } = await asJSON(
+    await fetch(`${CONFIG.sponsor}/mint`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(to ? { to } : {}) }),
+  )
   const invoice = Number(body.invoice) || null
   if (invoice) localStorage.setItem(KEY, String(invoice))
   if (invoice) return invoice

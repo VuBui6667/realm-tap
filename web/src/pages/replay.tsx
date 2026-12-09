@@ -39,7 +39,7 @@ export function ReplayPage() {
   return (
     <div className="flex flex-col gap-10">
       <header className="flex max-w-[760px] flex-col gap-3">
-        <Badge className="w-fit bg-good-wash text-good">No wallet, no bitcoin needed</Badge>
+        <Badge className="w-fit bg-good-wash text-good">Start here · no wallet, no bitcoin needed</Badge>
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight sm:text-[32px]">Watch a bitcoin payment get proven on Gno</h1>
         <p className="text-[15px] text-muted-foreground">
           A realm on Gno.land can’t see Bitcoin. Realm Tap gives it a light client: block headers whose proof-of-work the realm checks

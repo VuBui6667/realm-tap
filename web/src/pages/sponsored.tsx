@@ -72,7 +72,8 @@ export function SponsoredPage({ id }: { id: number }) {
         if (!live) return
         setM(s)
         setError(null)
-        if (s.gnome || s.invoiceStatus === "expired") return // nothing left to watch
+        // Nothing left to watch once it's minted (and sent, if it goes to the visitor) or expired.
+        if ((s.gnome && (!s.to || s.sentTx)) || s.invoiceStatus === "expired") return
       } catch (e) {
         if (live) setError((e as Error).message)
       }
@@ -122,8 +123,21 @@ export function SponsoredPage({ id }: { id: number }) {
         {
           title: m.gnome ? `Sats Gnome #${m.gnome} minted` : "Gnome minted",
           state: m.gnome ? "done" : paid ? "now" : "next",
-          body: m.gnome ? <>A GRC-721 token, owned by the sponsor account {shortAddress(m.buyer)}, drawn from transaction {short(m.txid ?? "", 6)}. {link(`${gnowebUrl(CONFIG.gnomes)}:${m.gnome}`, "On gnoweb")}</> : <>btcgnomes mints once btcpay says the invoice is paid.</>,
+          body: m.gnome ? <>A GRC-721 token, minted to the sponsor account {shortAddress(m.buyer)}, drawn from transaction {short(m.txid ?? "", 6)}. {link(`${gnowebUrl(CONFIG.gnomes)}:${m.gnome}`, "On gnoweb")}</> : <>btcgnomes mints once btcpay says the invoice is paid.</>,
         },
+        ...(m.to
+          ? [
+              {
+                title: m.sentTx ? "Sent to your wallet" : "Sending it to your wallet",
+                state: m.sentTx ? "done" : m.gnome ? "now" : "next",
+                body: m.sentTx ? (
+                  <>The sponsor account called <code>btcgnomes.TransferFrom</code>{m.sentTx !== "already-sent" && <> (transaction <code>{short(m.sentTx, 6)}</code>)</>}: Sats Gnome #{m.gnome} now belongs to {shortAddress(m.to)}.</>
+                ) : (
+                  <>Once minted, the sponsor account transfers it to {shortAddress(m.to)}.{m.sendError ? ` Retrying (last try: ${m.sendError}).` : ""}</>
+                ),
+              } satisfies Step,
+            ]
+          : []),
       ]
     : []
 

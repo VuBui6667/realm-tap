@@ -214,7 +214,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
         </div>
       </div>
 
-      <SellSheet open={sell} onOpenChange={(value) => !value && go("/")} />
+      <SellSheet open={sell} onOpenChange={(value) => !value && go("/market")} />
     </div>
   )
 }
