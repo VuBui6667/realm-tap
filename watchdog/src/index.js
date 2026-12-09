@@ -9,8 +9,8 @@
 const RPC = "https://rpc.onyx.testnets.gno.land:443";
 const NS = "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma";
 const RELAYS = [
-  { name: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: "https://mempool.space/testnet4/api" },
-  { name: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: "https://mempool.space/api" },
+  { name: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: ["https://mempool.space/testnet4/api", "https://blockstream.info/testnet4/api"] },
+  { name: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: ["https://mempool.space/api", "https://blockstream.info/api"] },
 ];
 const REPO = "VuBui6667/realm-tap";
 const LOW_GNOT = 20;
@@ -23,10 +23,20 @@ async function abci(path, data) {
   return r.Data ? atob(r.Data) : "";
 }
 
-async function esplora(base, path) {
-  const res = await fetch(base + path, { headers: { "user-agent": "realm-tap-watchdog" } });
+async function esploraOnce(base, path) {
+  const res = await fetch(base + path, { headers: { "user-agent": "realm-tap-watchdog" }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`${base}${path}: HTTP ${res.status}`);
   return res.text();
+}
+
+// From a Worker, mempool.space sometimes answers 522 or stalls; Blockstream serves the same API.
+// Both are asked at once and the first answer wins, so one flaky server never raises a false alarm.
+async function esplora(bases, path) {
+  try {
+    return await Promise.any(bases.map((base) => esploraOnce(base, path)));
+  } catch (e) {
+    throw e.errors?.[0] ?? e;
+  }
 }
 
 async function relayStatus(relay, now) {
