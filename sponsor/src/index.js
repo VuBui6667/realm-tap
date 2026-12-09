@@ -35,11 +35,23 @@ async function qeval(expr) {
 }
 const qevalString = async (expr) => JSON.parse((await qeval(expr)).match(/^\((".*") string\)/s)[1]);
 
+// mempool.space sometimes answers a Worker with a 5xx (522: connection timed out); retry those.
 async function esplora(path, init) {
-  const res = await fetch(ESPLORA + path, { ...init, headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`esplora ${path}: ${res.status} ${text.slice(0, 200)}`);
-  return text;
+  let last;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
+    try {
+      const res = await fetch(ESPLORA + path, { ...init, headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
+      const text = await res.text();
+      if (res.ok) return text;
+      last = new Error(`esplora ${path}: ${res.status} ${text.slice(0, 200)}`);
+      if (res.status < 500) throw last;
+    } catch (e) {
+      last = e;
+      if (/: 4\d\d /.test(String(e.message))) throw e;
+    }
+  }
+  throw last;
 }
 
 function hotWallet(env) {
@@ -111,17 +123,34 @@ async function startMint(request, env) {
 
   const mint = await mintFromSponsor(env);
   const inv = JSON.parse(await qevalString(`${BTCPAY}.InvoiceJSON(${mint.id})`));
-  const paid = await pay(env, inv.address, inv.sats);
-  const record = { invoice: mint.id, buyer: mint.buyer, gnoTx: mint.gnoTx, address: inv.address, sats: inv.sats, txid: paid.txid, fee: paid.fee, after: inv.after, createdAt: new Date().toISOString() };
+  // Saved before paying: if the payment fails, GET /mint/<invoice> pays it on the next look.
+  const record = { invoice: mint.id, buyer: mint.buyer, gnoTx: mint.gnoTx, address: inv.address, sats: inv.sats, txid: null, fee: null, after: inv.after, createdAt: new Date().toISOString() };
   await env.STATE.put(`mint:${mint.id}`, JSON.stringify(record), { expirationTtl: 30 * 86400 });
   await env.STATE.put(`ip:${day}:${ip}`, String(mint.id), { expirationTtl: 86400 });
   await env.STATE.put(`day:${day}`, String(used + 1), { expirationTtl: 2 * 86400 });
+  await payRecord(env, record).catch(() => {});
   return json(record, 201);
+}
+
+async function payRecord(env, record) {
+  if (record.txid) return record;
+  const paid = await pay(env, record.address, record.sats);
+  record.txid = paid.txid;
+  record.fee = paid.fee;
+  await env.STATE.put(`mint:${record.invoice}`, JSON.stringify(record), { expirationTtl: 30 * 86400 });
+  return record;
 }
 
 async function mintStatus(env, id) {
   const record = JSON.parse((await env.STATE.get(`mint:${id}`)) || "null");
   if (!record) return json({ error: "No sponsored mint with that invoice." }, 404);
+  if (!record.txid) {
+    try {
+      await payRecord(env, record);
+    } catch (e) {
+      return json({ ...record, payError: String(e?.message || e) });
+    }
+  }
   const [txStatus, tip, inv, order] = await Promise.all([
     esplora(`/tx/${record.txid}/status`).then(JSON.parse).catch(() => ({ confirmed: false })),
     qeval(`${RELAY}.Tip()`).then((s) => Number(s.match(/\((\d+) uint64\)/)[1])),

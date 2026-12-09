@@ -7,8 +7,9 @@ export type SponsoredMint = {
   gnoTx: string
   address: string
   sats: number
-  txid: string
-  fee: number
+  txid: string | null
+  fee: number | null
+  payError?: string
   after: number
   createdAt: string
   bitcoin?: { confirmed: boolean; height: number | null; time: number | null }

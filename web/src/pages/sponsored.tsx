@@ -75,7 +75,7 @@ export function SponsoredPage({ id }: { id: number }) {
   }, [id])
 
   useEffect(() => {
-    if (m?.gnome) gnomeTraits(m.txid, m.gnome).then(setTraits)
+    if (m?.gnome && m.txid) gnomeTraits(m.txid, m.gnome).then(setTraits)
   }, [m?.gnome, m?.txid])
 
   const height = m?.bitcoin?.height ?? null
@@ -89,13 +89,13 @@ export function SponsoredPage({ id }: { id: number }) {
           body: <>A sponsor account called <code>btcgnomes.Mint</code> (transaction <code>{short(m.gnoTx, 6)}</code>) and got btcpay invoice #{m.invoice}: pay exactly {num(m.sats)} sats to {link(`${EXPLORER}/address/${m.address}`, short(m.address, 6))}.</>,
         },
         {
-          title: "Bitcoin payment sent",
-          state: "done",
-          body: <>The sponsor paid {num(m.sats)} sats on testnet4 in {link(`${EXPLORER}/tx/${m.txid}`, short(m.txid, 6))}, {ago(Date.parse(m.createdAt) / 1000)}. An ordinary payment: nothing on Gno.land has seen it yet.</>,
+          title: m.txid ? "Bitcoin payment sent" : "Sending the Bitcoin payment",
+          state: m.txid ? "done" : "now",
+          body: m.txid ? <>The sponsor paid {num(m.sats)} sats on testnet4 in {link(`${EXPLORER}/tx/${m.txid}`, short(m.txid, 6))}, {ago(Date.parse(m.createdAt) / 1000)}. An ordinary payment: nothing on Gno.land has seen it yet.</> : <>Retrying the payment{m.payError ? ` (last try: ${m.payError})` : ""}.</>,
         },
         {
           title: height ? `Mined in Bitcoin block ${num(height)}` : "Waiting for a Bitcoin block",
-          state: height ? "done" : "now",
+          state: height ? "done" : m.txid ? "now" : "next",
           body: height ? <>Mined {m.bitcoin?.time ? ago(m.bitcoin.time) : ""}. {link(`${EXPLORER}/block/${height}`, "See the block")}</> : <>Testnet4 blocks come every 10 to 20 minutes, sometimes longer. This page updates by itself, so you can leave and come back to this link.</>,
         },
         {
@@ -111,7 +111,7 @@ export function SponsoredPage({ id }: { id: number }) {
         {
           title: m.gnome ? `Sats Gnome #${m.gnome} minted` : "Gnome minted",
           state: m.gnome ? "done" : paid ? "now" : "next",
-          body: m.gnome ? <>A GRC-721 token, owned by the sponsor account {shortAddress(m.buyer)}, drawn from transaction {short(m.txid, 6)}. {link(`${gnowebUrl(CONFIG.gnomes)}:${m.gnome}`, "On gnoweb")}</> : <>btcgnomes mints once btcpay says the invoice is paid.</>,
+          body: m.gnome ? <>A GRC-721 token, owned by the sponsor account {shortAddress(m.buyer)}, drawn from transaction {short(m.txid ?? "", 6)}. {link(`${gnowebUrl(CONFIG.gnomes)}:${m.gnome}`, "On gnoweb")}</> : <>btcgnomes mints once btcpay says the invoice is paid.</>,
         },
       ]
     : []
@@ -148,7 +148,7 @@ export function SponsoredPage({ id }: { id: number }) {
       <div className="flex flex-wrap gap-2">
         <ButtonLink href="#/gnomes" variant="outline">All the gnomes</ButtonLink>
         <ButtonLink href="#/replay" variant="outline">How the proof works</ButtonLink>
-        {m && <ButtonLink href={`${EXPLORER}/tx/${m.txid}`} target="_blank" rel="noopener noreferrer" variant="outline">The payment on mempool.space <ExternalLinkIcon /></ButtonLink>}
+        {m?.txid && <ButtonLink href={`${EXPLORER}/tx/${m.txid}`} target="_blank" rel="noopener noreferrer" variant="outline">The payment on mempool.space <ExternalLinkIcon /></ButtonLink>}
       </div>
     </div>
   )
