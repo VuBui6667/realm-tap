@@ -52,7 +52,7 @@ export function OrdersPage() {
             Swap orders and bitcoin payments for <span className="font-mono text-[13px]">{shortAddress(account)}</span>.
           </p>
         </div>
-        <ButtonLink href="#/" variant="outline">Back to market</ButtonLink>
+        <ButtonLink href="#/market" variant="outline">Back to market</ButtonLink>
       </div>
 
       {due?.reservation && (
@@ -79,7 +79,7 @@ export function OrdersPage() {
         </TabsList>
         <TabsContent value="buying">
           {buying.length === 0 ? (
-            <EmptyCard title="No reservations waiting" text="Reserve an order on the market to buy GNOT with bitcoin. Once a purchase settles the market forgets the buyer, so completed ones show in your wallet’s history, not here." href="#/" action="Go to the market" />
+            <EmptyCard title="No reservations waiting" text="Reserve an order on the market to buy GNOT with bitcoin. Once a purchase settles the market forgets the buyer, so completed ones show in your wallet’s history, not here." href="#/market" action="Go to the market" />
           ) : (
             <OrderTable orders={buying} />
           )}

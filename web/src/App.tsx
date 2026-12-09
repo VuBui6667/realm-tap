@@ -56,7 +56,7 @@ function NotFound({ path }: { path: string }) {
         Nothing lives at <code className="font-mono text-foreground break-all">#/{path}</code>. Check the link you were given.
       </p>
       <div className="flex flex-wrap gap-2">
-        <ButtonLink href="#/" variant="outline">Market</ButtonLink>
+        <ButtonLink href="#/market" variant="outline">Market</ButtonLink>
         <ButtonLink href="#/gnomes" variant="outline">Sats Gnomes</ButtonLink>
         <ButtonLink href="#/build" variant="outline">Build with it</ButtonLink>
       </div>

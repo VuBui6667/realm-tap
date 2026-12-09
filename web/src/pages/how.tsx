@@ -41,7 +41,7 @@ export function HowPage({ section }: { section?: string }) {
           </ButtonLink>
         ))}
         <Separator className="my-3" />
-        <ButtonLink href="#/" variant="outline" size="sm" className="justify-start">Open the market</ButtonLink>
+        <ButtonLink href="#/market" variant="outline" size="sm" className="justify-start">Open the market</ButtonLink>
       </nav>
 
       <article className="flex max-w-[680px] min-w-0 flex-[999_1_560px] flex-col gap-5 text-base leading-[1.65]">
@@ -107,7 +107,7 @@ export function HowPage({ section }: { section?: string }) {
           Bitcoin is the first tap. Any realm can accept bitcoin with the same package today. Next come Bitcoin Cash, Cosmos chains through IBC, and Ethereum once Gno has the cryptography it needs.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <ButtonLink href="#/">Open the market</ButtonLink>
+          <ButtonLink href="#/market">Open the market</ButtonLink>
           <ButtonLink href={gnowebUrl(CONFIG.swap)} target="_blank" rel="noopener noreferrer" variant="outline">Read the realm on gnoweb</ButtonLink>
         </div>
       </article>

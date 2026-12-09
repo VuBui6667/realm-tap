@@ -43,7 +43,7 @@ export function OrderPage({ id }: { id: number }) {
       <div className="mx-auto flex max-w-[640px] flex-col items-start gap-3 py-12">
         <h1 className="text-2xl font-semibold tracking-tight">There is no order {id}</h1>
         <p className="text-muted-foreground">The swap realm has no order with that number.</p>
-        <ButtonLink href="#/" variant="outline">Back to market</ButtonLink>
+        <ButtonLink href="#/market" variant="outline">Back to market</ButtonLink>
       </div>
     )
   }
@@ -55,7 +55,7 @@ export function OrderPage({ id }: { id: number }) {
 function Breadcrumb({ id }: { id: number }) {
   return (
     <nav aria-label="Breadcrumb" className="text-[13px] text-muted-foreground">
-      <a href="#/" className="hover:text-foreground">Market</a> <span aria-hidden="true">/</span> Order <span className="font-mono">#{id}</span>
+      <a href="#/market" className="hover:text-foreground">Market</a> <span aria-hidden="true">/</span> Order <span className="font-mono">#{id}</span>
     </nav>
   )
 }
@@ -303,7 +303,7 @@ function SettledView({ order }: { order: Order }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href="#/">Back to market</ButtonLink>
+          <ButtonLink href="#/market">Back to market</ButtonLink>
           <ButtonLink href={txUrl} target="_blank" rel="noopener noreferrer" variant="outline">View the Bitcoin transaction</ButtonLink>
         </div>
       </div>
