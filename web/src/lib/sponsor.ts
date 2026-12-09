@@ -1,4 +1,6 @@
-import { CONFIG } from "@/lib/config"
+import { CONFIG, esploraFor } from "@/lib/config"
+import { qevalJSON, qevalString, qevalUints } from "@/lib/gno"
+import type { Invoice } from "@/lib/types"
 
 /** A mint paid by the sponsor Worker (sponsor/), and where it stands. */
 export type SponsoredMint = {
@@ -39,8 +41,23 @@ export async function startSponsoredMint(): Promise<number> {
   throw new Error("The sponsor returned no invoice")
 }
 
+/** The sponsor's record, then where it stands, read straight from mempool.space and the chain. */
 export async function sponsoredStatus(invoice: number): Promise<SponsoredMint> {
   const { ok, body } = await asJSON(await fetch(`${CONFIG.sponsor}/mint/${invoice}`))
   if (!ok) throw new Error(body.error ?? "Can’t reach the sponsor")
-  return body as SponsoredMint
+  const m = body as SponsoredMint
+  const [tx, tip, inv, gnome] = await Promise.all([
+    m.txid ? fetch(`${esploraFor("bitcoin-testnet4")}/tx/${m.txid}/status`).then((r) => r.json()).catch(() => null) : null,
+    qevalUints(CONFIG.relay, "Tip()").then((n) => n[0]).catch(() => undefined),
+    qevalJSON<Invoice>(CONFIG.btcpay, `InvoiceJSON(${invoice})`).catch(() => null),
+    qevalString(CONFIG.gnomes, `OrderOf(${invoice}).Gnome`).catch(() => ""),
+  ])
+  return {
+    ...m,
+    bitcoin: { confirmed: !!tx?.confirmed, height: tx?.block_height ?? null, time: tx?.block_time ?? null },
+    relayTip: tip,
+    invoiceStatus: inv?.status,
+    blocksLeft: inv?.blocks_left,
+    gnome: gnome || null,
+  }
 }

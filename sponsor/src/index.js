@@ -3,7 +3,7 @@
 //
 // POST /mint  — one of a few sponsor accounts on Onyx calls btcgnomes.Mint, then this Worker pays
 //               the invoice's exact amount from its testnet4 hot wallet. Returns the invoice and txid.
-// GET  /mint/<invoice> — where that mint stands: Bitcoin tx, block, relay tip, invoice, gnome.
+// GET  /mint/<invoice> — that mint's record: the sponsor account, the invoice, the payment txid.
 // GET  /       — the sponsor's limits and what it has left.
 //
 // Everything after the payment is the normal path: the relay bot submits the block's header,
@@ -28,7 +28,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body, null, 2),
 
 async function qeval(expr) {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qeval", data: btoa(expr) } };
-  const res = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(RPC, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const r = (await res.json()).result?.response?.ResponseBase;
   if (!r || r.Error) throw new Error(`qeval ${expr}: ${JSON.stringify(r?.Error ?? r)}`);
   return atob(r.Data || "");
@@ -41,7 +41,7 @@ async function esplora(path, init) {
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
     try {
-      const res = await fetch(ESPLORA + path, { ...init, headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
+      const res = await fetch(ESPLORA + path, { ...init, signal: AbortSignal.timeout(8000), headers: { "user-agent": "realm-tap-sponsor", ...(init?.headers || {}) } });
       const text = await res.text();
       if (res.ok) return text;
       last = new Error(`esplora ${path}: ${res.status} ${text.slice(0, 200)}`);
@@ -151,25 +151,13 @@ async function mintStatus(env, id) {
       return json({ ...record, payError: String(e?.message || e) });
     }
   }
-  const [txStatus, tip, inv, order] = await Promise.all([
-    esplora(`/tx/${record.txid}/status`).then(JSON.parse).catch(() => ({ confirmed: false })),
-    qeval(`${RELAY}.Tip()`).then((s) => Number(s.match(/\((\d+) uint64\)/)[1])),
-    qevalString(`${BTCPAY}.InvoiceJSON(${id})`).then(JSON.parse),
-    qeval(`${GNOMES}.OrderOf(${id}).Gnome`).then((s) => s.match(/\("(.*)" string\)/)?.[1] || ""),
-  ]);
-  if (inv.status !== "paid" && !order && record.buyer) {
-    // Free the sponsor account once its mint can no longer be paid.
-    if (inv.status === "expired") await env.STATE.delete(`busy:${record.buyer}`);
-  }
-  if (order) await env.STATE.delete(`busy:${record.buyer}`);
-  return json({
-    ...record,
-    bitcoin: { confirmed: !!txStatus.confirmed, height: txStatus.block_height ?? null, time: txStatus.block_time ?? null },
-    relayTip: tip,
-    invoiceStatus: inv.status,
-    blocksLeft: inv.blocks_left,
-    gnome: order || null,
-  });
+  // The page reads the block, the relay tip, the invoice and the gnome itself (from mempool.space
+  // and the chain); only the sponsor's own record lives here. Free a sponsor account whose mint
+  // is settled either way, so it can carry the next one.
+  const order = await qeval(`${GNOMES}.OrderOf(${id}).Gnome`).then((s) => s.match(/\("(.*)" string\)/)?.[1] || "").catch(() => "")
+  const status = await qevalString(`${BTCPAY}.InvoiceJSON(${id})`).then((s) => JSON.parse(s).status).catch(() => "")
+  if (order || status === "expired") await env.STATE.delete(`busy:${record.buyer}`)
+  return json(record)
 }
 
 export default {
