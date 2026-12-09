@@ -60,6 +60,9 @@ jobs:
             ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap \
             ./r/btcpay ./r/btcnames ./r/btcgnomes
 
+      - name: Mutation testing (every mutant must be killed)
+        run: GNOROOT=~/gno-src JOBS=4 bash scripts/mutants.sh
+
   bot:
     name: Relay bot
     runs-on: ubuntu-latest
