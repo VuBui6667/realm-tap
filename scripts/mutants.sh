@@ -156,9 +156,12 @@ PY
   pkg="./$(dirname "$file")"
   if (cd "$dir" && "$GNO" test -failfast -timeout 300s "$pkg" >"$dir.log" 2>&1); then
     printf 'SURVIVED  #%-3s %s\n' "$n" "$line"
-  elif grep -qE '[1-9][0-9]* build errors|code=gno[A-Za-z]*Error' "$dir.log"; then
-    # A mutant that does not compile proves nothing about the tests.
+    tail -5 "$dir.log" | sed "s/^/  #$n | /" >&2
+  # gno reports a mutant that doesn't compile as "file.gno:L:C: ... (code=gnoTypeCheckError)".
+  elif grep -qE '[1-9][0-9]* build errors|^[^ ]+\.gno:[0-9]+:[0-9]+: .*\(code=gno[A-Za-z]*Error\)$' "$dir.log"; then
+    # A mutant that does not compile proves nothing about the tests. Show why, so CI says so.
     printf 'NOBUILD   #%-3s %s\n' "$n" "$line"
+    grep -vE '^\s*$' "$dir.log" | head -20 | sed "s/^/  #$n | /" >&2
   else
     printf 'killed    #%-3s %s\n' "$n" "$line"
   fi
