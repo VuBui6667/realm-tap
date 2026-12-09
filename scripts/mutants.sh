@@ -154,7 +154,17 @@ PY
     return
   fi
   pkg="./$(dirname "$file")"
-  if (cd "$dir" && "$GNO" test -failfast -timeout 300s "$pkg" >"$dir.log" 2>&1); then
+  # Parallel jobs share gno's module cache and its lock: a run that only lost that race
+  # ("modcache already locked") says nothing about the mutant, so run it again.
+  for try in 1 2 3 4 5 6; do
+    (cd "$dir" && "$GNO" test -failfast -timeout 300s "$pkg" >"$dir.log" 2>&1)
+    status=$?
+    grep -q 'modcache already locked' "$dir.log" || break
+    sleep "$try"
+  done
+  if grep -q 'modcache already locked' "$dir.log"; then
+    printf 'LOCKED    #%-3s %s\n' "$n" "$line"
+  elif [ "$status" -eq 0 ]; then
     printf 'SURVIVED  #%-3s %s\n' "$n" "$line"
     tail -5 "$dir.log" | sed "s/^/  #$n | /" >&2
   # gno reports a mutant that doesn't compile as "file.gno:L:C: ... (code=gnoTypeCheckError)".
@@ -192,5 +202,7 @@ if [ "$killed" -ne "$ran" ]; then
   [ "$broken" -gt 0 ] && echo "$broken mutants no longer apply: update their OLD text" >&2
   nobuild=$(grep -c '^NOBUILD' "$WORK/results.txt")
   [ "$nobuild" -gt 0 ] && echo "$nobuild mutants do not compile: make them valid code" >&2
+  locked=$(grep -c '^LOCKED' "$WORK/results.txt")
+  [ "$locked" -gt 0 ] && echo "$locked mutants never got gno's module cache lock: try fewer JOBS" >&2
   exit 1
 fi
