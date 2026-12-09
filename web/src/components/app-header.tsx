@@ -1,4 +1,4 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, SparklesIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
 import { copy } from "@/components/copy-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -60,6 +60,9 @@ export function AppHeader({ route }: { route: Route }) {
           })}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <ButtonLink href="#/replay" variant={route.page === "replay" ? "secondary" : "ghost"} size="sm" className="hidden md:inline-flex lg:hidden xl:inline-flex" aria-current={route.page === "replay" ? "page" : undefined}>
+            <PlayCircleIcon />Try it, no wallet
+          </ButtonLink>
           <ButtonLink href="#/relay" variant="outline" size="sm" className="hidden sm:inline-flex" title={`Gno.land ${CONFIG.chainId}`}>
             <Dot className={!relay ? "bg-muted-foreground/40" : fresh ? "bg-good" : "bg-brand"} />
             Onyx · {relay ? networkLabel(relay.network) : <Skeleton className="h-3 w-12" />}

@@ -20,8 +20,10 @@ Built for the Gnome Tavern hackathon (Gno.land, December 2026).
 
 ## Judges' quickstart: 3 links, 3 minutes
 
-Nothing to install, no wallet needed. Rather watch? The [2:28 demo video](https://vubui6667.github.io/realm-tap/demo.mp4)
-walks through all of it.
+Nothing to install, no wallet needed. Fastest: **[watch a payment get proven](https://realm-tap.pages.dev/#/replay)**
+(one minute). It replays a real bitcoin payment with every check redone in your browser, then lets you
+ask the relay realm about any recent Bitcoin transaction, live. Rather watch? The
+[2:28 demo video](https://vubui6667.github.io/realm-tap/demo.mp4) walks through all of it.
 
 1. **Bitcoin, verified on Gno.** Open the [front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6). The
    testnet4 tip it shows is a header a realm checked itself (proof-of-work, difficulty rules,

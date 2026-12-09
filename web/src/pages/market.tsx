@@ -43,6 +43,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
         <a href="#/gnomes" className="font-medium text-foreground underline underline-offset-4">Sats Gnome</a>, post on the{" "}
         <a href="#/wall" className="font-medium text-foreground underline underline-offset-4">wall</a>, or{" "}
         <a href="#/build" className="font-medium text-foreground underline underline-offset-4">take bitcoin in your own realm</a>.
+        No wallet? <a href="#/replay" className="font-medium text-foreground underline underline-offset-4">Watch a payment get proven</a> and ask the realm yourself.
       </p>
       <section aria-labelledby="chain-h" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
