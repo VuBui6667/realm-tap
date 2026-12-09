@@ -15,6 +15,8 @@ custodian, bridge or oracle: a Bitcoin light client written in Gno checks the pr
 - GitHub: https://github.com/VuBui6667/realm-tap
 - Start here (front page on gnoweb, live numbers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6
 - Web app: https://realm-tap.pages.dev/
+- Try it with no wallet (one minute): https://realm-tap.pages.dev/#/replay, a real payment replayed
+  with every check redone in the browser, then a live read-only query to the relay realm
 - Demo video (2:28): https://vubui6667.github.io/realm-tap/demo.mp4 (DoraHacks counts a video
   only from YouTube, Vimeo, Loom or a direct file off github.com, so the deploy-web workflow
   copies the 1080p release asset to Pages; 4K: https://github.com/VuBui6667/realm-tap/releases/tag/demo-video-2026-12-03)

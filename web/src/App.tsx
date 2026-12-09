@@ -14,6 +14,7 @@ import { MarketPage } from "@/pages/market"
 import { OrderPage } from "@/pages/order"
 import { OrdersPage } from "@/pages/orders"
 import { RelayPage } from "@/pages/relay"
+import { ReplayPage } from "@/pages/replay"
 import { PayPage } from "@/pages/pay"
 import { WallPage } from "@/pages/wall"
 
@@ -31,6 +32,8 @@ function Page({ route }: { route: Route }) {
       return <PayPage id={route.id} />
     case "gnomes":
       return <GnomesPage />
+    case "replay":
+      return <ReplayPage />
     case "build":
       return <IntegratePage section={route.section} />
     case "how":
@@ -68,6 +71,7 @@ const TITLES: Record<Route["page"], string> = {
   pay: "Bitcoin payment",
   build: "Build with it",
   gnomes: "Sats Gnomes",
+  replay: "Watch a payment get proven",
   notfound: "Not found",
 }
 
@@ -76,7 +80,8 @@ function footerRealm(route: Route) {
   switch (route.page) {
     case "wall": return CONFIG.wall
     case "gnomes": return CONFIG.gnomes
-    case "relay": return CONFIG.relay
+    case "relay":
+    case "replay": return CONFIG.relay
     case "pay":
     case "build": return CONFIG.btcpay
     default: return CONFIG.swap
