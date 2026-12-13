@@ -17,7 +17,15 @@
 #   NAMES=                btcnames example realm path under gno.land/r/<addr>/ (needs PAY; not deployed when empty)
 #   GNOMES=               btcgnomes (Sats Gnomes NFT) example realm path under gno.land/r/<addr>/ (needs PAY)
 #   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
+#                         (testnet4-gnoland: testnet4 with a small window, for Gno.land mainnet)
 #   GNOKEY, REMOTE, CHAINID
+#   GAS_WANTED=300000000 GAS_FEE=300000ugnot   per package (the fee is charged in full)
+#   GNOWEB=https://onyx.testnets.gno.land   gnoweb host for the links printed at the end
+#   CHAIN_LABEL=Onyx      the Gno.land network named on the front page
+#   BTC_MAINNET_RELAY=btcrelay/v2   Bitcoin mainnet relay the front page links ("" for none)
+#
+# Gno.land mainnet: REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GNOWEB=https://gno.land
+#   CHAIN_LABEL="Gno.land mainnet" BTC_MAINNET_RELAY= NETWORK=testnet4-gnoland
 # Test files are not deployed (they hold large fixtures and would cost storage deposit).
 set -euo pipefail
 
@@ -27,6 +35,11 @@ GNOKEY="${GNOKEY:-gnokey}"
 REMOTE="${REMOTE:-https://rpc.onyx.testnets.gno.land:443}"
 CHAINID="${CHAINID:-onyx-1}"
 NETWORK="${NETWORK:-mainnet}"
+GAS_WANTED="${GAS_WANTED:-300000000}"   # per addpkg; the fee must cover it at the chain's gas price
+GAS_FEE="${GAS_FEE:-300000ugnot}"
+GNOWEB="${GNOWEB:-https://onyx.testnets.gno.land}"
+CHAIN_LABEL="${CHAIN_LABEL:-Onyx}"
+BTC_MAINNET_RELAY="${BTC_MAINNET_RELAY-btcrelay/v2}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 home_args=()
@@ -83,6 +96,11 @@ for f in "$BUILD"/*/*; do
     -e "s#gno.land/r/realmtap/btcnames#${N_PATH:-gno.land/r/realmtap/btcnames}#g" \
     -e "s#gno.land/r/realmtap/btcgnomes#${G_PATH:-gno.land/r/realmtap/btcgnomes}#g" "$f"
 done
+if [ -n "$H_PATH" ]; then
+  sed -i.bak -e "s#chainLabel      = \"Onyx\"#chainLabel      = \"$CHAIN_LABEL\"#" \
+    -e "s#btcMainnetRelay = \"btcrelay/v2\"#btcMainnetRelay = \"$BTC_MAINNET_RELAY\"#" "$BUILD/realmtap/home.gno"
+  grep -q "chainLabel      = \"$CHAIN_LABEL\"" "$BUILD/realmtap/home.gno" || { echo "could not set CHAIN_LABEL" >&2; exit 1; }
+fi
 for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
 
 pw_args=()
@@ -109,11 +127,11 @@ deploy_once() {
   echo "== addpkg $path"
   if [ ${#pw_args[@]} -gt 0 ]; then
     echo "" | "$GNOKEY" maketx addpkg -pkgdir "$dir" -pkgpath "$path" \
-      -gas-wanted 300000000 -gas-fee 300000ugnot -max-deposit 30000000ugnot \
+      -gas-wanted "$GAS_WANTED" -gas-fee "$GAS_FEE" -max-deposit 30000000ugnot \
       -broadcast -chainid "$CHAINID" -remote "$REMOTE" ${home_args[@]+"${home_args[@]}"} "${pw_args[@]}" "$KEY"
   else
     "$GNOKEY" maketx addpkg -pkgdir "$dir" -pkgpath "$path" \
-      -gas-wanted 300000000 -gas-fee 300000ugnot -max-deposit 30000000ugnot \
+      -gas-wanted "$GAS_WANTED" -gas-fee "$GAS_FEE" -max-deposit 30000000ugnot \
       -broadcast -chainid "$CHAINID" -remote "$REMOTE" ${home_args[@]+"${home_args[@]}"} "$KEY"
   fi
 }
@@ -147,11 +165,11 @@ fi
 if [ -n "$H_PATH" ]; then
   exists "$H_PATH" && echo "== $H_PATH already deployed" || { deploy "$BUILD/realmtap" "$H_PATH"; sleep 6; }
 fi
-echo "Done. Relay: https://onyx.testnets.gno.land/r/$ADDR/${REALM:-btcrelay}"
-[ -n "$S_PATH" ] && echo "      Swap:  https://onyx.testnets.gno.land/r/$ADDR/$SWAP"
-[ -n "$W_PATH" ] && echo "      Wall:  https://onyx.testnets.gno.land/r/$ADDR/$WALL"
-[ -n "$H_PATH" ] && echo "      Home:  https://onyx.testnets.gno.land/r/$ADDR/$HUB"
-[ -n "$PAY_PATH" ] && echo "      Pay:   https://onyx.testnets.gno.land/r/$ADDR/$PAY"
-[ -n "$N_PATH" ] && echo "      Names: https://onyx.testnets.gno.land/r/$ADDR/$NAMES"
-[ -n "$G_PATH" ] && echo "      Gnomes: https://onyx.testnets.gno.land/r/$ADDR/$GNOMES"
+echo "Done. Relay: $GNOWEB/r/$ADDR/${REALM:-btcrelay}"
+[ -n "$S_PATH" ] && echo "      Swap:  $GNOWEB/r/$ADDR/$SWAP"
+[ -n "$W_PATH" ] && echo "      Wall:  $GNOWEB/r/$ADDR/$WALL"
+[ -n "$H_PATH" ] && echo "      Home:  $GNOWEB/r/$ADDR/$HUB"
+[ -n "$PAY_PATH" ] && echo "      Pay:   $GNOWEB/r/$ADDR/$PAY"
+[ -n "$N_PATH" ] && echo "      Names: $GNOWEB/r/$ADDR/$NAMES"
+[ -n "$G_PATH" ] && echo "      Gnomes: $GNOWEB/r/$ADDR/$GNOMES"
 exit 0

@@ -78,12 +78,15 @@ jobs:
           rm -f "$RUNNER_TEMP/key.armor"
 
       # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
-      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay)
+      # Gno.land mainnet (gnoland-1) runs every fifth round: there each transaction costs real GNOT, and a
+      # batch of headers costs little more than one. Its packages wait for GPAS approval; until then the call fails.
+      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay; then gnoland-1)
         env:
           LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
           GH_TOKEN: ${{ github.token }} # to redeploy the web app after a mint, so new gnomes get their 3D renders
         run: |
           end=$(( SECONDS + LOOP_MINUTES * 60 ))
+          round=0
           while :; do
             python3 -I scripts/relay_bot.py --once --network testnet4 \
               --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
@@ -93,6 +96,15 @@ jobs:
             python3 -I scripts/relay_bot.py --once --network mainnet \
               --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
               --pkgpath "gno.land/r/$NS/btcrelay/v2" || true
+            if [ $(( round % 5 )) -eq 0 ]; then
+              python3 -I scripts/relay_bot.py --once --network testnet4 \
+                --remote https://rpc.gno.land:443 --chainid gnoland-1 \
+                --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
+                --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v6" \
+                --wall "gno.land/r/$NS/testnet4/btcwall/v4" --btcpay "gno.land/r/$NS/testnet4/btcpay/v4" \
+                --gnomes "gno.land/r/$NS/testnet4/btcgnomes/v4" || true
+            fi
+            round=$(( round + 1 ))
             [ $SECONDS -ge $end ] && break
             sleep 120
           done

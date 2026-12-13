@@ -25,6 +25,10 @@ const (
 
 	webApp = "https://vubui6667.github.io/realm-tap/"
 	repo   = "https://github.com/VuBui6667/realm-tap"
+
+	// Rewritten at deploy time by scripts/deploy_onyx.sh (CHAIN_LABEL, BTC_MAINNET_RELAY).
+	chainLabel      = "Onyx"        // the Gno.land network these realms live on
+	btcMainnetRelay = "btcrelay/v2" // a Bitcoin mainnet relay under the same namespace; "" when there is none
 )
 
 func Render(_ string) string {
@@ -47,8 +51,11 @@ func Render(_ string) string {
 	b.WriteString("<gno-columns>\n")
 	b.WriteString("### Bitcoin, verified on Gno\n")
 	b.WriteString("Bitcoin " + network + " block **" + commas(tip) + "** is the relay's tip, checked " + ago(int64(btcrelay.TipTime())) +
-		". It keeps " + commas(tip-lowest+1) + " headers and follows the chain with the most work. " +
-		"A second relay follows [Bitcoin mainnet](" + mainnetRelay() + ") the same way.\n\n")
+		". It keeps " + commas(tip-lowest+1) + " headers and follows the chain with the most work.")
+	if btcMainnetRelay != "" {
+		b.WriteString(" A second relay follows [Bitcoin mainnet](" + mainnetRelay() + ") the same way.")
+	}
+	b.WriteString("\n\n")
 	b.WriteString("<gno-button href=\"" + link(relayPath) + "\" label=\"Open the relay\" variant=\"outline\" />\n")
 	b.WriteString("<gno-columns-sep />\n")
 	b.WriteString("### Any realm can take bitcoin\n")
@@ -100,13 +107,19 @@ func Render(_ string) string {
 	b.WriteString("Bitcoin's proof-of-work, the code of these realms (public, and fixed once deployed), and a starting " +
 		"checkpoint you can compare with any block explorer. Not a custodian, not a multisig, not an oracle, and not the bot " +
 		"that relays headers: it can delay a payout, never forge one.\n\n")
-	b.WriteString("> [!WARNING] Hackathon software\n> Unaudited, on test networks only. Each swap order is capped at 1,000 GNOT.\n\n")
+	b.WriteString("> [!WARNING] Hackathon software\n> Unaudited. Each swap order is capped at 1,000 GNOT.")
+	if network != "mainnet" {
+		b.WriteString(" The relay follows Bitcoin " + network + ", whose coins have no value: trade only test amounts.")
+	}
+	b.WriteString("\n\n")
 
-	b.WriteString("## Everything, live on Onyx\n\n")
+	b.WriteString("## Everything, live on " + chainLabel + "\n\n")
 	b.WriteString("| What | Where |\n|---|---|\n")
 	b.WriteString("| Light-client package | [`" + link(spvPath) + "`](" + link(spvPath) + ") |\n")
 	b.WriteString("| Relay, Bitcoin " + network + " | [`" + link(relayPath) + "`](" + link(relayPath) + ") |\n")
-	b.WriteString("| Relay, Bitcoin mainnet (real headers) | [`" + mainnetRelay() + "`](" + mainnetRelay() + ") |\n")
+	if btcMainnetRelay != "" {
+		b.WriteString("| Relay, Bitcoin mainnet (real headers) | [`" + mainnetRelay() + "`](" + mainnetRelay() + ") |\n")
+	}
 	b.WriteString("| btcpay: invoices for any realm | [`" + link(payPath) + "`](" + link(payPath) + ") |\n")
 	b.WriteString("| Sats Gnomes (GRC-721, built on btcpay) | [`" + link(gnomesPath) + "`](" + link(gnomesPath) + ") |\n")
 	b.WriteString("| Names (built on btcpay) | [`" + link(namesPath) + "`](" + link(namesPath) + ") |\n")
@@ -144,7 +157,7 @@ func link(pkgPath string) string { return strings.TrimPrefix(pkgPath, "gno.land"
 // mainnetRelay sits under the same namespace as the testnet4 relay.
 func mainnetRelay() string {
 	parts := strings.Split(relayPath, "/") // gno.land, r, <namespace>, ...
-	return "/r/" + parts[2] + "/btcrelay/v2"
+	return "/r/" + parts[2] + "/" + btcMainnetRelay
 }
 
 func ago(unix int64) string {

@@ -9,6 +9,7 @@ import btcspv "gno.land/p/realmtap/btcspv"
 // the first block of a difficulty period (977760 % 2016 == 0).
 const (
 	keepWindow = 288 // blocks kept; older ones are pruned (about two days)
+	pruneSlack = 32  // prune only once this many extra blocks pile up, so deletes are batched
 
 	checkpointHeight = 977760
 	checkpointHeader = "0040bf31bfddb3ed4ce890a6cd46f25dfc6c8b324096898e894c01000000000000000000a65c6dc9d964e093e833374e7905849eef42f34000bc039f960f9e2d8c4d5edc6012096ba3f00117c42a2697"

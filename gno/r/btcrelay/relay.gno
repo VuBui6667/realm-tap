@@ -31,10 +31,10 @@ import (
 	btcspv "gno.land/p/realmtap/btcspv"
 )
 
-// The network (params) and the checkpoint are in network.gno.
+// The network (params), the checkpoint and the stored window (keepWindow,
+// pruneSlack) are in network.gno.
 const (
 	maxBatch      = 200         // headers per SubmitHeaders call (also the deepest reorg handled)
-	pruneSlack     = 32          // prune only once this many extra blocks pile up, so deletes are batched
 	maxFutureDrift = 2 * 60 * 60 // seconds a header may run ahead of Gno block time
 	medianSpan     = 11          // blocks in Bitcoin's median-time-past rule
 )

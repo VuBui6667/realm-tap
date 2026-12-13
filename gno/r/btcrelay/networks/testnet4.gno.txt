@@ -3,11 +3,13 @@ package btcrelay
 import btcspv "gno.land/p/realmtap/btcspv"
 
 // Network: Bitcoin testnet4 (BIP94). Deployed by scripts/deploy_onyx.sh with NETWORK=testnet4.
+// The Gno.land mainnet (gnoland-1) deployment uses testnet4-gnoland.gno.txt instead.
 //
 // Checkpoint: block 163296 (0000000000000001c50ce8b6b6d8155642a4efb83168c9f792f2efe3ef997ebe),
 // the first block of a difficulty period (163296 % 2016 == 0).
 const (
 	keepWindow = 144 // blocks kept; older ones are pruned (one to two days on testnet4)
+	pruneSlack = 32  // prune only once this many extra blocks pile up, so deletes are batched
 
 	checkpointHeight = 163296
 	checkpointHeader = "00807824d7fa04e54bdcc3da841205b14a611cdf6091ff55f11d1254ebf5c103000000007a1ef7cfcf50687cdaf22cf625f757d7f4cc846a8c5b110aad72f1aa4ea8465609b6066bed150219065a8b4c"
