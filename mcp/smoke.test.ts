@@ -9,7 +9,7 @@ const json = (r: unknown) => JSON.parse((r as TextResult).content[0].text)
 
 test("the btcpay MCP server answers over stdio", async () => {
   const client = new Client({ name: "smoke", version: "0" })
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [new URL("./server.ts", import.meta.url).pathname] }))
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [new URL("./server.ts", import.meta.url).pathname], env: { ...process.env, BTCPAY_NETWORK: process.env.BTCPAY_NETWORK ?? "onyx" } as Record<string, string> }))
   try {
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((t) => t.name).sort(), [

@@ -6,7 +6,9 @@ import { AppHeader, TabBar } from "@/components/app-header"
 import { ChainProvider, useChain } from "@/hooks/use-chain"
 import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
-import { CONFIG, gnowebUrl } from "@/lib/config"
+import { useNetworkHealth, type NetworkHealth } from "@/hooks/use-network-health"
+import { CONFIG, gnowebUrl, switchNetwork } from "@/lib/config"
+import { ago } from "@/lib/format"
 import { HowPage } from "@/pages/how"
 import { GnomesPage } from "@/pages/gnomes"
 import { SponsoredPage } from "@/pages/sponsored"
@@ -93,14 +95,45 @@ function footerRealm(route: Route) {
   }
 }
 
-function ErrorBanner() {
+const OTHER = CONFIG.network === "mainnet" ? { id: "onyx", label: "testnet" } as const : { id: "mainnet", label: "mainnet" } as const
+const HERE = CONFIG.network === "mainnet" ? "Gno.land mainnet" : "The Onyx testnet"
+
+/** What the visitor should know when the chosen network can't serve the app, in plain words. */
+function healthMessage(health: NetworkHealth): { tone: "bad" | "wait"; text: string } | null {
+  const host = new URL(CONFIG.rpc).host
+  switch (health.state) {
+    case "down":
+      return { tone: "bad", text: `${HERE} isn’t answering (${host}: ${health.error}), so nothing live can load. The outage is on Gno.land’s side; this page checks again every 30 seconds.` }
+    case "halted":
+      return { tone: "bad", text: `${HERE} has made no block since ${ago(health.lastBlock)}. You see the last state it reached; new transactions won’t confirm until it moves again.` }
+    case "pending":
+      return { tone: "wait", text: `Realm Tap is deployed on ${CONFIG.place} and waiting for Gno.land’s package review (GPAS) to enable it. Until then, try it on the testnet.` }
+    case "missing":
+      return { tone: "bad", text: `Realm Tap’s realms aren’t on ${CONFIG.chainId}.` }
+    default:
+      return null
+  }
+}
+
+function StatusBanner() {
   const { error, refresh } = useChain()
-  if (!error) return null
+  const { health, check } = useNetworkHealth()
+  const message = healthMessage(health)
+  if (!message && !error) return null
+  const retry = () => {
+    check()
+    refresh()
+  }
   return (
-    <div role="alert" className="border-b bg-destructive/10 text-destructive">
+    <div role={message?.tone === "wait" ? "status" : "alert"} className={message?.tone === "wait" ? "border-b bg-brand-wash text-brand-ink" : "border-b bg-destructive/10 text-destructive"}>
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[13px] sm:px-6">
-        <span className="flex-1">{error}</span>
-        <button type="button" onClick={refresh} className="font-medium underline underline-offset-4">Try again</button>
+        <span className="min-w-0 flex-1">{message?.text ?? error}</span>
+        <button type="button" onClick={() => switchNetwork(OTHER.id)} className="font-medium underline underline-offset-4">
+          Switch to {OTHER.label}
+        </button>
+        {message?.tone !== "wait" && (
+          <button type="button" onClick={retry} className="font-medium underline underline-offset-4">Try again</button>
+        )}
       </div>
     </div>
   )
@@ -116,7 +149,7 @@ function Shell() {
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader route={route} />
-      <ErrorBanner />
+      <StatusBanner />
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-8 pb-28 sm:px-6 lg:pb-14">
         <Page route={route} />
       </main>
@@ -128,7 +161,7 @@ function Shell() {
           <a href={gnowebUrl(CONFIG.home)} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
             Realm Tap on gnoweb
           </a>
-          <span className="ml-auto">Hackathon build, unaudited. Test networks only.</span>
+          <span className="ml-auto">Hackathon build, unaudited. Gno.land {CONFIG.network === "mainnet" ? "mainnet" : "Onyx testnet"} ({CONFIG.chainId}); payments use Bitcoin testnet4.</span>
         </div>
       </footer>
       <TabBar route={route} />

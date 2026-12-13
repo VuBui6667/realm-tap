@@ -7,13 +7,24 @@
  * that opens an invoice. Signing stays with a wallet (Adena) or your own key (gnokey).
  */
 
+/** Gno.land mainnet (gnoland-1), the default. Payments use Bitcoin testnet4. */
+export const MAINNET = {
+  rpc: "https://rpc.gno.land:443",
+  chainId: "gnoland-1",
+  btcpay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4",
+  relay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2",
+  esplora: "https://mempool.space/testnet4/api",
+  checkout: "https://realm-tap.pages.dev/?network=mainnet#/pay/",
+} as const
+
+/** The Onyx testnet (onyx-1): same realms, free test GNOT. `new BtcPay(ONYX)`. */
 export const ONYX = {
   rpc: "https://rpc.onyx.testnets.gno.land:443",
   chainId: "onyx-1",
   btcpay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4",
   relay: "gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2",
   esplora: "https://mempool.space/testnet4/api",
-  checkout: "https://realm-tap.pages.dev/#/pay/",
+  checkout: "https://realm-tap.pages.dev/?network=onyx#/pay/",
 } as const
 
 export type Options = {
@@ -110,12 +121,12 @@ export class BtcPay {
   private readonly f: typeof fetch
 
   constructor(options: Options = {}) {
-    this.rpc = options.rpc ?? ONYX.rpc
-    this.chainId = options.chainId ?? ONYX.chainId
-    this.btcpay = options.btcpay ?? ONYX.btcpay
-    this.relay = options.relay ?? ONYX.relay
-    this.esplora = options.esplora ?? ONYX.esplora
-    this.checkout = options.checkout ?? ONYX.checkout
+    this.rpc = options.rpc ?? MAINNET.rpc
+    this.chainId = options.chainId ?? MAINNET.chainId
+    this.btcpay = options.btcpay ?? MAINNET.btcpay
+    this.relay = options.relay ?? MAINNET.relay
+    this.esplora = options.esplora ?? MAINNET.esplora
+    this.checkout = options.checkout ?? MAINNET.checkout
     this.f = options.fetch ?? globalThis.fetch.bind(globalThis)
   }
 

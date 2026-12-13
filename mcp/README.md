@@ -41,13 +41,14 @@ Claude Desktop, Cursor and other clients (`mcpServers` in their config):
 { "mcpServers": { "btcpay": { "command": "node", "args": ["/path/to/realm-tap/mcp/server.ts"] } } }
 ```
 
-Defaults point at Gno.land Onyx with Bitcoin testnet4. Override with `BTCPAY_RPC`,
+Defaults point at Gno.land mainnet (gnoland-1) with Bitcoin testnet4; `BTCPAY_NETWORK=onyx` picks the
+Onyx testnet. Override single values with `BTCPAY_RPC`,
 `BTCPAY_CHAIN_ID`, `BTCPAY_REALM`, `BTCPAY_RELAY`, `BTCPAY_ESPLORA`, `BTCPAY_CHECKOUT`.
 
 ## Test
 
 ```bash
-npm test         # starts the server over stdio with the official MCP client and calls every tool on Onyx
+npm test         # starts the server over stdio with the official MCP client and calls every tool on Onyx (BTCPAY_NETWORK=mainnet for mainnet)
 npm run typecheck
 ```
 

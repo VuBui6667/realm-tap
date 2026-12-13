@@ -1,7 +1,7 @@
-import { BookOpenIcon, BlocksIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, ChevronDownIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
 import { copy } from "@/components/copy-button"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Dot } from "@/components/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -9,7 +9,7 @@ import { Mark } from "@/components/mark"
 import { useChain } from "@/hooks/use-chain"
 import { go, type Route } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
-import { CONFIG, networkLabel } from "@/lib/config"
+import { CONFIG, NETWORKS, networkLabel, switchNetwork, type NetworkId } from "@/lib/config"
 import { shortAddress } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -63,10 +63,7 @@ export function AppHeader({ route }: { route: Route }) {
           <ButtonLink href="#/replay" variant={route.page === "replay" ? "secondary" : "ghost"} size="sm" className="hidden md:inline-flex lg:hidden xl:inline-flex" aria-current={route.page === "replay" ? "page" : undefined}>
             <PlayCircleIcon />Try it, no wallet
           </ButtonLink>
-          <ButtonLink href="#/relay" variant="outline" size="sm" className="hidden sm:inline-flex" title={`Gno.land ${CONFIG.chainId}`}>
-            <Dot className={!relay ? "bg-muted-foreground/40" : fresh ? "bg-good" : "bg-brand"} />
-            Onyx · {relay ? networkLabel(relay.network) : <Skeleton className="h-3 w-12" />}
-          </ButtonLink>
+          <NetworkSwitch relayNetwork={relay?.network} dot={!relay ? "bg-muted-foreground/40" : fresh ? "bg-good" : "bg-brand"} />
           {account ? (
             <DropdownMenu>
               <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "font-mono text-xs")} title={account}>
@@ -91,6 +88,37 @@ export function AppHeader({ route }: { route: Route }) {
         </div>
       </div>
     </header>
+  )
+}
+
+/** Picks the Gno.land network: mainnet by default, or the Onyx testnet. The dot is the relay's health. */
+function NetworkSwitch({ relayNetwork, dot }: { relayNetwork?: string; dot: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), CONFIG.network === "onyx" && "border-brand/50")}
+        title={`Gno.land ${CONFIG.chainId}: switch network`}
+        aria-label={`Network: ${CONFIG.networkLabel} (${CONFIG.chainId}). Switch network`}
+      >
+        <Dot className={dot} />
+        {CONFIG.networkLabel}
+        {relayNetwork && <span className="hidden text-muted-foreground sm:inline">· {networkLabel(relayNetwork)}</span>}
+        <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-60">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Gno.land network</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={CONFIG.network} onValueChange={(id) => id !== CONFIG.network && switchNetwork(id as NetworkId)}>
+          {Object.values(NETWORKS).map((n) => (
+            <DropdownMenuRadioItem key={n.id} value={n.id} className="flex-col items-start gap-0">
+              <span>{n.id === "mainnet" ? "Mainnet" : "Testnet (Onyx)"}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{n.chainId}{n.id === "onyx" ? " · free test GNOT" : ""}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => go("/relay")}><BlocksIcon />Relay status</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

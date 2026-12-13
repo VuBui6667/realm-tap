@@ -1,26 +1,98 @@
-// Where the app reads from. In development every value can be overridden with a URL parameter,
-// e.g. ?rpc=http://127.0.0.1:26657&chain=dev&ns=g1... The published site ignores them: a link to
-// the real site must not be able to point it at another realm, chain or RPC (and so show another
-// Bitcoin address to pay, or send a wallet call elsewhere).
+// Where the app reads from. The visitor picks the network, Gno.land mainnet by default or the Onyx
+// testnet, with the switch in the header; the choice is kept in this browser.
+// In development every value can also be overridden with a URL parameter, e.g.
+// ?rpc=http://127.0.0.1:26657&chain=dev&ns=g1... The published site ignores them: a link to the real
+// site must not be able to point it at another realm, chain or RPC (and so show another Bitcoin
+// address to pay, or send a wallet call elsewhere). It can only choose between the two networks below.
 const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : new URLSearchParams()
 const NS = params.get("ns") ?? "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma"
 
+/** The Gno.land networks Realm Tap is deployed on. Only these two can be picked (see NETWORK_KEY). */
+export const NETWORKS = {
+  mainnet: {
+    id: "mainnet",
+    label: "Mainnet",
+    chainName: "Gno.land",
+    rpc: "https://rpc.gno.land:443",
+    chainId: "gnoland-1",
+    gnoweb: "https://gno.land",
+    /** A relay that follows Bitcoin mainnet; none on Gno.land mainnet yet. */
+    mainnetRelay: null as string | null,
+  },
+  onyx: {
+    id: "onyx",
+    label: "Testnet",
+    chainName: "Gno.land Onyx",
+    rpc: "https://rpc.onyx.testnets.gno.land:443",
+    chainId: "onyx-1",
+    gnoweb: "https://onyx.testnets.gno.land",
+    mainnetRelay: `gno.land/r/${NS}/btcrelay/v2` as string | null,
+  },
+} as const
+export type NetworkId = keyof typeof NETWORKS
+
+/**
+ * Which network to read, first match wins:
+ * 1. ?network=onyx|mainnet in the link (checkout links from the SDK carry it; invoice ids differ per chain);
+ * 2. the gnoweb the visitor came from: the realms' own pages link here without saying which chain;
+ * 3. the visitor's last choice, kept in this browser;
+ * 4. mainnet.
+ * Every source can only pick one of the two networks above.
+ */
+const NETWORK_KEY = "realmtap.network"
+const asNetwork = (v: string | null | undefined): NetworkId | null => (v === "onyx" || v === "mainnet" ? v : null)
+function fromReferrer(): NetworkId | null {
+  try {
+    const host = new URL(document.referrer).host
+    if (host === new URL(NETWORKS.onyx.gnoweb).host) return "onyx"
+    if (host === new URL(NETWORKS.mainnet.gnoweb).host) return "mainnet"
+  } catch {
+    // no referrer
+  }
+  return null
+}
+function chosenNetwork(): NetworkId {
+  return (
+    asNetwork(new URLSearchParams(window.location.search).get("network")) ??
+    fromReferrer() ??
+    asNetwork(window.localStorage.getItem(NETWORK_KEY)) ??
+    "mainnet"
+  )
+}
+
+/** Switch network and reload, so every reader and the wallet start again on the new chain. */
+export function switchNetwork(id: NetworkId) {
+  window.localStorage.setItem(NETWORK_KEY, id)
+  // Put the choice in the address too: it outranks the referrer, and a changed query always reloads.
+  const url = new URL(window.location.href)
+  url.searchParams.set("network", id)
+  window.location.replace(url.href)
+}
+
+const NET = NETWORKS[chosenNetwork()]
+
 export const CONFIG = {
+  network: NET.id as NetworkId,
+  networkLabel: NET.label,
+  /** The network in a sentence: "Gno.land mainnet" or "the Onyx testnet". */
+  place: NET.id === "mainnet" ? "Gno.land mainnet" : "the Onyx testnet",
   namespace: NS,
-  rpc: params.get("rpc") ?? "https://rpc.onyx.testnets.gno.land:443",
-  chainId: params.get("chain") ?? "onyx-1",
-  chainName: params.get("chainName") ?? "Gno.land Onyx",
-  gnoweb: params.get("gnoweb") ?? "https://onyx.testnets.gno.land",
+  rpc: params.get("rpc") ?? NET.rpc,
+  chainId: params.get("chain") ?? NET.chainId,
+  chainName: params.get("chainName") ?? NET.chainName,
+  gnoweb: params.get("gnoweb") ?? NET.gnoweb,
+  // Same paths on both networks.
   swap: params.get("swap") ?? `gno.land/r/${NS}/testnet4/btcswap/v6`,
   relay: params.get("relay") ?? `gno.land/r/${NS}/testnet4/btcrelay/v2`,
-  mainnetRelay: params.get("mainnetRelay") ?? `gno.land/r/${NS}/btcrelay/v2`,
+  mainnetRelay: params.get("mainnetRelay") ?? NET.mainnetRelay,
   wall: params.get("wall") ?? `gno.land/r/${NS}/testnet4/btcwall/v4`,
   home: params.get("home") ?? `gno.land/r/${NS}/realmtap/v6`,
   btcpay: params.get("btcpay") ?? `gno.land/r/${NS}/testnet4/btcpay/v4`,
   btcnames: params.get("btcnames") ?? `gno.land/r/${NS}/testnet4/btcnames/v4`,
   gnomes: params.get("gnomes") ?? `gno.land/r/${NS}/testnet4/btcgnomes/v4`,
   // Pays the test sats for a gnome so anyone can watch a real payment get proven (sponsor/).
-  sponsor: "https://realm-tap-sponsor.vubui6667.workers.dev",
+  // Its sponsor accounts live on Onyx, so it only serves that network.
+  sponsor: NET.id === "onyx" ? "https://realm-tap-sponsor.vubui6667.workers.dev" : null,
   refreshMs: 30_000,
 }
 

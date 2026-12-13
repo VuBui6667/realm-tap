@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -6,6 +7,7 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useChain } from "@/hooks/use-chain"
 import { useWallet } from "@/hooks/use-wallet"
+import { CONFIG } from "@/lib/config"
 import { decimalOnly, digitsOnly, gnot, num, rate } from "@/lib/format"
 
 // The realm accepts native segwit (P2WPKH, P2WSH) and taproot outputs.
@@ -72,6 +74,14 @@ export function SellSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
+            {CONFIG.network === "mainnet" && config?.network !== "bitcoin-mainnet" && (
+              <Alert variant="destructive">
+                <AlertTitle>Real GNOT for test bitcoin</AlertTitle>
+                <AlertDescription>
+                  On Gno.land mainnet your GNOT has value, but this market is paid in Bitcoin testnet4 coins, which have none. List only what you’re happy to give away, or try it on the testnet.
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="sell-gnot">Amount to sell</Label>
               <div className="relative">

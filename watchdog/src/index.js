@@ -6,18 +6,24 @@
 // which restarts the bots if their self-dispatch chain broke. When the relay catches up it closes
 // the issue. GH_TOKEN is a fine-grained token for this repo only (Actions and Issues: read/write). It also serves the live status as a page (browsers), as JSON (/status.json) and as a badge for the README.
 
-const RPC = "https://rpc.onyx.testnets.gno.land:443";
 const NS = "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma";
+// Gno.land mainnet first: it is what the web app shows by default. lowGnot: the relay key's alarm level.
+const CHAINS = {
+  mainnet: { label: "Gno.land mainnet", rpc: "https://rpc.gno.land:443", gnoweb: "https://gno.land", lowGnot: 10 },
+  onyx: { label: "Onyx testnet", rpc: "https://rpc.onyx.testnets.gno.land:443", gnoweb: "https://onyx.testnets.gno.land", lowGnot: 20 },
+};
+const TESTNET4 = ["https://mempool.space/testnet4/api", "https://blockstream.info/testnet4/api"];
 const RELAYS = [
-  { name: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: ["https://mempool.space/testnet4/api", "https://blockstream.info/testnet4/api"] },
-  { name: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: ["https://mempool.space/api", "https://blockstream.info/api"] },
+  { name: "testnet4 on mainnet", chain: "mainnet", bitcoin: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: TESTNET4 },
+  { name: "testnet4 on Onyx", chain: "onyx", bitcoin: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: TESTNET4 },
+  { name: "mainnet on Onyx", chain: "onyx", bitcoin: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: ["https://mempool.space/api", "https://blockstream.info/api"] },
 ];
 const REPO = "VuBui6667/realm-tap";
-const LOW_GNOT = 20;
 
-async function abci(path, data) {
+async function abci(chain, path, data) {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: data ? btoa(data) : "" } };
-  const res = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  // A Gno RPC that stops answering must not hang the page: give up after 6 seconds.
+  const res = await fetch(CHAINS[chain].rpc, { method: "POST", signal: AbortSignal.timeout(6000), headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const r = (await res.json()).result?.response?.ResponseBase;
   if (!r || r.Error) throw new Error(`${path}: ${JSON.stringify(r?.Error ?? "no response")}`);
   return r.Data ? atob(r.Data) : "";
@@ -39,8 +45,19 @@ async function esplora(bases, path) {
   }
 }
 
+// Gno.land mainnet parks a new package until a GPAS approver enables it ("inert").
+async function packageStatus(chain, path) {
+  try {
+    return JSON.parse(await abci(chain, "vm/qpkgmeta_json", path)).status ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function relayStatus(relay, now) {
-  const tip = Number((await abci("vm/qeval", `${relay.path}.Tip()`)).match(/\((\d+) uint64\)/)[1]);
+  const base = { name: relay.name, chain: relay.chain, bitcoin: relay.bitcoin, path: relay.path };
+  if ((await packageStatus(relay.chain, relay.path)) === "inert") return { ...base, pending: true };
+  const tip = Number((await abci(relay.chain, "vm/qeval", `${relay.path}.Tip()`)).match(/\((\d+) uint64\)/)[1]);
   const bitcoinTip = Number(await esplora(relay.esplora, "/blocks/tip/height"));
   let waitingMinutes = 0;
   if (bitcoinTip > tip) {
@@ -50,25 +67,36 @@ async function relayStatus(relay, now) {
     const block = JSON.parse(await esplora(relay.esplora, `/block/${hash}`));
     waitingMinutes = Math.max(0, Math.round((now - block.timestamp) / 60));
   }
-  return { name: relay.name, path: relay.path, tip, bitcoinTip, behind: Math.max(0, bitcoinTip - tip), waitingMinutes };
+  return { ...base, tip, bitcoinTip, behind: Math.max(0, bitcoinTip - tip), waitingMinutes };
 }
 
 async function check(env) {
   const now = Math.floor(Date.now() / 1000);
   const stale = Number(env.STALE_MINUTES || 45);
-  const relays = await Promise.all(RELAYS.map((r) => relayStatus(r, now).catch((e) => ({ name: r.name, path: r.path, error: String(e.message || e) }))));
-  let gnot = null;
-  try {
-    const m = (await abci(`bank/balances/${NS}`)).match(/(\d+)ugnot/);
-    gnot = m ? Math.floor(Number(m[1]) / 1e6) : 0;
-  } catch {}
+  const relays = await Promise.all(
+    RELAYS.map((r) => relayStatus(r, now).catch((e) => ({ name: r.name, chain: r.chain, bitcoin: r.bitcoin, path: r.path, error: String(e.message || e) }))),
+  );
+  const relayKeyGnot = {};
+  await Promise.all(
+    Object.keys(CHAINS).map(async (chain) => {
+      try {
+        const m = (await abci(chain, `bank/balances/${NS}`)).match(/(\d+)ugnot/);
+        relayKeyGnot[chain] = m ? Math.floor(Number(m[1]) / 1e6) : 0;
+      } catch {
+        relayKeyGnot[chain] = null;
+      }
+    }),
+  );
   const problems = [];
   for (const r of relays) {
+    if (r.pending) continue; // waiting for approval is not an outage
     if (r.error) problems.push(`${r.name} relay: cannot read (${r.error})`);
     else if (r.waitingMinutes >= stale) problems.push(`${r.name} relay is ${r.behind} block(s) behind; the oldest has waited ${r.waitingMinutes} min`);
   }
-  if (gnot !== null && gnot < LOW_GNOT) problems.push(`relay key has ${gnot} GNOT left (below ${LOW_GNOT})`);
-  return { checkedAt: new Date(now * 1000).toISOString(), ok: problems.length === 0, staleMinutes: stale, relays, relayKeyGnot: gnot, problems };
+  for (const [chain, gnot] of Object.entries(relayKeyGnot)) {
+    if (gnot !== null && gnot < CHAINS[chain].lowGnot) problems.push(`relay key has ${gnot} GNOT left on ${CHAINS[chain].label} (below ${CHAINS[chain].lowGnot})`);
+  }
+  return { checkedAt: new Date(now * 1000).toISOString(), ok: problems.length === 0, staleMinutes: stale, relays, relayKeyGnot, problems };
 }
 
 async function github(env, method, path, body) {
@@ -100,7 +128,7 @@ async function scheduled(env) {
     }
   } else {
     for (const issue of open) {
-      await github(env, "POST", `/issues/${issue.number}/comments`, { body: `Recovered at ${status.checkedAt}: ${status.relays.map((r) => `${r.name} at ${r.tip}`).join(", ")}.` });
+      await github(env, "POST", `/issues/${issue.number}/comments`, { body: `Recovered at ${status.checkedAt}: ${status.relays.filter((r) => r.tip).map((r) => `${r.name} at ${r.tip}`).join(", ")}.` });
       await github(env, "PATCH", `/issues/${issue.number}`, { state: "closed" });
     }
   }
@@ -108,7 +136,7 @@ async function scheduled(env) {
 }
 
 function badge(status) {
-  const t4 = status.relays.find((r) => r.name === "testnet4");
+  const t4 = status.relays.find((r) => r.bitcoin === "testnet4" && r.tip) ?? status.relays.find((r) => r.bitcoin === "testnet4");
   const label = "relay";
   const value = !t4 || t4.error ? "unreachable" : status.ok ? `live · testnet4 ${t4.tip.toLocaleString("en-US")}` : `stale · ${t4.behind} behind`;
   const color = !t4 || t4.error || !status.ok ? "#c0392b" : "#2e7d32";
@@ -123,14 +151,15 @@ const num = (n) => Number(n).toLocaleString("en-US");
 function page(status) {
   const rows = status.relays
     .map((r) => {
-      const state = r.error ? ["unreachable", "bad"] : r.waitingMinutes >= status.staleMinutes ? ["stale", "bad"] : r.behind === 0 ? ["at Bitcoin's tip", "good"] : ["catching up", "warn"];
-      const gnoweb = `https://onyx.testnets.gno.land/r/${r.path.replace(/^gno\.land\/r\//, "")}`;
-      const mempool = r.name === "mainnet" ? "https://mempool.space" : "https://mempool.space/testnet4";
+      const state = r.pending ? ["awaiting GPAS approval", "warn"] : r.error ? ["unreachable", "bad"] : r.waitingMinutes >= status.staleMinutes ? ["stale", "bad"] : r.behind === 0 ? ["at Bitcoin's tip", "good"] : ["catching up", "warn"];
+      const gnoweb = `${CHAINS[r.chain].gnoweb}/r/${r.path.replace(/^gno\.land\/r\//, "")}`;
+      const mempool = r.bitcoin === "mainnet" ? "https://mempool.space" : "https://mempool.space/testnet4";
+      const missing = r.error || r.pending;
       return `<tr>
         <th scope="row">${esc(r.name)}<a href="${esc(gnoweb)}">${esc(r.path.replace(/^gno\.land\/r\/[^/]+\//, ""))}</a></th>
-        <td>${r.error ? "—" : `<a href="${mempool}/block/${r.tip}">${num(r.tip)}</a>`}</td>
-        <td>${r.error ? "—" : `<a href="${mempool}">${num(r.bitcoinTip)}</a>`}</td>
-        <td>${r.error ? esc(r.error) : r.behind === 0 ? "0" : `${r.behind} · oldest waited ${r.waitingMinutes} min`}</td>
+        <td>${missing ? "—" : `<a href="${mempool}/block/${r.tip}">${num(r.tip)}</a>`}</td>
+        <td>${missing ? "—" : `<a href="${mempool}">${num(r.bitcoinTip)}</a>`}</td>
+        <td>${r.pending ? "deployed; Gno.land enables it after review" : r.error ? esc(r.error) : r.behind === 0 ? "0" : `${r.behind} · oldest waited ${r.waitingMinutes} min`}</td>
         <td><span class="pill ${state[1]}">${state[0]}</span></td>
       </tr>`;
     })
@@ -160,7 +189,7 @@ function page(status) {
 </style></head>
 <body><main>
   <div class="verdict"><h1>Realm Tap relays</h1><span class="pill ${status.ok ? "good" : "bad"}">${status.ok ? "live" : "needs attention"}</span></div>
-  <p>Bitcoin light clients on Gno.land's Onyx testnet. Each relay realm checks every header's proof-of-work itself; this page compares its tip with Bitcoin's, every minute.</p>
+  <p>Bitcoin light clients on Gno.land mainnet and the Onyx testnet. Each relay realm checks every header's proof-of-work itself; this page compares its tip with Bitcoin's, every minute.</p>
   <div class="scroll"><table>
     <thead><tr><th scope="col">Relay</th><th scope="col">Relay tip</th><th scope="col">Bitcoin tip</th><th scope="col">Behind</th><th scope="col">State</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -169,7 +198,7 @@ function page(status) {
   <ul>
     <li>A relay bot on GitHub Actions sends new headers every 2 minutes; a standby bot with its own key takes over for any block that waits 30 minutes.</li>
     <li>A last-resort relay on Cloudflare submits a block that has waited 25 minutes; this watchdog dispatches the bots and opens a GitHub issue at ${status.staleMinutes} minutes.</li>
-    <li>Relay key balance: ${status.relayKeyGnot === null ? "unknown" : `${num(status.relayKeyGnot)} GNOT`}.</li>
+    <li>Relay key balance: ${Object.entries(status.relayKeyGnot).map(([c, g]) => `${CHAINS[c].label} ${g === null ? "unknown" : `${num(g)} GNOT`}`).join(" · ")}.</li>
   </ul>
   <footer><span>Checked ${esc(status.checkedAt.replace("T", " ").slice(0, 19))} UTC</span><a href="/status.json">JSON</a><a href="https://github.com/${REPO}">Source</a><a href="https://realm-tap.pages.dev/#/replay">Watch a payment get proven</a></footer>
 </main></body></html>`;

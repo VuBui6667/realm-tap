@@ -32,7 +32,7 @@ say so instead of guessing.
 
 ## Live deployment
 
-- Network: Gno.land Onyx testnet (chain id \`${CONFIG.chainId}\`), Bitcoin **testnet4** (addresses start with \`tb1\`)
+- Network: ${CONFIG.place} (chain id \`${CONFIG.chainId}\`), Bitcoin **testnet4** (addresses start with \`tb1\`)
 - btcpay realm: \`${pay}\`
 - RPC: \`${CONFIG.rpc}\`
 - Checkout page for the payer: \`${checkoutBase}#/pay/<invoice id>\` (QR code, exact amount, live status)
@@ -54,7 +54,7 @@ say so instead of guessing.
 - **Confirmations**: 1 for small things, 6 for real value. On testnet4 they are counted by work.
 - **Coins**: \`Open\` and \`Pay\` take no coins. Opening an invoice costs gas plus a storage deposit
   (about 17M gas and ~0.55 GNOT).
-- Unaudited hackathon software, test networks only.
+- Unaudited hackathon software. Payments use Bitcoin testnet4, whose coins have no value.
 
 ## API (Gno)
 

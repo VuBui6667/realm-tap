@@ -8,16 +8,17 @@ Bitcoin payments against headers it verified itself. No bridge, no custodian, no
   (mempool.space by default), and builds the transaction that opens an invoice.
 - Signing stays with a wallet (Adena) or your server's key (gnokey). The SDK never sees a key.
 
-Defaults point at the live deployment: Gno.land Onyx with Bitcoin testnet4.
+Defaults point at the live deployment on Gno.land mainnet (gnoland-1), with Bitcoin testnet4 payments.
+`new BtcPay(ONYX)` uses the same realms on the Onyx testnet, where GNOT is free.
 
 ## Use it
 
 Not on npm yet: copy `src/index.ts` into your project, or build `dist/` with `npm run build`.
 
 ```ts
-import { BtcPay } from "@realmtap/btcpay"
+import { BtcPay, ONYX } from "@realmtap/btcpay"
 
-const pay = new BtcPay() // Onyx + testnet4; pass { rpc, btcpay, esplora, … } to change
+const pay = new BtcPay() // Gno.land mainnet + testnet4; new BtcPay(ONYX) for the testnet, or pass { rpc, btcpay, esplora, … }
 
 // 1. Open an invoice. In the browser, the user's Adena wallet signs and becomes the merchant:
 const id = await pay.openWithAdena(window.adena, { btcAddress: "tb1q…", sats: 5_000, memo: "order 42" })
