@@ -18,17 +18,17 @@ import { cn } from "@/lib/utils"
 type RelayView = { status: RelayStatus; blocks: BtcBlock[]; bitcoinTip: number | null }
 
 /** Status of the mainnet relay, read when its tab opens. */
-function useMainnetRelay(active: boolean) {
+function useMainnetRelay(pkg: string | null, active: boolean) {
   const [view, setView] = useState<RelayView | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    if (!active) return
+    if (!active || !pkg) return
     let stop = false
     ;(async () => {
       try {
         // The mainnet relay predates Status(); Window() gives its lowest and tip heights.
-        const status = await qevalJSON<RelayStatus>(CONFIG.mainnetRelay, "Status()").catch(async () => {
-          const [lowest, tip] = await qevalUints(CONFIG.mainnetRelay, "Window()")
+        const status = await qevalJSON<RelayStatus>(pkg, "Status()").catch(async () => {
+          const [lowest, tip] = await qevalUints(pkg, "Window()")
           if (!tip) throw new Error("no Status() or Window() answer")
           return { network: "bitcoin-mainnet", tip, lowest, hash: "", time: 0, checkpoint: 0 } satisfies RelayStatus
         })
@@ -45,14 +45,14 @@ function useMainnetRelay(active: boolean) {
     return () => {
       stop = true
     }
-  }, [active])
+  }, [pkg, active])
   return { view, error }
 }
 
 export function RelayPage() {
   const { relay, blocks, bitcoinTip: tip, config } = useChain()
   const [tab, setTab] = useState("testnet4")
-  const mainnet = useMainnetRelay(tab === "mainnet")
+  const mainnet = useMainnetRelay(CONFIG.mainnetRelay, tab === "mainnet")
   const fresh = relayFresh(relay?.time)
 
   return (
@@ -75,7 +75,7 @@ export function RelayPage() {
       <Tabs value={tab} onValueChange={setTab} className="gap-5">
         <TabsList>
           <TabsTrigger value="testnet4">Bitcoin testnet4</TabsTrigger>
-          <TabsTrigger value="mainnet">Bitcoin mainnet</TabsTrigger>
+          {CONFIG.mainnetRelay && <TabsTrigger value="mainnet">Bitcoin mainnet</TabsTrigger>}
         </TabsList>
         <TabsContent value="testnet4">
           {relay ? (
@@ -85,7 +85,7 @@ export function RelayPage() {
           )}
         </TabsContent>
         <TabsContent value="mainnet">
-          {mainnet.view ? (
+          {mainnet.view && CONFIG.mainnetRelay ? (
             <RelayDetail view={mainnet.view} pkg={CONFIG.mainnetRelay} />
           ) : mainnet.error ? (
             <p className="text-muted-foreground">Can’t read the mainnet relay: {mainnet.error}</p>

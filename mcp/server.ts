@@ -5,22 +5,24 @@
 // Gno.land transaction, so the open tool returns the unsigned call and the gnokey command for the
 // user (or their wallet) to sign.
 //
-// Run: node server.ts (Node 22.18+). Environment: BTCPAY_RPC, BTCPAY_CHAIN_ID, BTCPAY_REALM,
-// BTCPAY_RELAY, BTCPAY_ESPLORA, BTCPAY_CHECKOUT override the Onyx + testnet4 defaults.
+// Run: node server.ts (Node 22.18+). Environment: BTCPAY_NETWORK=mainnet (default) or onyx picks the
+// Gno.land network; BTCPAY_RPC, BTCPAY_CHAIN_ID, BTCPAY_REALM, BTCPAY_RELAY, BTCPAY_ESPLORA,
+// BTCPAY_CHECKOUT override single values. Payments use Bitcoin testnet4 on both networks.
 import { readFileSync } from "node:fs"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
-import { BtcPay, type Invoice } from "../sdk/src/index.ts"
+import { BtcPay, MAINNET, ONYX, type Invoice } from "../sdk/src/index.ts"
 
 const env = process.env
+const base = env.BTCPAY_NETWORK === "onyx" ? ONYX : MAINNET
 const pay = new BtcPay({
-  rpc: env.BTCPAY_RPC,
-  chainId: env.BTCPAY_CHAIN_ID,
-  btcpay: env.BTCPAY_REALM,
-  relay: env.BTCPAY_RELAY,
-  esplora: env.BTCPAY_ESPLORA,
-  checkout: env.BTCPAY_CHECKOUT,
+  rpc: env.BTCPAY_RPC ?? base.rpc,
+  chainId: env.BTCPAY_CHAIN_ID ?? base.chainId,
+  btcpay: env.BTCPAY_REALM ?? base.btcpay,
+  relay: env.BTCPAY_RELAY ?? base.relay,
+  esplora: env.BTCPAY_ESPLORA ?? base.esplora,
+  checkout: env.BTCPAY_CHECKOUT ?? base.checkout,
 })
 
 const server = new McpServer({ name: "btcpay", version: "0.1.0" })

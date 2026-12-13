@@ -27,8 +27,13 @@ export type SponsoredMint = {
 
 const KEY = "realmtap:sponsored"
 
-/** The invoice of this browser's sponsored mint, if any. */
-export const mySponsored = () => Number(localStorage.getItem(KEY)) || null
+/** The invoice of this browser's sponsored mint, if any (sponsored mints exist only where the sponsor runs). */
+export const mySponsored = () => (CONFIG.sponsor ? Number(localStorage.getItem(KEY)) || null : null)
+
+function sponsorUrl(path: string) {
+  if (!CONFIG.sponsor) throw new Error("Sponsored mints run on the Onyx testnet only; switch network to try one")
+  return CONFIG.sponsor + path
+}
 
 async function asJSON(res: Response) {
   const body = await res.json().catch(() => ({}))
@@ -38,7 +43,7 @@ async function asJSON(res: Response) {
 /** Asks the sponsor to mint a gnome and pay for it, and send it to `to` once minted. Returns the invoice to watch. */
 export async function startSponsoredMint(to?: string | null): Promise<number> {
   const { ok, body } = await asJSON(
-    await fetch(`${CONFIG.sponsor}/mint`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(to ? { to } : {}) }),
+    await fetch(sponsorUrl("/mint"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(to ? { to } : {}) }),
   )
   const invoice = Number(body.invoice) || null
   if (invoice) localStorage.setItem(KEY, String(invoice))
@@ -49,7 +54,7 @@ export async function startSponsoredMint(to?: string | null): Promise<number> {
 
 /** The sponsor's record, then where it stands, read straight from mempool.space and the chain. */
 export async function sponsoredStatus(invoice: number): Promise<SponsoredMint> {
-  const { ok, body } = await asJSON(await fetch(`${CONFIG.sponsor}/mint/${invoice}`))
+  const { ok, body } = await asJSON(await fetch(sponsorUrl(`/mint/${invoice}`)))
   if (!ok) throw new Error(body.error ?? "Can’t reach the sponsor")
   const m = body as SponsoredMint
   const [tx, tip, inv, gnome] = await Promise.all([

@@ -71,7 +71,7 @@ curl -s ${CONFIG.rpc} -H 'Content-Type: application/json' \\
 
 const SDK_SNIPPET = `import { BtcPay } from "@realmtap/btcpay" // sdk/ in the repo, no dependencies
 
-const pay = new BtcPay() // Gno.land Onyx + Bitcoin testnet4
+const pay = new BtcPay() // Gno.land mainnet + Bitcoin testnet4 (new BtcPay(ONYX) for the testnet)
 const id = await pay.openWithAdena(window.adena, { btcAddress: "tb1q…", sats: 5_000, memo: "order 42" })
 location.href = pay.checkoutUrl(id)
 
@@ -197,7 +197,7 @@ function LiveInvoices() {
 
 /** The prompt an AI coding assistant needs: copy it, download it, or read it here. */
 function AiPrompt() {
-  const checkoutBase = `${window.location.origin}${window.location.pathname}`
+  const checkoutBase = `${window.location.origin}${window.location.pathname}?network=${CONFIG.network}`
   const prompt = useMemo(() => btcpayPrompt(checkoutBase), [checkoutBase])
   const [copied, setCopied] = useState(false)
   const download = () => {
@@ -369,7 +369,7 @@ export function IntegratePage({ section }: { section?: string }) {
         </ul>
         <Alert>
           <AlertTitle>Hackathon software</AlertTitle>
-          <AlertDescription>Unaudited, and running on test networks only (Gno.land Onyx, Bitcoin testnet4).</AlertDescription>
+          <AlertDescription>Unaudited. Live on Gno.land mainnet and the Onyx testnet; payments use Bitcoin testnet4, whose coins have no value.</AlertDescription>
         </Alert>
 
         <h2 id="reference" className={H2}>Reference</h2>

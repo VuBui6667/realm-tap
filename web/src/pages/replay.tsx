@@ -205,7 +205,7 @@ function Replay() {
         </div>
       ) : null}
 
-      {error && <p className="text-sm text-destructive">Couldn’t load the payment: {error}. mempool.space or the Onyx RPC may be busy; reload to try again.</p>}
+      {error && <p className="text-sm text-destructive">Couldn’t load the payment: {error}. mempool.space or the Gno.land RPC may be busy; reload to try again.</p>}
 
       <ol className="flex flex-col">
         <Step n={1} shown={shown} story={story} title="A realm asks for bitcoin" source="Read from Gno: btcpay">
@@ -557,7 +557,7 @@ function LiveCheck() {
       <div className="flex max-w-[720px] flex-col gap-1">
         <h2 id="live-h" className="text-xl font-semibold tracking-tight">2. Ask the realm yourself, live</h2>
         <p className="text-sm text-muted-foreground">
-          The relay realm on Onyx holds testnet4 blocks {held}. Pick any transaction in them: your browser fetches its raw bytes and
+          The relay realm on {CONFIG.place} holds testnet4 blocks {held}. Pick any transaction in them: your browser fetches its raw bytes and
           Merkle proof from mempool.space and asks the realm, in a read-only query that costs nothing, whether Bitcoin contains it.
         </p>
       </div>

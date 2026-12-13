@@ -98,7 +98,7 @@ export function HowPage({ section }: { section?: string }) {
           <TriangleAlertIcon />
           <AlertTitle>Capped while unaudited</AlertTitle>
           <AlertDescription>
-            A miner with enough hash power could still build a few fake blocks, so each order is capped at 1,000 GNOT. This is hackathon software, unaudited, and runs on test networks only.
+            A miner with enough hash power could still build a few fake blocks, so each order is capped at 1,000 GNOT. This is hackathon software, unaudited, and its payments use Bitcoin testnet4, whose coins have no value.
           </AlertDescription>
         </Alert>
 

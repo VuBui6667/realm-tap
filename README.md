@@ -109,7 +109,9 @@ Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,31
 24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
 0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. Bitcoin
 testnet4 coins have no value, so never sell mainnet GNOT on this swap for more than a test. The
-web app stays on Onyx.
+web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
+Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
+blocks, or while the realms wait for GPAS approval.
 
 ## Screenshots
 
