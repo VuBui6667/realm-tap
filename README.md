@@ -89,6 +89,28 @@ Two more layers keep it alive through an outage:
   GNOT, it dispatches the relay workflow and opens a GitHub issue, which it closes once the relay
   catches up. It serves the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/) and the badge at the top of this page.
 
+## Also on Gno.land mainnet (gnoland-1)
+
+The same realms are deployed on Gno.land mainnet, under the same paths:
+**[`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)** is the front page.
+Mainnet uses the "inert" code policy: a new package waits until a GPAS package approver enables it,
+so the links answer "not found" until then (`gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443`
+shows the status).
+
+| What | Path on gnoland-1 |
+|---|---|
+| Front page | [`realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) |
+| Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
+| Swap · wall · btcpay | [`testnet4/btcswap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) · [`testnet4/btcwall/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) · [`testnet4/btcpay/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
+| Sats Gnomes · names | [`testnet4/btcgnomes/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) · [`testnet4/btcnames/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
+| Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
+
+Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,312 and keeps a
+24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
+0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. Bitcoin
+testnet4 coins have no value, so never sell mainnet GNOT on this swap for more than a test. The
+web app stays on Onyx.
+
 ## Screenshots
 
 <table>
@@ -248,6 +270,20 @@ Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GN
 initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, hence
 `testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths. A new package
 shows "Not Yet Enabled" on gnoweb until Onyx's package approver enables it, which took about a minute.
+
+### Gno.land mainnet
+
+```bash
+REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GNOWEB=https://gno.land \
+  CHAIN_LABEL="Gno.land mainnet" BTC_MAINNET_RELAY= NETWORK=testnet4-gnoland \
+  GAS_WANTED=150000000 GAS_FEE=150000ugnot \
+  SPV=btcspv/v2 REALM=testnet4/btcrelay/v2 SWAP=testnet4/btcswap/v6 WALL=testnet4/btcwall/v4 \
+  PAY=testnet4/btcpay/v4 NAMES=testnet4/btcnames/v4 GNOMES=testnet4/btcgnomes/v4 HUB=realmtap/v6 \
+  GNOKEY_EMPTY_PASSWORD=1 scripts/deploy_onyx.sh mykey
+```
+
+The eight `addpkg` transactions cost 1.2 GNOT in gas (2026-12-13); the storage deposit is taken
+when an approver enables each package.
 
 ## Run the web app
 
