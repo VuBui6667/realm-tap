@@ -17,7 +17,7 @@ import { useChain } from "@/hooks/use-chain"
 import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof, findPayment } from "@/lib/btc"
-import { CONFIG, explorerFor, gnowebUrl, networkLabel } from "@/lib/config"
+import { btcUnit, CONFIG, explorerFor, gnowebUrl, networkLabel } from "@/lib/config"
 import { blocksToTime, btc, gnot, num, rate, short, shortAddress } from "@/lib/format"
 import { qevalJSON, qevalUint } from "@/lib/gno"
 import type { Order, Payment } from "@/lib/types"
@@ -87,7 +87,7 @@ function OrderFacts({ order }: { order: Order }) {
   return (
     <dl className="grid min-w-0 flex-[1_1_300px] grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
       <dt className="text-muted-foreground">Selling</dt><dd className="tabular-nums">{gnot(order.ugnot)} GNOT at {num(rate(order.price_sats, order.ugnot))} sats each</dd>
-      <dt className="text-muted-foreground">Price</dt><dd className="tabular-nums">{num(order.price_sats)} sats</dd>
+      <dt className="text-muted-foreground">Price</dt><dd className="tabular-nums">{num(order.price_sats)} sats ({btc(order.price_sats)} {btcUnit(relay?.network)})</dd>
       <dt className="text-muted-foreground">Seller</dt><dd className="font-mono text-xs break-all">{order.seller}</dd>
       <dt className="text-muted-foreground">Pays to</dt><dd className="font-mono text-xs break-all">{order.btc_address}</dd>
       <dt className="text-muted-foreground">Network</dt><dd>Bitcoin {networkLabel(relay?.network)}</dd>
@@ -212,7 +212,7 @@ function PayView({ order }: { order: Order }) {
                   <CopyIconButton text={String(r.sats)} what="Amount" />
                 </div>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {btc(r.sats)} {relay?.network === "bitcoin-mainnet" ? "BTC" : "tBTC"}: the order’s {num(order.price_sats)} plus {num(r.sats - order.price_sats)} that mark it as yours
+                  {btc(r.sats)} {btcUnit(relay?.network)}: the order’s {num(order.price_sats)} plus {num(r.sats - order.price_sats)} that mark it as yours
                 </span>
               </div>
             </div>

@@ -109,5 +109,7 @@ export const esploraFor = (network?: string) => ESPLORA[network ?? ""] ?? ESPLOR
 export const explorerFor = (network?: string) => EXPLORER[network ?? ""] ?? EXPLORER["bitcoin-testnet4"]
 /** gnoweb page of a realm path such as gno.land/r/g1.../testnet4/btcswap/v3 */
 export const gnowebUrl = (pkgPath: string) => `${CONFIG.gnoweb}/${pkgPath.replace(/^gno\.land\//, "")}`
+/** Unit for bitcoin amounts: testnet4 coins are tBTC, so nobody reads them as real money. */
+export const btcUnit = (network?: string) => (network === "bitcoin-mainnet" ? "BTC" : "tBTC")
 export const networkLabel = (network?: string) =>
   network === "bitcoin-mainnet" ? "mainnet" : network === "bitcoin-testnet4" ? "testnet4" : network ?? "…"
