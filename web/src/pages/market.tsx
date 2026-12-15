@@ -11,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useChain } from "@/hooks/use-chain"
 import { go } from "@/hooks/use-route"
-import { explorerFor, networkLabel } from "@/lib/config"
-import { gnot, num, rate, short, shortAddress } from "@/lib/format"
+import { btcUnit, explorerFor, networkLabel } from "@/lib/config"
+import { btc, gnot, num, rate, short, shortAddress } from "@/lib/format"
 import type { Order } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -77,6 +77,11 @@ export function MarketPage({ sell }: { sell: boolean }) {
                     onChange={(e) => setFilter(e.target.value)} className="h-8 min-w-0 flex-1 sm:w-44 sm:flex-none" />
                   <ButtonLink href="#/sell" variant="outline" size="sm"><PlusIcon />Sell GNOT</ButtonLink>
                 </div>
+                {relay?.network === "bitcoin-testnet4" && (
+                  <p className="w-full text-[13px] text-muted-foreground">
+                    Paid in Bitcoin testnet4 coins, which have no real value. 1 tBTC = 100,000,000 sats.
+                  </p>
+                )}
               </div>
 
               <TabsContent value="open">
@@ -111,7 +116,10 @@ export function MarketPage({ sell }: { sell: boolean }) {
                                 <span className="min-w-[76px] font-medium">{gnot(o.ugnot)} GNOT</span>
                               </span>
                             </TableCell>
-                            <TableCell className="py-3 text-right text-muted-foreground">{num(o.price_sats)} sats</TableCell>
+                            <TableCell className="py-3 text-right text-muted-foreground">
+                              {num(o.price_sats)} sats
+                              <span className="block text-xs">{btc(o.price_sats)} {btcUnit(relay?.network)}</span>
+                            </TableCell>
                             <TableCell className="py-3 font-mono text-xs text-muted-foreground" title={o.seller}>{shortAddress(o.seller)}</TableCell>
                             <TableCell className="py-3 pr-4 text-right text-muted-foreground">{gnot(o.deposit_ugnot)} GNOT</TableCell>
                           </TableRow>
@@ -128,7 +136,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                                 <span className="text-[13px]"><span className="font-medium">{num(rate(o.price_sats, o.ugnot))}</span> <span className="text-muted-foreground">sats each</span></span>
                               </span>
                               <DepthBar value={o.ugnot / largest} wide />
-                              <span className="text-xs text-muted-foreground tabular-nums">{num(o.price_sats)} sats total · #{o.id}</span>
+                              <span className="text-xs text-muted-foreground tabular-nums">{num(o.price_sats)} sats total ({btc(o.price_sats)} {btcUnit(relay?.network)}) · #{o.id}</span>
                             </span>
                             <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                           </a>
