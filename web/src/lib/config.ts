@@ -14,6 +14,7 @@ export const NETWORKS = {
     label: "Mainnet",
     chainName: "Gno.land",
     rpc: "https://rpc.gno.land:443",
+    indexer: "https://indexer.gno.land/graphql/query",
     chainId: "gnoland-1",
     gnoweb: "https://gno.land",
     /** A relay that follows Bitcoin mainnet; none on Gno.land mainnet yet. */
@@ -24,6 +25,7 @@ export const NETWORKS = {
     label: "Testnet",
     chainName: "Gno.land Onyx",
     rpc: "https://rpc.onyx.testnets.gno.land:443",
+    indexer: "https://indexer.onyx.testnets.gno.land/graphql/query",
     chainId: "onyx-1",
     gnoweb: "https://onyx.testnets.gno.land",
     mainnetRelay: `gno.land/r/${NS}/btcrelay/v2` as string | null,
@@ -78,6 +80,8 @@ export const CONFIG = {
   place: NET.id === "mainnet" ? "Gno.land mainnet" : "the Onyx testnet",
   namespace: NS,
   rpc: params.get("rpc") ?? NET.rpc,
+  /** Gno.land's transaction indexer, for history; null when the RPC is overridden, as it would be another chain's. */
+  indexer: params.get("rpc") ? null : NET.indexer,
   chainId: params.get("chain") ?? NET.chainId,
   chainName: params.get("chainName") ?? NET.chainName,
   gnoweb: params.get("gnoweb") ?? NET.gnoweb,
@@ -109,6 +113,9 @@ export const esploraFor = (network?: string) => ESPLORA[network ?? ""] ?? ESPLOR
 export const explorerFor = (network?: string) => EXPLORER[network ?? ""] ?? EXPLORER["bitcoin-testnet4"]
 /** gnoweb page of a realm path such as gno.land/r/g1.../testnet4/btcswap/v3 */
 export const gnowebUrl = (pkgPath: string) => `${CONFIG.gnoweb}/${pkgPath.replace(/^gno\.land\//, "")}`
+/** GnoScan page of a Gno.land transaction, by its base64 hash. */
+export const gnoTxUrl = (hash: string) =>
+  `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hash)}&chainId=${CONFIG.chainId}`
 /** Unit for bitcoin amounts: testnet4 coins are tBTC, so nobody reads them as real money. */
 export const btcUnit = (network?: string) => (network === "bitcoin-mainnet" ? "BTC" : "tBTC")
 export const networkLabel = (network?: string) =>

@@ -119,7 +119,7 @@ blocks, or while the realms wait for GPAS approval.
 a Gno.land **session key**, so it never holds its owner's key: the chain lets it call the swap and
 nothing else, up to a spend limit, until a date or until the owner revokes it.
 [`#/desk`](https://realm-tap.pages.dev/#/desk) reads that permission from the chain and lists the
-desk's orders. `desk.py guardrails` tries to break out (send the GNOT away, call another realm, run
+desk's orders and everything it did, each step linked to its transaction. `desk.py guardrails` tries to break out (send the GNOT away, call another realm, run
 its own code, overspend) and shows the chain refusing each. A session can't check a price or a
 payout address, so those two rules are the desk's own, and the limit is the most its owner can lose.
 [How it works and how to run one](desk/README.md).
