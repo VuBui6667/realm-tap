@@ -64,7 +64,7 @@ jobs:
         run: GNOROOT=~/gno-src JOBS=4 bash scripts/mutants.sh
 
   bot:
-    name: Relay bot
+    name: Relay bot and agent desk
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -72,6 +72,8 @@ jobs:
       - name: Unit tests
         working-directory: scripts
         run: python3 -I test_relay_bot.py
+      - name: Agent desk unit tests
+        run: python3 -I desk/test_desk.py
 
   sdk-mcp:
     name: SDK and MCP server

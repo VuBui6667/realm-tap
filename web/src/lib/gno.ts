@@ -1,13 +1,8 @@
 import { CONFIG } from "@/lib/config"
 
-// vm/qeval runs a read-only expression in a realm and returns the printed result.
-async function qevalText(pkg: string, expr: string): Promise<string> {
-  const body = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "abci_query",
-    params: { path: "vm/qeval", data: btoa(`${pkg}.${expr}`) },
-  }
+/** One read-only query to the Gno.land node; returns the reply as text. */
+async function query(path: string, data: string): Promise<string> {
+  const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: btoa(data) } }
   const response = await fetch(CONFIG.rpc, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -16,9 +11,15 @@ async function qevalText(pkg: string, expr: string): Promise<string> {
   if (!response.ok) throw new Error(`Gno RPC answered ${response.status}`)
   const json = await response.json()
   const result = json?.result?.response?.ResponseBase
-  if (!result || result.Error) throw new Error(`query ${expr} failed`)
+  if (!result || result.Error) throw new Error(`query ${data || path} failed`)
   return new TextDecoder().decode(Uint8Array.from(atob(result.Data), (c) => c.charCodeAt(0)))
 }
+
+// vm/qeval runs a read-only expression in a realm and returns the printed result.
+const qevalText = (pkg: string, expr: string) => query("vm/qeval", `${pkg}.${expr}`)
+
+/** For the chain's own modules, which answer in JSON, such as auth/accounts/<address>/sessions. */
+export const queryJSON = async <T>(path: string) => JSON.parse(await query(path, "")) as T
 
 /** For realm functions that return a plain string: ("..." string) */
 export async function qevalString(pkg: string, expr: string): Promise<string> {

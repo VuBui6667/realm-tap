@@ -124,6 +124,11 @@ block followed only by min-difficulty blocks has 0.
 - **`VerifyTx` takes a txid.** An inner Merkle node with a shorter proof also verifies, so an
   integrator must derive the txid by parsing a transaction (`btcspv.ParseTx` rejects 64-byte
   transactions) or call `VerifyRawTx` with the raw transaction.
+- **The agent desk can be robbed up to its limit.** The desk (`desk/`) signs with a session key that
+  the chain restricts to the swap realm, a spend limit and an end date. A session cannot check a
+  call's arguments, so whoever steals that key can post orders at any price, paid to any address,
+  and can withdraw the owner's open orders (that GNOT returns to the owner). The loss is bounded by
+  the spend limit, and the owner can revoke the session at any time.
 - **Coins sent by mistake.** Calls that never pay coins out (`Claim`, `Expire`, `CancelOrder`,
   invoice calls) refuse attached coins instead of keeping them.
 - **Unaudited.** This is hackathon code. It has tests against real Bitcoin data, fuzz tests of the

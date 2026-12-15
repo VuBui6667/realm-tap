@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useChain } from "@/hooks/use-chain"
 import { go } from "@/hooks/use-route"
 import { btcUnit, explorerFor, networkLabel } from "@/lib/config"
+import { isDeskOrder } from "@/lib/desk"
 import { btc, gnot, num, rate, short, shortAddress } from "@/lib/format"
 import type { Order } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -120,7 +121,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                               {num(o.price_sats)} sats
                               <span className="block text-xs">{btc(o.price_sats)} {btcUnit(relay?.network)}</span>
                             </TableCell>
-                            <TableCell className="py-3 font-mono text-xs text-muted-foreground" title={o.seller}>{shortAddress(o.seller)}</TableCell>
+                            <TableCell className="py-3 font-mono text-xs text-muted-foreground" title={o.seller}>{shortAddress(o.seller)}{isDeskOrder(o) && <DeskTag />}</TableCell>
                             <TableCell className="py-3 pr-4 text-right text-muted-foreground">{gnot(o.deposit_ugnot)} GNOT</TableCell>
                           </TableRow>
                         ))}
@@ -136,7 +137,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
                                 <span className="text-[13px]"><span className="font-medium">{num(rate(o.price_sats, o.ugnot))}</span> <span className="text-muted-foreground">sats each</span></span>
                               </span>
                               <DepthBar value={o.ugnot / largest} wide />
-                              <span className="text-xs text-muted-foreground tabular-nums">{num(o.price_sats)} sats total ({btc(o.price_sats)} {btcUnit(relay?.network)}) · #{o.id}</span>
+                              <span className="text-xs text-muted-foreground tabular-nums">{num(o.price_sats)} sats total ({btc(o.price_sats)} {btcUnit(relay?.network)}) · #{o.id}{isDeskOrder(o) && <DeskTag />}</span>
                             </span>
                             <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                           </a>
@@ -207,7 +208,10 @@ export function MarketPage({ sell }: { sell: boolean }) {
               </TabsContent>
             </Tabs>
             <div className="mt-auto flex flex-wrap justify-between gap-x-4 gap-y-1 border-t px-4 py-3 text-xs text-muted-foreground tabular-nums">
-              <span>Live from the swap realm. Bars compare each order’s size with the largest.</span>
+              <span>
+                Live from the swap realm. Bars compare each order’s size with the largest.{" "}
+                <a href="#/desk" className="underline underline-offset-4 hover:text-foreground">An agent desk sells here too: see its limits</a>
+              </span>
               {open.length > 0 && (
                 <span>
                   {gnot(open.reduce((sum, o) => sum + o.ugnot, 0))} GNOT for sale · {num(rate(open[0].price_sats, open[0].ugnot))}
@@ -225,6 +229,11 @@ export function MarketPage({ sell }: { sell: boolean }) {
       <SellSheet open={sell} onOpenChange={(value) => !value && go("/market")} />
     </div>
   )
+}
+
+/** Marks an order the agent desk posted. */
+function DeskTag() {
+  return <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-sans text-[11px] text-foreground">Desk</span>
 }
 
 function DepthBar({ value, strong = false, wide = false }: { value: number; strong?: boolean; wide?: boolean }) {
