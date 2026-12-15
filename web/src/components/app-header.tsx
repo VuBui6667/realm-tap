@@ -23,8 +23,8 @@ const NAV = [
   { page: "build", href: "#/build", label: "Build with it", icon: CodeIcon },
 ] as const
 
-/** Current page for navigation; an order page belongs to My orders. */
-const section = (route: Route) => (route.page === "order" ? "orders" : route.page)
+/** Current page for navigation; an order page belongs to My orders, the agent desk to the market it stocks. */
+const section = (route: Route) => (route.page === "order" ? "orders" : route.page === "desk" ? "market" : route.page)
 
 /** The relay is healthy when its newest header is under three hours old (the swap refuses reservations beyond that). */
 export function relayFresh(time?: number) {

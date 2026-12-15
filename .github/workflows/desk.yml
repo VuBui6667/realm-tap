@@ -1,0 +1,111 @@
+# The agent desk (desk/): keeps GNOT for sale on btcswap with a Gno.land session key, on Gno.land
+# mainnet and on Onyx. It trades only where the owner has opened a session for its key, and the
+# chain holds it to that session's limit and end date, so this job never sees the owner's key.
+#
+# Like relay.yml, each run loops for most of the 6-hour job limit and then starts the next one; the
+# cron is the backup. Without the DESK_KEY_* secrets (desk/to_github.sh sets them) it stops at once.
+name: Agent desk
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      loop_minutes:
+        description: "How long this run keeps trading before it hands over to the next one"
+        default: "340"
+
+concurrency:
+  group: agent-desk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write # to dispatch the next run
+
+env:
+  # The same gnokey as relay.yml, which keeps it in the cache.
+  GNO_COMMIT: 83648210e6097ad730fc133ab9a50826ea237fa1
+
+jobs:
+  desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Is there a desk key?
+        id: key
+        env:
+          ARMOR: ${{ secrets.DESK_KEY_ARMOR }}
+        run: |
+          if [ -n "$ARMOR" ]; then echo "set=true" >> "$GITHUB_OUTPUT"
+          else echo "No DESK_KEY_ARMOR secret: the desk is off."; fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.set == 'true'
+
+      - name: Restore gnokey
+        if: steps.key.outputs.set == 'true'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/gnokey-bin
+          key: gnokey-${{ runner.os }}-${{ env.GNO_COMMIT }}
+
+      - name: Fetch gno source
+        if: steps.key.outputs.set == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/gno"
+          cd "$RUNNER_TEMP/gno"
+          git fetch -q --depth 1 https://github.com/gnolang/gno "$GNO_COMMIT"
+          git checkout -q FETCH_HEAD
+
+      - name: Set up Go
+        if: steps.key.outputs.set == 'true' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ runner.temp }}/gno/go.mod
+          cache: false
+
+      - name: Build gnokey
+        if: steps.key.outputs.set == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP/gno"
+          go build -o ~/gnokey-bin/gnokey ./gno.land/cmd/gnokey
+
+      - name: Import the desk key
+        if: steps.key.outputs.set == 'true'
+        env:
+          ARMOR: ${{ secrets.DESK_KEY_ARMOR }}
+          PASSPHRASE: ${{ secrets.DESK_KEY_PASSPHRASE }}
+        run: |
+          umask 077
+          printf '%s\n' "$ARMOR" > "$RUNNER_TEMP/desk.armor"
+          # armor passphrase, then an empty password for the job's own keybase (twice)
+          printf '%s\n\n\n' "$PASSPHRASE" | ~/gnokey-bin/gnokey import -home "$RUNNER_TEMP/deskhome" \
+            -insecure-password-stdin -armor-path "$RUNNER_TEMP/desk.armor" -name desk > /dev/null
+          rm -f "$RUNNER_TEMP/desk.armor"
+
+      - name: Trade in a loop (Gno.land mainnet, then Onyx)
+        if: steps.key.outputs.set == 'true'
+        env:
+          LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
+        run: |
+          end=$(( SECONDS + LOOP_MINUTES * 60 ))
+          while :; do
+            for network in mainnet onyx; do
+              python3 -I desk/desk.py run --once --network "$network" \
+                --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/deskhome" || true
+            done
+            [ $SECONDS -ge $end ] && break
+            sleep 300
+          done
+
+      - name: Forget the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/deskhome" "$RUNNER_TEMP/desk.armor"
+
+      - name: Hand over to the next run
+        if: always() && steps.key.outputs.set == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run desk.yml -R "$GITHUB_REPOSITORY" --ref main

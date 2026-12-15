@@ -7,8 +7,8 @@
 
 **A Bitcoin light client written in Gno.** Realms check Bitcoin's proof-of-work themselves, so a
 realm can take bitcoin and release GNOT the moment a payment is proven, with no bridge, multisig,
-oracle or custodian. **Live today on Gno.land's Onyx testnet with Bitcoin testnet4** (plus a relay
-that follows Bitcoin mainnet); Gno.land mainnet is planned for Q1 2027.
+oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4**
+(plus a relay on Onyx that follows Bitcoin mainnet); settling real bitcoin is planned for Q1 2027.
 
 <p align="center">
   <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
@@ -112,6 +112,17 @@ testnet4 coins have no value, so never sell mainnet GNOT on this swap for more t
 web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
 Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
 blocks, or while the realms wait for GPAS approval.
+
+## An agent that sells, on a leash the chain holds
+
+[`desk/`](desk) is a program that keeps GNOT for sale on the swap at the market price. It signs with
+a Gno.land **session key**, so it never holds its owner's key: the chain lets it call the swap and
+nothing else, up to a spend limit, until a date or until the owner revokes it.
+[`#/desk`](https://realm-tap.pages.dev/#/desk) reads that permission from the chain and lists the
+desk's orders. `desk.py guardrails` tries to break out (send the GNOT away, call another realm, run
+its own code, overspend) and shows the chain refusing each. A session can't check a price or a
+payout address, so those two rules are the desk's own, and the limit is the most its owner can lose.
+[How it works and how to run one](desk/README.md).
 
 ## Screenshots
 
@@ -232,6 +243,7 @@ gno/r/btcgnomes/         example btcpay integration: Sats Gnomes, GRC-721 NFTs p
 web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
 sdk/                     @realmtap/btcpay: zero-dependency TypeScript client for btcpay
 mcp/                     MCP server on the SDK, for AI agents (claude mcp add btcpay -- node mcp/server.ts)
+desk/                    agent desk: sells GNOT on the swap with a limited session key
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
 scripts/mutants.sh       mutation testing of btcspv and the relay
@@ -250,9 +262,9 @@ cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btc
 Mutation testing: `GNOROOT=../gno scripts/mutants.sh` applies each mutant to a temporary copy,
 runs the package's tests and prints `N mutants, N killed` (any survivor fails the run).
 
-Also `python3 scripts/test_relay_bot.py` (bot), `cd sdk && npm test` (SDK, live against Onyx) and
+Also `python3 scripts/test_relay_bot.py` (bot), `python3 -I desk/test_desk.py` (agent desk), `cd sdk && npm test` (SDK, live against Onyx) and
 `cd mcp && npm install && npm test` (MCP server over stdio). CI (`.github/workflows/test.yml`) runs
-the Gno, bot, SDK, MCP and web checks on every pull request.
+the Gno, bot, desk, SDK, MCP and web checks on every pull request.
 
 Build `gnokey` from the same checkout: the `chain/mainnet` branch (commit `83648210`). Builds from
 `chain/onyx`, or from the `chain/mainnet` tag, get `tx decode error` from current Onyx nodes.
@@ -317,10 +329,10 @@ Point it elsewhere with URL parameters, e.g.
 
 Every step keeps the rule the project is built on: a realm checks the other chain itself, with no
 bridge, multisig or oracle in between. Today this is hackathon code: tested, internally reviewed,
-not audited, and on test networks only.
+not audited, and paid in Bitcoin testnet4 coins only.
 
-**Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx: the light client,
-relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
+**Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx, and on Gno.land mainnet
+except the Bitcoin mainnet relay: the light client, relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
 btcnames, the SDK, the MCP server and the web app.
 
 **Q1 2027: Mainnet.**

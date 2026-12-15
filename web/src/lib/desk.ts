@@ -1,0 +1,63 @@
+import policyFile from "../../../desk/policy.json"
+import mainnetPayouts from "../../../desk/payouts.mainnet.txt?raw"
+import onyxPayouts from "../../../desk/payouts.onyx.txt?raw"
+import { CONFIG } from "@/lib/config"
+import { queryJSON } from "@/lib/gno"
+import type { Order } from "@/lib/types"
+
+/** The desk's rules and the Bitcoin addresses its owner approved: the same files the desk itself reads (desk/). */
+export const POLICY = policyFile
+const PAYOUTS = new Set((CONFIG.network === "mainnet" ? mainnetPayouts : onyxPayouts).split("\n").map((line) => line.split("#")[0].trim()).filter(Boolean))
+
+/** An order the desk posted: the owner's, paid to an address on the desk's published list. */
+export const isDeskOrder = (o: Order) => o.seller === CONFIG.namespace && PAYOUTS.has(o.btc_address)
+
+type RawSession = {
+  BaseSessionAccount: {
+    BaseAccount: { address: string; sequence: string }
+    expires_at?: string
+    spend_limit?: string
+    spend_used?: string
+    spend_period?: string
+    spend_reset?: string
+  }
+  allow_paths?: string[]
+}
+
+export type DeskSession = {
+  address: string
+  /** Transactions the desk has signed. */
+  transactions: number
+  /** Unix seconds; 0 when it never ends. */
+  expires: number
+  limit: number
+  used: number
+  /** Seconds after which the limit starts over; 0 when it is one limit for the session's whole life. */
+  period: number
+  expired: boolean
+}
+
+const ugnot = (coins?: string) => Number(coins?.match(/(?:^|,)(\d+)ugnot(?:,|$)/)?.[1] ?? 0)
+
+/** The session keys the owner granted to trade on the swap and nothing else, read from the chain's auth module. */
+export async function deskSessions(): Promise<DeskSession[]> {
+  const sessions = (await queryJSON<RawSession[] | null>(`auth/accounts/${CONFIG.namespace}/sessions`)) ?? []
+  const now = Date.now() / 1000
+  return sessions
+    .filter((s) => s.allow_paths?.length === 1 && s.allow_paths[0] === `vm/exec:${CONFIG.swap}`)
+    .map(({ BaseSessionAccount: s }) => {
+      const expires = Number(s.expires_at ?? 0)
+      const period = Number(s.spend_period ?? 0)
+      const renewed = period > 0 && now >= Number(s.spend_reset ?? 0) + period
+      return {
+        address: s.BaseAccount.address,
+        transactions: Number(s.BaseAccount.sequence),
+        expires,
+        limit: ugnot(s.spend_limit),
+        used: renewed ? 0 : ugnot(s.spend_used),
+        period,
+        expired: expires > 0 && now >= expires,
+      }
+    })
+    .sort((a, b) => Number(a.expired) - Number(b.expired) || b.expires - a.expires)
+}

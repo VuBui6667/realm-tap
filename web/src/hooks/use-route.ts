@@ -4,6 +4,7 @@ export type Route =
   | { page: "market"; sell: boolean }
   | { page: "order"; id: number }
   | { page: "orders" }
+  | { page: "desk" }
   | { page: "relay" }
   | { page: "how"; section?: string }
   | { page: "wall" }
@@ -15,13 +16,14 @@ export type Route =
   | { page: "notfound"; path: string }
 
 // Hash routes keep the build a plain static site: #/ (start here: the replay), #/market, #/sell, #/order/12,
-// #/orders, #/wall, #/relay, #/how, #/build, #/gnomes
+// #/orders, #/desk, #/wall, #/relay, #/how, #/build, #/gnomes
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "")
   const [head, arg] = path.split("/")
   if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
   if (head === "pay" && arg && /^\d+$/.test(arg)) return { page: "pay", id: Number(arg) }
   if (head === "orders") return { page: "orders" }
+  if (head === "desk") return { page: "desk" }
   if (head === "relay") return { page: "relay" }
   if (head === "wall") return { page: "wall" }
   if (head === "how") return { page: "how", section: arg }

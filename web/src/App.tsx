@@ -10,6 +10,7 @@ import { useNetworkHealth, type NetworkHealth } from "@/hooks/use-network-health
 import { CONFIG, gnowebUrl, switchNetwork } from "@/lib/config"
 import { ago } from "@/lib/format"
 import { HowPage } from "@/pages/how"
+import { DeskPage } from "@/pages/desk"
 import { GnomesPage } from "@/pages/gnomes"
 import { SponsoredPage } from "@/pages/sponsored"
 import { IntegratePage } from "@/pages/integrate"
@@ -27,6 +28,8 @@ function Page({ route }: { route: Route }) {
       return <OrderPage id={route.id} />
     case "orders":
       return <OrdersPage />
+    case "desk":
+      return <DeskPage />
     case "relay":
       return <RelayPage />
     case "wall":
@@ -70,6 +73,7 @@ const TITLES: Record<Route["page"], string> = {
   market: "Market",
   order: "Order",
   orders: "My activity",
+  desk: "Agent desk",
   relay: "Relay",
   how: "How it works",
   wall: "Bitcoin wall",
