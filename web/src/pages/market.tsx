@@ -81,6 +81,12 @@ export function MarketPage({ sell }: { sell: boolean }) {
                 {relay?.network === "bitcoin-testnet4" && (
                   <p className="w-full text-[13px] text-muted-foreground">
                     Paid in Bitcoin testnet4 coins, which have no real value. 1 tBTC = 100,000,000 sats.
+                    {orders.some(isDeskOrder) && (
+                      <>
+                        {" "}Orders marked Desk are posted by{" "}
+                        <a href="#/desk" className="font-medium text-foreground underline underline-offset-4">an agent on a limited key</a>.
+                      </>
+                    )}
                   </p>
                 )}
               </div>
@@ -208,10 +214,7 @@ export function MarketPage({ sell }: { sell: boolean }) {
               </TabsContent>
             </Tabs>
             <div className="mt-auto flex flex-wrap justify-between gap-x-4 gap-y-1 border-t px-4 py-3 text-xs text-muted-foreground tabular-nums">
-              <span>
-                Live from the swap realm. Bars compare each order’s size with the largest.{" "}
-                <a href="#/desk" className="underline underline-offset-4 hover:text-foreground">An agent desk sells here too: see its limits</a>
-              </span>
+              <span>Live from the swap realm. Bars compare each order’s size with the largest.</span>
               {open.length > 0 && (
                 <span>
                   {gnot(open.reduce((sum, o) => sum + o.ugnot, 0))} GNOT for sale · {num(rate(open[0].price_sats, open[0].ugnot))}

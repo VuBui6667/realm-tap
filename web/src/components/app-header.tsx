@@ -1,4 +1,4 @@
-import { BookOpenIcon, BlocksIcon, ChevronDownIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
+import { BookOpenIcon, BlocksIcon, BotIcon, ChevronDownIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
 import { copy } from "@/components/copy-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -15,16 +15,20 @@ import { cn } from "@/lib/utils"
 
 const NAV = [
   { page: "market", href: "#/market", label: "Market", icon: ChartLineIcon },
-  { page: "orders", href: "#/orders", label: "My activity", icon: ListIcon },
+  { page: "desk", href: "#/desk", label: "Agent desk", icon: BotIcon },
+  { page: "orders", href: "#/orders", label: "Activity", icon: ListIcon },
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
-  { page: "how", href: "#/how", label: "How it works", icon: BookOpenIcon },
-  { page: "build", href: "#/build", label: "Build with it", icon: CodeIcon },
+  { page: "how", href: "#/how", label: "Learn", icon: BookOpenIcon },
+  { page: "build", href: "#/build", label: "Build", icon: CodeIcon },
 ] as const
 
-/** Current page for navigation; an order page belongs to My orders, the agent desk to the market it stocks. */
-const section = (route: Route) => (route.page === "order" ? "orders" : route.page === "desk" ? "market" : route.page)
+/** Seven tabs are all a phone has room for: there the agent desk is reached from the market, whose book it stocks. */
+const TABS = NAV.filter((item) => item.page !== "desk")
+
+/** Current page for navigation; an order page belongs to My orders. */
+const section = (route: Route) => (route.page === "order" ? "orders" : route.page)
 
 /** The relay is healthy when its newest header is under three hours old (the swap refuses reservations beyond that). */
 export function relayFresh(time?: number) {
@@ -102,7 +106,7 @@ function NetworkSwitch({ relayNetwork, dot }: { relayNetwork?: string; dot: stri
       >
         <Dot className={dot} />
         {CONFIG.networkLabel}
-        {relayNetwork && <span className="hidden text-muted-foreground sm:inline">· {networkLabel(relayNetwork)}</span>}
+        {relayNetwork && <span className="hidden text-muted-foreground sm:inline lg:hidden xl:inline">· {networkLabel(relayNetwork)}</span>}
         <ChevronDownIcon className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">
@@ -129,8 +133,8 @@ export function TabBar({ route }: { route: Route }) {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-card/95 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
     >
-      {NAV.map((item) => {
-        const current = section(route) === item.page
+      {TABS.map((item) => {
+        const current = section(route) === item.page || (route.page === "desk" && item.page === "market")
         const Icon = item.icon
         return (
           <a
@@ -143,7 +147,7 @@ export function TabBar({ route }: { route: Route }) {
             )}
           >
             <Icon className="size-5" aria-hidden="true" />
-            {item.label === "How it works" ? "Learn" : item.label === "My activity" ? "Activity" : item.label === "Build with it" ? "Build" : item.label}
+            {item.label}
           </a>
         )
       })}

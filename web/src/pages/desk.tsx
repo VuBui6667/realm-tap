@@ -7,8 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useChain } from "@/hooks/use-chain"
 import { go } from "@/hooks/use-route"
-import { CONFIG, explorerFor } from "@/lib/config"
+import { CONFIG, explorerFor, gnoTxUrl } from "@/lib/config"
 import { deskSessions, isDeskOrder, POLICY, type DeskSession } from "@/lib/desk"
+import { deskLog, type LogEntry } from "@/lib/desk-log"
 import { gnot, num, rate, short, shortAddress } from "@/lib/format"
 
 const SOURCE = "https://github.com/VuBui6667/realm-tap/tree/main/desk"
@@ -145,6 +146,8 @@ export function DeskPage() {
         )}
       </Card>
 
+      {CONFIG.indexer && <DeskLog />}
+
       <section aria-labelledby="stolen-h" className="flex flex-col gap-4">
         <div className="flex max-w-[720px] flex-col gap-1">
           <h2 id="stolen-h" className="text-lg font-semibold tracking-tight">If someone stole the desk’s key</h2>
@@ -197,6 +200,103 @@ function SessionFacts({ session }: { session: DeskSession }) {
         <dt className="text-muted-foreground">Signed</dt><dd className="tabular-nums">{num(session.transactions)} transaction{session.transactions === 1 ? "" : "s"}</dd>
       </dl>
     </div>
+  )
+}
+
+const KIND: Record<LogEntry["kind"], { label: string; dot: string }> = {
+  posted: { label: "Posted", dot: "bg-foreground" },
+  withdrawn: { label: "Withdrawn", dot: "bg-muted-foreground" },
+  reserved: { label: "Reserved", dot: "bg-brand" },
+  filled: { label: "Sold", dot: "bg-good" },
+  expired: { label: "Reservation ended", dot: "bg-muted-foreground" },
+  granted: { label: "Session opened", dot: "bg-good" },
+  revoked: { label: "Session ended", dot: "bg-muted-foreground" },
+}
+
+function Details({ entry: e }: { entry: LogEntry }) {
+  const { relay } = useChain()
+  if (e.kind === "revoked") return <>By the owner</>
+  if (e.kind === "granted") {
+    const until = e.expires ? `, until ${new Date(e.expires * 1000).toLocaleDateString([], { day: "numeric", month: "short" })}` : ""
+    return <>By the owner: up to {gnot(e.ugnot ?? 0)} GNOT{until}</>
+  }
+  const order = <a href={`#/order/${e.order}`} className="font-medium underline-offset-4 hover:underline">Order #{e.order}</a>
+  const amount = `${gnot(e.ugnot ?? 0)} GNOT`
+  switch (e.kind) {
+    case "reserved":
+      return <>{order}: {shortAddress(e.buyer ?? "")} has to pay {num(e.sats ?? 0)} sats</>
+    case "filled":
+      return (
+        <>
+          {order}: {amount} to {shortAddress(e.buyer ?? "")}, paid in{" "}
+          <a href={`${explorerFor(relay?.network)}/tx/${e.btcTx}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">bitcoin</a>
+        </>
+      )
+    case "expired":
+      return <>{order}: not paid in time, for sale again</>
+    case "withdrawn":
+      return <>{order}: {amount} back to the owner</>
+    default:
+      return <>{order}: {amount} for {num(e.sats ?? 0)} sats</>
+  }
+}
+
+/** Everything the desk and its owner did, from Gno.land's transaction indexer. */
+function DeskLog() {
+  const { updatedAt } = useChain()
+  const [log, setLog] = useState<LogEntry[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let stop = false
+    deskLog().then(
+      (entries) => {
+        if (stop) return
+        setLog(entries)
+        setFailed(false)
+      },
+      () => !stop && setFailed(true),
+    )
+    return () => {
+      stop = true
+    }
+  }, [updatedAt])
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="border-b px-4 py-3.5">
+        <h2 className="text-lg font-semibold tracking-tight">What happened</h2>
+        <p className="text-[13px] text-muted-foreground">
+          Every step is a Gno.land transaction, newest first. Calls the chain refuses never get into a block, so none show here.
+        </p>
+      </div>
+      {!log ? (
+        failed ? (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">Can’t reach Gno.land’s transaction indexer. Trying again every 30 seconds.</p>
+        ) : (
+          <div className="p-4"><Skeleton className="h-32" /></div>
+        )
+      ) : log.length === 0 ? (
+        <p className="px-4 py-10 text-center text-sm text-muted-foreground">Nothing yet on {CONFIG.place}.</p>
+      ) : (
+        <ol className="divide-y">
+          {log.map((e) => (
+            <li key={e.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[170px_minmax(0,1fr)_auto]">
+              <span className="flex items-baseline gap-2.5 font-medium"><Dot className={`${KIND[e.kind].dot} relative -top-px`} />{KIND[e.kind].label}</span>
+              <span className="order-last col-span-2 text-muted-foreground tabular-nums sm:order-none sm:col-span-1"><Details entry={e} /></span>
+              <a href={gnoTxUrl(e.hash)} target="_blank" rel="noopener noreferrer" title={`Transaction ${e.hash}`}
+                className="text-right text-xs text-muted-foreground tabular-nums underline-offset-4 hover:text-foreground hover:underline">
+                {e.time ? (
+                  <time dateTime={new Date(e.time * 1000).toISOString()}>
+                    {new Date(e.time * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </time>
+                ) : `block ${num(e.height)}`}
+                <span className="ml-4 hidden font-mono sm:inline">{short(e.hash.replace(/=$/, ""), 4)}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
   )
 }
 

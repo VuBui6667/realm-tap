@@ -9,8 +9,10 @@ import type { Order } from "@/lib/types"
 export const POLICY = policyFile
 const PAYOUTS = new Set((CONFIG.network === "mainnet" ? mainnetPayouts : onyxPayouts).split("\n").map((line) => line.split("#")[0].trim()).filter(Boolean))
 
+export const isDeskAddress = (address: string) => PAYOUTS.has(address)
+
 /** An order the desk posted: the owner's, paid to an address on the desk's published list. */
-export const isDeskOrder = (o: Order) => o.seller === CONFIG.namespace && PAYOUTS.has(o.btc_address)
+export const isDeskOrder = (o: Order) => o.seller === CONFIG.namespace && isDeskAddress(o.btc_address)
 
 type RawSession = {
   BaseSessionAccount: {
