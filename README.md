@@ -93,9 +93,9 @@ Two more layers keep it alive through an outage:
 
 The same realms are deployed on Gno.land mainnet, under the same paths:
 **[`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)** is the front page.
-Mainnet uses the "inert" code policy: a new package waits until a GPAS package approver enables it,
-so the links answer "not found" until then (`gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443`
-shows the status).
+All eight packages are live there: Gno.land's package approvers (GPAS) enabled the last of them on
+2026-12-15. Mainnet uses the "inert" code policy, so any new version waits for approval again
+(`gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443` shows the status).
 
 | What | Path on gnoland-1 |
 |---|---|
