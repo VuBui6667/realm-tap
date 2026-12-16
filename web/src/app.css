@@ -335,6 +335,10 @@ html {
   font-size: 12px;
   font-weight: 500;
 }
+.app .tag.warm {
+  background: var(--brand-wash);
+  color: var(--warn);
+}
 tr.on .tag {
   background: var(--line);
 }
@@ -1617,7 +1621,7 @@ tr.on .tag {
   z-index: 31;
   right: 0;
   top: calc(100% + 8px);
-  width: 300px;
+  width: min(336px, calc(100vw - 24px));
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;

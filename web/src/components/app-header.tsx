@@ -136,7 +136,7 @@ function NetworkMenu({ at, close }: { at: string; close: () => void }) {
         const shut = n.id === "bitcoin" && bitcoin !== "open"
         return (
           <button key={n.id} type="button" disabled={shut} aria-pressed={n.id === current} onClick={() => pick(n.id)}>
-            <span className="radio" /><span><b>{n.label}{shut && bitcoin === "closed" && <span className="tag">Not open yet</span>}</b><span className="quiet small">{n.note}{n.id === "bitcoin" && bitcoin === "open" && swap !== "open" && " Gnomes and the wall only."}</span></span>
+            <span className="radio" /><span><b>{n.label}{shut && bitcoin === "closed" && <span className="tag">Not open yet</span>}{n.id === "mainnet" && <span className="tag warm">Closing soon</span>}</b><span className="quiet small">{n.note}{n.id === "bitcoin" && bitcoin === "open" && swap !== "open" && " Gnomes and the wall only."}</span></span>
           </button>
         )
       })}
