@@ -64,7 +64,7 @@ function fromReferrer(): NetworkId | null {
 function chosenNetwork(): NetworkId {
   return (
     asNetwork(new URLSearchParams(window.location.search).get("network")) ??
-    (window.location.hash.startsWith("#/bitcoin/") ? "mainnet" : null) ??
+    (/^#\/?bitcoin(\/|$)/.test(window.location.hash) ? "mainnet" : null) ??
     fromReferrer() ??
     asNetwork(window.localStorage.getItem(NETWORK_KEY)) ??
     "mainnet"
@@ -131,16 +131,22 @@ export type Realms = {
   btcpay: string
   wall: string
   gnomes: string
+  swap: string
+  /** Bitcoin blocks after which a paid reservation can still be ended early (NETWORKS); null where it can't. */
+  reservationBlocks: number | null
 }
 export const TEST_REALMS: Realms = {
   real: false, base: "", network: "bitcoin-testnet4",
   relay: CONFIG.relay, btcpay: CONFIG.btcpay, wall: CONFIG.wall, gnomes: CONFIG.gnomes,
+  swap: CONFIG.swap, reservationBlocks: CONFIG.reservationBlocks,
 }
 const REAL_NS = params.get("bitcoin") ?? `gno.land/r/${NS}/bitcoin`
 /** The realms on Gno.land mainnet that take real bitcoin. Whether they are there yet is asked of the chain (use-realms). */
 export const MAINNET_BITCOIN_REALMS: Realms = {
   real: true, base: "/bitcoin", network: "bitcoin-mainnet",
   relay: `${REAL_NS}/btcrelay`, btcpay: `${REAL_NS}/btcpay`, wall: `${REAL_NS}/btcwall`, gnomes: `${REAL_NS}/btcgnomes`,
+  // This relay keeps 72 blocks, more than a reservation can last (rules in btcswap).
+  swap: `${REAL_NS}/btcswap`, reservationBlocks: null,
 }
 /** The same, when the picked network is the one that has them. */
 export const BITCOIN_REALMS = NET.id === "mainnet" ? MAINNET_BITCOIN_REALMS : null

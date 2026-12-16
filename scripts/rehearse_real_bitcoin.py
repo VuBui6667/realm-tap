@@ -1,16 +1,17 @@
 """Rehearse the real-bitcoin deployment on a local Gno.land chain, with live Bitcoin and no money.
 
 It takes two payments other people made in one of Bitcoin's newest blocks (one of exactly a gnome's
-price), deploys the relay, btcpay, the wall and Sats Gnomes with scripts/deploy_onyx.sh as if those
-payments' addresses were ours, relays headers up to the block before, and opens a mint and a wall
-post for exactly those amounts. Then the real relay bot runs once against the live Bitcoin network:
-it must relay the missing blocks, find both payments, prove them, mint the gnome and publish the
-post. Last it prints what the deployment cost.
+price), deploys the relay, the market, btcpay, the wall and Sats Gnomes with scripts/deploy_onyx.sh as if those
+payments' addresses were ours, relays headers up to the block before, opens a mint and a wall
+post for exactly those amounts, and reserves an order for GNOT that the gnome's payment fits too
+(the market keeps its own books). Then the real relay bot runs once against the live Bitcoin network:
+it must relay the missing blocks, find the payments, prove them, mint the gnome, publish the post
+and release the GNOT to the buyer. Last it prints what the deployment cost.
 
 Only for a throwaway local chain: the addresses belong to strangers.
 
 Usage: python3 rehearse_real_bitcoin.py GNOKEY KEYBASE_HOME KEY [REMOTE] [CHAINID]
-  KEY needs an empty password and about 200 GNOT on that chain.
+  KEY needs an empty password and about 250 GNOT on that chain. The buyer is a key the script makes.
 """
 import hashlib
 import json
@@ -37,7 +38,7 @@ CHECKPOINT = int(re.search(r"checkpointHeight = (\d+)", open(f"{ROOT}/gno/r/btcr
 def find_payments():
     """A block with two suitable payments in different transactions, newest block first."""
     tip = bot.btc_tip_height()
-    for height in range(tip, tip - 6, -1):
+    for height in range(tip - 1, tip - 7, -1):  # one block on top: the market waits for 2 confirmations
         block, gnome, wall, start = bot.btc_hash_at(height), None, None, 0
         count = json.loads(bot.esplora(f"/block/{block}"))["tx_count"]
         while start < count and not (gnome and wall):
@@ -77,6 +78,38 @@ def balance(relay, addr):
     return relay.balance_ugnot(addr) / 1e6
 
 
+def reserve_order(relay, args, swap, paid):
+    """Sell 20 GNOT for what that payment sent, and reserve it with a fresh account. Returns the buyer."""
+    key = f"buyer{int(time.time())}"
+    subprocess.run([GNOKEY, "add", key, "-home", HOME, "-insecure-password-stdin"], input="\n\n", capture_output=True, text=True)
+    listing = subprocess.run([GNOKEY, "list", "-home", HOME], capture_output=True, text=True).stdout
+    buyer = re.search(rf"{key} \(local\) - addr: (g1[a-z0-9]+)", listing).group(1)
+    sent = subprocess.run([GNOKEY, "maketx", "send", "-to", buyer, "-send", "8000000ugnot", "-gas-fee", "20000ugnot", "-gas-wanted", "2000000",
+                           "-broadcast", "-chainid", CHAINID, "-remote", REMOTE, "-home", HOME, "-insecure-password-stdin", KEY],
+                          input="\n", capture_output=True, text=True)
+    assert "OK!" in sent.stdout, sent.stdout + sent.stderr
+    call(KEY, swap, "CreateOrder", [10_001, paid[0]], "20000000ugnot", refused="price above the maximum")
+    call(KEY, swap, "CreateOrder", [9_000, paid[0]], "100000001ugnot", refused="order above the maximum")
+    call(KEY, swap, "CreateOrder", [paid[1] - 1, paid[0]], "20000000ugnot")  # the first reservation asks one sat more
+    call(key, swap, "Reserve", [1], "1000000ugnot")
+    call(KEY, swap, "CancelOrder", [1], refused="not open")
+    print("   order of 20 GNOT reserved; one for 10,001 sats and one of over 100 GNOT were refused")
+    return buyer
+
+
+def call(key, pkg, func, args, send=None, refused=None):
+    """One call signed by key; with refused, it must fail with that message."""
+    cmd = [GNOKEY, "maketx", "call", "-pkgpath", pkg, "-func", func, *(x for a in args for x in ("-args", str(a))), *(("-send", send) if send else ()),
+           "-gas-wanted", "100000000", "-gas-fee", "100000ugnot", "-broadcast", "-chainid", CHAINID, "-remote", REMOTE, "-home", HOME, "-insecure-password-stdin", key]
+    for attempt in range(4):
+        p = subprocess.run(cmd, input="\n", capture_output=True, text=True)
+        out = p.stdout + p.stderr
+        if "nauthorized" not in out:
+            break
+        time.sleep(3)  # signed right after the last transaction: the sequence was stale
+    assert (refused in out) if refused else ("OK!" in out), f"{func}{args}: {out[-600:]}"
+
+
 def main():
     height, gnome, wall = find_payments()
     print(f"1. block {height}: {gnome[1]} sats ({gnome[2][:12]}…) for the gnome, {wall[1]} sats ({wall[2][:12]}…) for the wall")
@@ -90,7 +123,7 @@ def main():
     start = balance(relay, addr)
     env = {**os.environ, "GNOKEY": GNOKEY, "REMOTE": REMOTE, "CHAINID": CHAINID, "GNOKEY_EMPTY_PASSWORD": "1",
            "NETWORK": "mainnet-gnoland", "SPV": f"{v}/btcspv", "REALM": f"{v}/btcrelay", "PAY": f"{v}/btcpay",
-           "WALL": f"{v}/btcwall", "GNOMES": f"{v}/btcgnomes", "WALL_PAY_TO": wall[0], "GNOMES_PAY_TO": gnome[0]}
+           "WALL": f"{v}/btcwall", "SWAP": f"{v}/btcswap", "GNOMES": f"{v}/btcgnomes", "WALL_PAY_TO": wall[0], "GNOMES_PAY_TO": gnome[0]}
     p = subprocess.run(["bash", f"{ROOT}/scripts/deploy_onyx.sh", KEY, HOME], env=env, capture_output=True, text=True)
     if p.returncode != 0:
         sys.exit(f"deploy failed:\n{p.stdout[-3000:]}{p.stderr[-1000:]}")
@@ -116,10 +149,11 @@ def main():
         sys.exit("an invoice above the cap was accepted")
     except RuntimeError:
         print("4. mint and post opened; an invoice of 10,001 sats was refused")
+    buyer = reserve_order(relay, args, f"{ns}/btcswap", gnome)
 
     out = subprocess.run([sys.executable, f"{ROOT}/scripts/relay_bot.py", "--once", "--network", "mainnet", "--key", KEY, "--home", HOME,
                           "--gnokey", GNOKEY, "--remote", REMOTE, "--chainid", CHAINID, "--pkgpath", f"{ns}/btcrelay",
-                          "--btcpay", f"{ns}/btcpay", "--wall", f"{ns}/btcwall", "--gnomes", f"{ns}/btcgnomes"],
+                          "--btcpay", f"{ns}/btcpay", "--wall", f"{ns}/btcwall", "--swap", f"{ns}/btcswap", "--gnomes", f"{ns}/btcgnomes"],
                          capture_output=True, text=True, env={k: x for k, x in os.environ.items() if k != "GH_TOKEN"})
     print("5. the relay bot:\n" + "".join(f"   {line}\n" for line in out.stdout.splitlines()), end="")
 
@@ -131,6 +165,11 @@ def main():
         [GNOKEY, "query", "vm/qeval", "-data", f'{ns}/btcgnomes.OwnerOf("1")', "-remote", REMOTE], capture_output=True, text=True).stdout)
     assert owner and owner.group(1) == addr, "the gnome is not the buyer's"
     print(f"6. gnome #1 minted and post #1 up, both proven by the real Bitcoin block {height}")
+    order = json.loads(relay.qeval_string(f"{ns}/btcswap", "OrderJSON(1)"))
+    assert order["status"] == "filled" and order["filled_tx"] == gnome[2], order
+    got = balance(relay, buyer)
+    assert got > 20, f"the buyer holds {got} GNOT"
+    print(f"7. order #1 filled: the buyer's 20 GNOT and deposit arrived ({got:.2f} GNOT)")
     print(f"Total: {start - balance(relay, addr):.2f} GNOT")
 
 

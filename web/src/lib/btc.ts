@@ -50,7 +50,7 @@ export async function findPaidTx(network: string, address: string, sats: number,
   let best: Payment | null = null
   for (const tx of await addressTxs(network, address, after)) {
     const paid = tx.vout
-      .filter((out) => out.scriptpubkey_address === address)
+      .filter((out) => out.scriptpubkey_address === address.toLowerCase())
       .reduce((sum, out) => sum + out.value, 0)
     if (paid !== sats) continue
     // txid and block hash end up in Gno query expressions and URLs: accept only proper hex.

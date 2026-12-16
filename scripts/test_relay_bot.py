@@ -39,12 +39,12 @@ class Args:
 
 
 class SyncTest(unittest.TestCase):
-    def run_sync(self, relay_blocks, chain):
+    def run_sync(self, relay_blocks, chain, **kw):
         relay = FakeRelay(relay_blocks)
         relay_bot.btc_tip_height = lambda: max(chain)
         relay_bot.btc_hash_at = lambda h: chain[h]
         relay_bot.btc_header = lambda block_hash: block_hash
-        sent = relay_bot.sync_once(relay, Args())
+        sent = relay_bot.sync_once(relay, Args(), **kw)
         return relay, sent
 
     def test_extends_in_batches(self):
@@ -64,12 +64,36 @@ class SyncTest(unittest.TestCase):
 
         class A:
             address, pkgpath, reserve = "g1x", "gno.land/r/x/btcrelay", 6
+            swap, wall, btcpay = None, None, []
 
         self.assertTrue(relay_bot.below_reserve(R(5_999_999), A))
         self.assertTrue(relay_bot.below_reserve(R(None), A))  # can't tell: don't spend
         self.assertFalse(relay_bot.below_reserve(R(6_000_000), A))
         A.reserve = 0
         self.assertFalse(relay_bot.below_reserve(R(0), A))
+
+    def test_reserve_does_not_pause_while_somebody_may_have_paid(self):
+        class R:
+            reserved = "[]"
+
+            def balance_ugnot(self, address):
+                return 1
+
+            def qeval_string(self, pkg, expr):
+                return self.reserved if pkg == "swap" else "[]"
+
+        class A:
+            address, pkgpath, reserve = "g1x", "gno.land/r/x/btcrelay", 6
+            swap, wall, btcpay = "swap", "wall", ["pay"]
+
+        self.assertTrue(relay_bot.below_reserve(R(), A))
+        R.reserved = '[{"id":1}]'
+        self.assertFalse(relay_bot.below_reserve(R(), A))
+
+    def test_settles_between_batches_when_far_behind(self):
+        chain, at = {h: f"a{h}" for h in range(100, 108)}, []
+        self.run_sync({100: "a100"}, chain, after_batch=lambda: at.append(1))
+        self.assertEqual(len(at), 2)  # 7 headers in batches of 3: after the first two, as the caller settles after the last
 
     def run_standby(self, minutes_ago, standby):
         import time as _time
@@ -278,6 +302,71 @@ class FindPaymentTest(unittest.TestCase):
         r.conf = 2
         self.assertEqual(relay_bot.settle_once(r, A(), tried), 1)
         self.assertEqual(r.calls[0][1], "Claim")
+
+    def test_finds_a_payment_to_an_address_typed_in_capitals(self):
+        import json as _json
+        relay_bot.esplora = lambda path: _json.dumps([self.tx("good", 110, [(self.ADDR, 5001)])])
+        self.assertEqual(len(relay_bot.find_paid_txs(self.ADDR.upper(), 5001, 100, 112)), 1)
+
+    def test_reads_every_page_of_reserved_orders(self):
+        import json as _json
+        orders = [{"id": i} for i in range(250, 0, -1)]
+
+        class R:
+            def qeval_string(self, pkg, expr):
+                before = int(expr.split(",")[1]) if "Before" in expr else 10**9
+                return _json.dumps([o for o in orders if o["id"] < before][:100])
+
+        class Old(R):  # a realm without pages
+            def qeval_string(self, pkg, expr):
+                if "Before" in expr:
+                    raise RuntimeError("undefined: OrdersBeforeJSON")
+                return super().qeval_string(pkg, expr)
+
+        self.assertEqual(relay_bot.reserved_orders(R(), "swap"), orders)
+        self.assertEqual(relay_bot.reserved_orders(Old(), "swap"), orders[:100])
+
+    def test_an_order_that_cannot_be_looked_up_does_not_stop_the_next(self):
+        import json as _json
+        bad, good = {**self.order(), "id": 9, "btc_address": "tb1qbad"}, self.order()
+
+        def esplora(path):
+            if "tb1qbad" in path:
+                raise RuntimeError("503")
+            if "/address/" in path:
+                return _json.dumps([self.tx("good", 110, [(self.ADDR, 5001)])])
+            return "00" if path.endswith("/hex") else '{"merkle":[],"pos":0}'
+        relay_bot.esplora = esplora
+
+        class R:
+            def qeval_string(self, pkg, expr):
+                return _json.dumps({"min_confirmations": 2} if expr.startswith("Config") else [bad, good])
+            def confirmations(self, h, bh):
+                return 2
+            def call(self, *a):
+                return 1
+
+        class A:
+            swap = "gno.land/r/x/btcswap"
+        self.assertEqual(relay_bot.settle_once(R(), A(), set()), 1)
+
+    def test_one_failing_realm_does_not_stop_the_others(self):
+        ran, saved = [], (relay_bot.settle_once, relay_bot.settle_wall_once, relay_bot.settle_btcpay_once, relay_bot.mint_gnomes_once)
+
+        def absent(*_):
+            raise RuntimeError("package not found")
+        try:
+            relay_bot.settle_once = absent
+            relay_bot.settle_wall_once = lambda *_: ran.append("wall")
+            relay_bot.settle_btcpay_once = absent
+            relay_bot.mint_gnomes_once = lambda *_: ran.append("gnomes")
+
+            class A:
+                swap, wall, btcpay, gnomes = "s", "w", ["p"], "g"
+            relay_bot.settle_all(None, A(), set())
+        finally:
+            relay_bot.settle_once, relay_bot.settle_wall_once, relay_bot.settle_btcpay_once, relay_bot.mint_gnomes_once = saved
+        self.assertEqual(ran, ["wall", "gnomes"])
 
     def test_wall_publishes_confirmed_posts(self):
         import json as _json

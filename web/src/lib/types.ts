@@ -8,10 +8,15 @@ export type SwapConfig = {
   min_order_ugnot: number
   max_order_ugnot: number
   min_price_sats: number
+  /** Absent on realms deployed before real bitcoin, like the two below. */
+  max_price_sats?: number
   min_deposit_ugnot: number
   deposit_bps: number
   reserved_ugnot: number
   max_reserved_ugnot: number
+  /** GNOT in all orders together, and the most the realm takes. */
+  locked_ugnot?: number
+  max_locked_ugnot?: number
 }
 
 export type RelayStatus = {

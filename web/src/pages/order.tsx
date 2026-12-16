@@ -4,13 +4,13 @@ import { CopyButton } from "@/components/copy-button"
 import { Action, Ext, Lines } from "@/components/kit"
 import { Address, NotSeen, PayQR, payUri, useSent } from "@/components/pay-parts"
 import { orderStage, readOrderPayment, useActivity } from "@/hooks/use-activity"
-import { useChain } from "@/hooks/use-chain"
+import { useMarket } from "@/hooks/use-realms"
 import { usePending } from "@/hooks/use-pending"
 import { useReserve } from "@/hooks/use-reserve"
 import { go } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof } from "@/lib/btc"
-import { CONFIG, explorerFor } from "@/lib/config"
+import { explorerFor } from "@/lib/config"
 import { blocksToTime, btc, gnot, num, short, shortAddress } from "@/lib/format"
 import { qevalJSON } from "@/lib/gno"
 import { getTx } from "@/lib/proof"
@@ -21,7 +21,8 @@ import { cn } from "@/lib/utils"
 import { nextSats, Ticket } from "@/pages/market"
 
 export function OrderPage({ id }: { id: number }) {
-  const { orders, relay, config, updatedAt, loading } = useChain()
+  const { realms, orders, relay, config, updatedAt, loading } = useMarket()
+  const { real, base } = realms
   const { account } = useWallet()
   const listed = orders.find((o) => o.id === id)
   const [fetched, setFetched] = useState<Order | null | undefined>(undefined)
@@ -29,29 +30,29 @@ export function OrderPage({ id }: { id: number }) {
   // OrdersJSON returns the newest 100; older orders are read one by one.
   useEffect(() => {
     if (listed || loading) return
-    qevalJSON<Order | null>(CONFIG.swap, `OrderJSON(${id})`).then(setFetched, () => setFetched((o) => o ?? undefined))
-  }, [id, listed, loading, updatedAt])
+    qevalJSON<Order | null>(realms.swap, `OrderJSON(${id})`).then(setFetched, () => setFetched((o) => o ?? undefined))
+  }, [id, listed, loading, updatedAt, realms])
 
   const order = listed ?? fetched
   useEffect(() => {
-    if (order && account && order.reservation?.buyer === account) rememberPurchase(order)
-  }, [order, account])
+    if (order && account && order.reservation?.buyer === account) rememberPurchase(order, real)
+  }, [order, account, real])
 
   if (order === undefined) {
     return <main><Lines widths={["30%", "60%", "100%", "100%", "80%"]} label={`Reading order ${id} from Gno.land`} /></main>
   }
   if (order === null) {
-    return <main><div className="page-head"><div><h1>There is no order {id}</h1><p className="quiet">The market has no order with that number. Check the link you were given.</p></div></div><div className="row"><a className="btn" href="#/">Go to the market</a></div></main>
+    return <main><div className="page-head"><div><h1>There is no order {id}</h1><p className="quiet">The market has no order with that number. Check the link you were given.</p></div></div><div className="row"><a className="btn" href={`#${base}/`}>Go to the market</a></div></main>
   }
   if (order.status === "reserved") return order.reservation!.buyer !== account && order.seller === account ? <Sellers order={order} /> : <Reserved order={order} />
   if (order.status === "filled") return <Released order={order} />
   if (order.status === "cancelled") {
-    return <main><div className="page-head"><div><p className="quiet small"><a className="link" href="#/">Market</a></p><h1>Order {order.id} was cancelled</h1><p className="quiet">The seller took their {gnot(order.ugnot)} GNOT back. Don’t send bitcoin for it.</p></div></div><div className="row"><a className="btn" href="#/">See the other orders</a></div></main>
+    return <main><div className="page-head"><div><p className="quiet small"><a className="link" href={`#${base}/`}>Market</a></p><h1>Order {order.id} was cancelled</h1><p className="quiet">The seller took their {gnot(order.ugnot)} GNOT back. Don’t send bitcoin for it.</p></div></div><div className="row"><a className="btn" href={`#${base}/`}>See the other orders</a></div></main>
   }
-  const missed = purchases(account).find((p) => p.order === order.id)
+  const missed = purchases(account, real).find((p) => p.order === order.id)
   return (
     <main>
-      <div className="page-head"><div><p className="quiet small"><a className="link" href="#/">Market</a></p><h1>Order {order.id} is for sale</h1><p className="quiet">{missed ? "You reserved it before and the time ran out. Reserve it again for a new amount; the old one no longer counts." : "Reserve it and you have about 2 hours to send the bitcoin."}</p></div></div>
+      <div className="page-head"><div><p className="quiet small"><a className="link" href={`#${base}/`}>Market</a></p><h1>Order {order.id} is for sale</h1><p className="quiet">{missed ? "You reserved it before and the time ran out. Reserve it again for a new amount; the old one no longer counts." : `Reserve it and you have about ${hours(config?.pay_window)} to send the ${real ? "real " : ""}bitcoin.`}</p></div></div>
       <div className="for-sale">
         <Ticket order={order} behind={!relayFresh(relay?.time)} alone />
         <div className="stack" style={{ gap: 28 }}>
@@ -64,12 +65,15 @@ export function OrderPage({ id }: { id: number }) {
               <li className="done"><b>The {gnot(order.ugnot)} GNOT arrives in Adena</b><p className="quiet small">Your deposit comes back with it.</p></li>
             </ol>
           </section>
-          <dl className="facts left"><dt>Seller</dt><dd className="mono" title={order.seller}>{shortAddress(order.seller)}</dd><dt>Paid to</dt><dd className="mono"><Ext href={`${explorerFor(relay?.network)}/address/${order.btc_address}`}>{short(order.btc_address, 8)}</Ext></dd></dl>
+          <dl className="facts left"><dt>Seller</dt><dd className="mono" title={order.seller}>{shortAddress(order.seller)}</dd><dt>Paid to</dt><dd className="mono"><Ext href={`${explorerFor(realms.network)}/address/${order.btc_address}`}>{short(order.btc_address, 8)}</Ext></dd></dl>
         </div>
       </div>
     </main>
   )
 }
+
+/** A window of blocks in words: "2 hours". */
+const hours = (blocks = 12) => blocksToTime(blocks).replace(" h", " hours")
 
 type StepState = "done" | "now" | "next"
 function Steps({ steps }: { steps: [string, StepState][] }) {
@@ -94,18 +98,17 @@ function Band({ title, children, steps, side }: { title: string; children?: Reac
 
 /** Watches the order's address on mempool.space and asks the relay how much work sits on the payment. */
 function usePayment(order: Order) {
-  const { relay, updatedAt } = useChain()
+  const { realms, updatedAt } = useMarket()
   const [payment, setPayment] = useState<Payment | null>(null)
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
-  const network = relay?.network ?? "bitcoin-testnet4"
   const check = useCallback(async () => {
     try {
-      setPayment(await readOrderPayment(network, order))
+      setPayment(await readOrderPayment(realms, order))
       setCheckedAt(Date.now())
     } catch {
       // mempool.space didn't answer: keep the last answer, and its time
     }
-  }, [network, order])
+  }, [realms, order])
   useEffect(() => {
     check()
   }, [check, updatedAt])
@@ -115,15 +118,21 @@ function usePayment(order: Order) {
   useEffect(() => {
     if (found) reload()
   }, [found, reload])
-  return { payment, checkedAt, check, network }
+  return { payment, checkedAt, check, network: realms.network }
 }
 
 function Reserved({ order }: { order: Order }) {
-  const { config, relay } = useChain()
+  const { realms: { real }, config, relay, bitcoinTip, updatedAt } = useMarket()
   const { account } = useWallet()
   const { payment, checkedAt, check, network } = usePayment(order)
-  const [sent, setSent] = useSent(`order-${order.id}-${order.reservation!.sats}`)
+  const [sent, setSent] = useSent(`${real ? "bitcoin-" : ""}order-${order.id}-${order.reservation!.sats}`)
   const [checkNow, checking] = usePending(check)
+  // When Gno.land stops answering nothing here changes, so look at the age of what is shown on a clock.
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
   const r = order.reservation!
   const need = config?.min_confirmations ?? 2
   const stage = orderStage(order, payment, need, relay)
@@ -132,17 +141,23 @@ function Reserved({ order }: { order: Order }) {
   if (stage === "late") return <Late order={order} payment={payment} />
   if (stage !== "pay") return <Found order={order} payment={payment!} ready={stage === "ready"} need={need} />
 
-  const tight = r.blocks_left <= 3
-  const used = Math.min(r.window, Math.max(1, r.window - r.blocks_left))
+  // Real blocks come one by one, so Bitcoin's own tip says better than the relay, which can be a few behind.
+  const left = real && bitcoinTip ? Math.max(0, Math.min(r.blocks_left, r.deadline - bitcoinTip)) : r.blocks_left
+  const tight = left <= 3
+  // So close to the end a payment would more likely cost the sats than bring the GNOT.
+  const tooLate = real && left <= 2
+  // Nobody should send real bitcoin on old numbers: the time left could be wrong, or the order gone.
+  const stale = real && (!relayFresh(relay?.time) || updatedAt === null || now - updatedAt > 5 * 60_000)
+  const used = Math.min(r.window, Math.max(1, r.window - left))
   return (
     <>
       <Band
-        title={sent ? `Looking for your ${num(r.sats)} sats` : `Send ${num(r.sats)} sats to get ${gnot(order.ugnot)} GNOT`}
+        title={stale && !sent ? "Don’t pay just yet" : tooLate && !sent ? "Too late to pay safely" : sent ? `Looking for your ${num(r.sats)} sats` : `Send ${num(r.sats)} sats to get ${gnot(order.ugnot)} GNOT`}
         steps={[["Reserved", "done"], ["Pay", "now"], ["Confirm", "next"], ["Release", "next"]]}
-        side={
+        side={!(stale && !sent) &&
           <div className="stack tight">
-            <p><b className={cn(tight && "warn")}>About {blocksToTime(r.blocks_left)} left</b> <span className="quiet">to get into a block</span></p>
-            <div className="window" role="img" aria-label={`${r.blocks_left} of ${r.window} blocks left`} style={{ gridTemplateColumns: `repeat(${r.window}, minmax(0, 1fr))` }}>
+            <p><b className={cn(tight && "warn")}>About {blocksToTime(left)} left</b> <span className="quiet">to get into a block</span></p>
+            <div className="window" role="img" aria-label={`${left} of ${r.window} blocks left`} style={{ gridTemplateColumns: `repeat(${r.window}, minmax(0, 1fr))` }}>
               {Array.from({ length: r.window }, (_, i) => <i key={i} className={cn(i >= used && "free")} />)}
             </div>
           </div>
@@ -151,14 +166,26 @@ function Reserved({ order }: { order: Order }) {
       <main>
         {sent ? (
           <NotSeen address={order.btc_address} sats={r.sats} network={network} checkedAt={checkedAt!} checking={checking} onCheck={checkNow} onBack={() => setSent(false)} />
+        ) : stale ? (
+          <section className="card pad stack" style={{ maxWidth: 680 }}>
+            <div className="note warm"><span className="warn"><TriangleAlertIcon /></span><p><b>Gno.land can’t say right now how much time you have.</b> <span className="warn">It isn’t answering, or it’s more than 3 hours behind Bitcoin. The amount and the address come back here once it has caught up.</span></p></div>
+            <div className="row"><a className="btn line" href="#/relay">See how far behind it is</a><button type="button" className="btn ghost" onClick={() => setSent(true)}>I’ve already sent it</button></div>
+          </section>
+        ) : tooLate ? (
+          <section className="card pad stack" style={{ maxWidth: 680 }}>
+            <div className="note warm"><span className="warn"><TriangleAlertIcon /></span><p><b>Don’t send the sats now.</b> <span className="warn">A block can take longer than the time that’s left. If your payment came too late, the seller would keep the sats and you’d get no GNOT.</span></p></div>
+            <p className="quiet">If you don’t pay, you lose only the {gnot(r.deposit_ugnot)} GNOT deposit.</p>
+            <div className="row"><button type="button" className="btn line" onClick={() => setSent(true)}>I’ve already sent it</button></div>
+          </section>
         ) : (
           <section className="card pay" aria-label="Payment details">
             <div className="pay-qr"><PayQR address={order.btc_address} sats={r.sats} /><p className="quiet">Scan it with your Bitcoin wallet. The address and the amount are filled in.</p></div>
             <div className="pay-info">
               <div className="pay-row"><p className="quiet small">Exact amount</p><p className="big" style={{ fontSize: 38 }}>{num(r.sats)} <small>sats</small></p><CopyButton text={String(r.sats)}>Copy amount</CopyButton></div>
-              <div className="pay-row"><p className="quiet small">Bitcoin testnet4 address</p><Address value={order.btc_address} className="pay-address" /><CopyButton text={order.btc_address}>Copy address</CopyButton></div>
+              <div className="pay-row"><p className="quiet small">{real ? "Bitcoin address" : "Bitcoin testnet4 address"}</p><Address value={order.btc_address} className="pay-address" /><CopyButton text={order.btc_address}>Copy address</CopyButton></div>
               <div className="pay-row" style={{ display: "block" }}><div className="note warm"><span className="warn"><TriangleAlertIcon /></span><p><b>Send exactly this, once, and don’t wait.</b> <span className="warn">It has to be in a Bitcoin block before time runs out. A late payment or another amount goes to the seller and can’t release your GNOT.</span></p></div></div>
-              <div className="pay-row row" style={{ display: "flex" }}><a className="btn xl" href={payUri(order.btc_address, r.sats)}>Open in wallet</a><button type="button" className="btn line xl" onClick={() => setSent(true)}>I’ve sent it</button><p className="quiet small" style={{ flex: "1 1 180px" }}>In BTC that’s {btc(r.sats)}. Your wallet’s normal fee is enough.</p></div>
+              {real && <div className="pay-row" style={{ display: "block" }}><ul className="bullets small"><li>This is real bitcoin. Send it on the Bitcoin network, not over Lightning.</li><li>Pick your wallet’s fee for the next block or two.</li><li>Pay from your own wallet. Many exchanges take their fee out of the amount, and then it doesn’t match.</li></ul></div>}
+              <div className="pay-row row" style={{ display: "flex" }}><a className="btn xl" href={payUri(order.btc_address, r.sats)}>Open in wallet</a><button type="button" className="btn line xl" onClick={() => setSent(true)}>I’ve sent it</button><p className="quiet small" style={{ flex: "1 1 180px" }}>In BTC that’s {btc(r.sats)}. {!real && " Your wallet’s normal fee is enough."}</p></div>
             </div>
           </section>
         )}
@@ -173,15 +200,15 @@ function Reserved({ order }: { order: Order }) {
 }
 
 function Found({ order, payment, ready, need }: { order: Order; payment: Payment; ready: boolean; need: number }) {
-  const { relay } = useChain()
+  const { realms: { real, base, network, swap, reservationBlocks } } = useMarket()
   const { busy, call } = useWallet()
   const r = order.reservation!
   const confirmations = Math.min(need, payment.confirmations ?? 0)
   const seen = !payment.height
   // Releasing is open to anyone; the relay bot does it on its next round.
   const [release, releasing] = usePending(async () => {
-    const proof = await claimProof(relay!.network, payment.txid)
-    await call({ name: `Release order ${order.id}`, func: "Claim", args: [order.id, proof.raw, payment.height!, proof.proof, proof.index], done: `${gnot(order.ugnot)} GNOT released.` })
+    const proof = await claimProof(network, payment.txid)
+    await call({ name: `Release order ${order.id}`, func: "Claim", args: [order.id, proof.raw, payment.height!, proof.proof, proof.index], pkg: swap, done: `${gnot(order.ugnot)} GNOT released.` })
   })
   return (
     <>
@@ -189,9 +216,9 @@ function Found({ order, payment, ready, need }: { order: Order; payment: Payment
         title={ready ? "Your payment is confirmed" : "Your payment was found. Don’t send it again"}
         steps={[["Reserved", "done"], ["Paid", "done"], [ready ? "Confirmed" : "Confirming", ready ? "done" : "now"], ["Release", ready ? "now" : "next"]]}
       >
-        {ready ? `${gnot(order.ugnot)} GNOT and the ${gnot(r.deposit_ugnot)} GNOT deposit are on their way. Our bot releases them within about 10 minutes.`
-          : seen ? `It isn’t in a block yet. It has about ${blocksToTime(r.blocks_left)} left to get into one, and your wallet’s normal fee is enough for that.`
-          : `${gnot(order.ugnot)} GNOT and your ${gnot(r.deposit_ugnot)} GNOT deposit are released on their own after ${need} confirmations. On testnet4 that can take a few hours.`}
+        {ready ? `${gnot(order.ugnot)} GNOT and the ${gnot(r.deposit_ugnot)} GNOT deposit are on their way. Our bot releases them within about ${real ? "half an hour" : "10 minutes"}.`
+          : seen ? `It isn’t in a block yet. It has about ${blocksToTime(r.blocks_left)} left to get into one, ${real ? "and a low fee can take longer than that. If your wallet can raise the fee, do it" : "and your wallet’s normal fee is enough for that"}.`
+          : `${gnot(order.ugnot)} GNOT and your ${gnot(r.deposit_ugnot)} GNOT deposit are released on their own after ${need} confirmations. ${real ? "Bitcoin makes a block about every 10 minutes" : "On testnet4 that can take a few hours"}.`}
       </Band>
       <main>
         <section className="card pad stack" aria-label="Confirmations" style={{ gap: 20 }}>
@@ -210,12 +237,12 @@ function Found({ order, payment, ready, need }: { order: Order; payment: Payment
             <div className="between" style={{ flexWrap: "wrap" }}><p className="quiet" style={{ maxWidth: 680 }}>Don’t want to wait? Anyone can release it, from any Adena account. It costs a little gas.</p><Action className="line" busy={releasing} disabled={!!busy} onClick={release}>Release it now</Action></div>
           ) : (
             <>
-            {CONFIG.reservationBlocks && <EndsEarly order={order} />}
-            <p className="quiet" style={{ maxWidth: 680 }}>This can take more than {need} blocks. Anyone can mine an easy block on testnet4, so only real work counts as a confirmation. <a href="#/how/work">Why?</a></p>
+            {reservationBlocks && <EndsEarly order={order} />}
+            {!real && <p className="quiet" style={{ maxWidth: 680 }}>This can take more than {need} blocks. Anyone can mine an easy block on testnet4, so only real work counts as a confirmation. <a href="#/how/work">Why?</a></p>}
             </>
           )}
         </section>
-        <div className="between actions" style={{ flexWrap: "wrap" }}><p><b>You can close this page.</b> <span className="quiet">Nothing is left for you to do.</span></p><div className="row"><Ext className="btn line" href={`${explorerFor(relay?.network)}/tx/${payment.txid}`}>See the Bitcoin transaction</Ext><a className="btn" href="#/">Back to the market</a></div></div>
+        <div className="between actions" style={{ flexWrap: "wrap" }}><p><b>You can close this page.</b> <span className="quiet">Nothing is left for you to do.</span></p><div className="row"><Ext className="btn line" href={`${explorerFor(network)}/tx/${payment.txid}`}>See the Bitcoin transaction</Ext><a className="btn" href={`#${base}/`}>Back to the market</a></div></div>
       </main>
     </>
   )
@@ -223,9 +250,9 @@ function Found({ order, payment, ready, need }: { order: Order; payment: Payment
 
 /** On mainnet a reservation can end before the confirmations come, and whoever paid should know how long that leaves. */
 function EndsEarly({ order }: { order: Order }) {
-  const { relay } = useChain()
+  const { realms, relay } = useMarket()
   const r = order.reservation!
-  const left = r.after + CONFIG.reservationBlocks! - (relay?.tip ?? r.after)
+  const left = r.after + realms.reservationBlocks! - (relay?.tip ?? r.after)
   return (
     <div className="note warm" style={{ maxWidth: 680 }}>
       <span className="warn"><ClockIcon /></span>
@@ -236,13 +263,13 @@ function EndsEarly({ order }: { order: Order }) {
 }
 
 function Late({ order, payment }: { order: Order; payment: Payment | null }) {
-  const { orders, relay } = useChain()
+  const { realms: { base, network, swap }, orders, relay, config } = useMarket()
   const { account, busy, call } = useWallet()
   const { reserve, reserving } = useReserve()
   const r = order.reservation!
   const others = orders.filter((o) => o.status === "open" && o.seller !== account).sort((a, b) => a.price_sats / a.ugnot - b.price_sats / b.ugnot)
   const again = async (o: Order) => {
-    if ((await reserve(o)) === "done") go(`/order/${o.id}`)
+    if ((await reserve(o)) === "done") go(`${base}/order/${o.id}`)
   }
   const deposit = `${gnot(r.deposit_ugnot)} GNOT`
   return (
@@ -253,23 +280,23 @@ function Late({ order, payment }: { order: Order; payment: Payment | null }) {
       <main>
         <div className="two" style={{ gridTemplateColumns: "minmax(0, 1fr) 420px", gap: 20, alignItems: "stretch" }}>
           <section className="card" aria-labelledby="again-h" style={{ overflow: "hidden" }}>
-            <div className="stack tighter" style={{ padding: "16px 18px 14px" }}><h2 id="again-h">Still want GNOT?</h2><p className="quiet">{others.length ? "Reserve another order and you get a new amount to send and about 2 hours." : "Nothing else is for sale right now. Check back a little later."}</p></div>
+            <div className="stack tighter" style={{ padding: "16px 18px 14px" }}><h2 id="again-h">Still want GNOT?</h2><p className="quiet">{others.length ? `Reserve another order and you get a new amount to send and about ${hours(config?.pay_window)}.` : "Nothing else is for sale right now. Check back a little later."}</p></div>
             <ul className="again">
               {others.slice(0, 3).map((o, i) => (
-                <li key={o.id}><div><b className="large">{gnot(o.ugnot)} GNOT</b><p className="quiet">Order {o.id}, {num(nextSats(o))} sats</p></div>{account && relayFresh(relay?.time) ? <Action className={cn(i > 0 && "line")} busy={reserving === o.id} disabled={!!busy} aria-label={`Reserve order ${o.id}`} onClick={() => again(o)}>Reserve</Action> : <a className={cn("btn", i > 0 && "line")} href={`#/order/${o.id}`} aria-label={`Open order ${o.id}`}>Open</a>}</li>
+                <li key={o.id}><div><b className="large">{gnot(o.ugnot)} GNOT</b><p className="quiet">Order {o.id}, {num(nextSats(o))} sats</p></div>{account && relayFresh(relay?.time) ? <Action className={cn(i > 0 && "line")} busy={reserving === o.id} disabled={!!busy} aria-label={`Reserve order ${o.id}`} onClick={() => again(o)}>Reserve</Action> : <a className={cn("btn", i > 0 && "line")} href={`#${base}/order/${o.id}`} aria-label={`Open order ${o.id}`}>Open</a>}</li>
               ))}
             </ul>
-            <div className="card-foot quiet small"><span>Each one needs a new deposit</span><a className="link" href="#/">{others.length ? `See all ${others.length} orders` : "Go to the market"}</a></div>
+            <div className="card-foot quiet small"><span>Each one needs a new deposit</span><a className="link" href={`#${base}/`}>{others.length ? `See all ${others.length} orders` : "Go to the market"}</a></div>
           </section>
           <section className="card pad stack" style={{ padding: "16px 18px" }} aria-labelledby="what-h">
             <h2 id="what-h">What happened</h2>
             <dl className="facts"><dt>You reserved</dt><dd>{gnot(order.ugnot)} GNOT</dd><dt>You had to send</dt><dd>{num(r.sats)} sats</dd><dt>Payment found</dt><dd>{payment ? "Too late to count" : "None"}</dd><dt>Your deposit</dt><dd className="warn">{deposit}, to the seller</dd><dt>Order {order.id}</dt><dd>{r.expirable ? "Can go back on sale now" : "Back on sale later"}</dd></dl>
-            {r.expirable && account && <Action className="line" busy={busy === `Expire order ${order.id}`} disabled={!!busy} onClick={() => call({ name: `Expire order ${order.id}`, func: "Expire", args: [order.id], done: `Order ${order.id} is for sale again.` })}>Put order {order.id} back on sale</Action>}
+            {r.expirable && account && <Action className="line" busy={busy === `Expire order ${order.id}`} disabled={!!busy} onClick={() => call({ name: `Expire order ${order.id}`, func: "Expire", args: [order.id], pkg: swap, done: `Order ${order.id} is for sale again.` })}>Put order {order.id} back on sale</Action>}
             <p className="quiet small" style={{ marginTop: "auto" }}>The deposit pays the seller for the time nobody else could buy.</p>
           </section>
         </div>
         <div className="two even" style={{ marginTop: 12 }}>
-          <section className="stack tighter"><h2>Already sent the sats?</h2><p className="quiet">If they got into a block in time, they still count and the GNOT is released. If not, they went to the seller, and nobody can take them back.</p><p><Ext href={`${explorerFor(relay?.network)}/address/${order.btc_address}`}>See payments to that address</Ext></p></section>
+          <section className="stack tighter"><h2>Already sent the sats?</h2><p className="quiet">If they got into a block in time, they still count and the GNOT is released. If not, they went to the seller, and nobody can take them back.</p><p><Ext href={`${explorerFor(network)}/address/${order.btc_address}`}>See payments to that address</Ext></p></section>
           <section className="stack tighter"><h2>To make it next time</h2><p className="quiet">Have the sats in your wallet before you reserve, and pay right away with your wallet’s normal fee. Blocks can be slow, and the payment has to be in one before time runs out.</p></section>
         </div>
       </main>
@@ -280,7 +307,7 @@ function Late({ order, payment }: { order: Order; payment: Payment | null }) {
 /** What the seller sees of an order somebody reserved. */
 function Sellers({ order }: { order: Order }) {
   const { busy, call } = useWallet()
-  const { config, relay } = useChain()
+  const { realms: { swap }, config, relay } = useMarket()
   const { payment, checkedAt } = usePayment(order)
   const r = order.reservation!
   const stage = orderStage(order, payment, config?.min_confirmations ?? 2, relay)
@@ -300,7 +327,7 @@ function Sellers({ order }: { order: Order }) {
       <main>
         <section className="card pad stack" style={{ maxWidth: 620 }}>
           <dl className="facts"><dt>You sell</dt><dd>{gnot(order.ugnot)} GNOT</dd><dt>You receive</dt><dd>{num(r.sats)} sats</dd><dt>Paid to</dt><dd className="mono">{order.btc_address}</dd><dt>Their deposit</dt><dd>{gnot(r.deposit_ugnot)} GNOT</dd><dt>Payment</dt><dd>{checkedAt === null ? "Looking…" : payment ? (payment.height ? `In block ${num(payment.height)}` : "Seen, not in a block yet") : "Not seen yet"}</dd></dl>
-          {r.expirable && stage === "late" && !unknown && <Action busy={busy === expire} disabled={!!busy} onClick={() => call({ name: expire, func: "Expire", args: [order.id], done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action>}
+          {r.expirable && stage === "late" && !unknown && <Action busy={busy === expire} disabled={!!busy} onClick={() => call({ name: expire, func: "Expire", args: [order.id], pkg: swap, done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action>}
         </section>
       </main>
     </>
@@ -308,11 +335,10 @@ function Sellers({ order }: { order: Order }) {
 }
 
 function Released({ order }: { order: Order }) {
-  const { orders, relay, config } = useChain()
+  const { realms: { real, base, network }, orders, config } = useMarket()
   const { account } = useWallet()
   const [height, setHeight] = useState<number | null>(null)
-  const mine = useMemo(() => purchases(account).find((p) => settledBy(order, p)), [account, order])
-  const network = relay?.network ?? "bitcoin-testnet4"
+  const mine = useMemo(() => purchases(account, real).find((p) => settledBy(order, p)), [account, order, real])
   useEffect(() => {
     getTx(network, order.filled_tx).then((tx) => setHeight(tx.status.block_height ?? null), () => undefined)
   }, [network, order.filled_tx])
@@ -332,11 +358,11 @@ function Released({ order }: { order: Order }) {
       <div className="band"><div>
         <div className="between" style={{ flexWrap: "wrap" }}>
           <div className="stack tighter">
-            <p className="quiet small">{mine ? <a className="link" href="#/orders">My orders</a> : <a className="link" href="#/">Market</a>}</p>
+            <p className="quiet small">{mine ? <a className="link" href="#/orders">My orders</a> : <a className="link" href={`#${base}/`}>Market</a>}</p>
             <h1>{mine ? `${gnot(order.ugnot)} GNOT is in your wallet` : `Order ${order.id} was paid, and ${gnot(order.ugnot)} GNOT released`}</h1>
             <p className="quiet">{mine ? `Your ${gnot(mine.deposit)} GNOT deposit came back with it. Nobody had to approve it.` : "Gno.land checked the bitcoin payment by itself. Nobody had to approve it."}</p>
           </div>
-          <a className="btn" href="#/">Back to the market</a>
+          <a className="btn" href={`#${base}/`}>Back to the market</a>
         </div>
         <Steps steps={[["Reserved", "done"], ["Paid", "done"], ["Confirmed", "done"], ["Released", "done"]]} />
       </div></div>
@@ -357,11 +383,11 @@ function Released({ order }: { order: Order }) {
           </section>
         </div>
         <section className="stack" style={{ gap: 12, marginTop: 12 }} aria-labelledby="next-h">
-          <h2 id="next-h">{mine ? "Have sats left?" : "Have test bitcoin?"}</h2>
+          <h2 id="next-h">{mine ? "Have sats left?" : real ? "Have bitcoin to spend?" : "Have test bitcoin?"}</h2>
           <div className="offers">
-            {cheapest && <a className="card" href={`#/order/${cheapest.id}`}><span className="icon"><ArrowLeftRightIcon /></span><span><b>Buy {gnot(cheapest.ugnot)} {mine ? "more " : ""}GNOT</b><span className="quiet">{num(nextSats(cheapest))} sats, the cheapest order now</span></span><ChevronRightIcon /></a>}
-            <a className="card" href="#/gnomes"><span className="icon"><SparklesIcon /></span><span><b>Mint a Sats Gnome</b><span className="quiet">3,000 sats, drawn from your payment</span></span><ChevronRightIcon /></a>
-            <a className="card" href="#/wall"><span className="icon"><MessageSquareTextIcon /></span><span><b>Write on the wall</b><span className="quiet">From 1,000 sats, and it stays there</span></span><ChevronRightIcon /></a>
+            {cheapest && <a className="card" href={`#${base}/order/${cheapest.id}`}><span className="icon"><ArrowLeftRightIcon /></span><span><b>Buy {gnot(cheapest.ugnot)} {mine ? "more " : ""}GNOT</b><span className="quiet">{num(nextSats(cheapest))} sats, the cheapest order now</span></span><ChevronRightIcon /></a>}
+            <a className="card" href={`#${base}/gnomes`}><span className="icon"><SparklesIcon /></span><span><b>Mint a Sats Gnome</b><span className="quiet">3,000 sats, drawn from your payment</span></span><ChevronRightIcon /></a>
+            <a className="card" href={`#${base}/wall`}><span className="icon"><MessageSquareTextIcon /></span><span><b>Write on the wall</b><span className="quiet">From 1,000 sats, and it stays there</span></span><ChevronRightIcon /></a>
           </div>
         </section>
       </main>

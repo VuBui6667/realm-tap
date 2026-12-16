@@ -40,8 +40,9 @@ chain has the claimed work.
   serialization, 64-byte transactions are refused (CVE-2017-12842);
 - the Merkle proof links that txid to the stored block's Merkle root; duplicated-sibling tricks
   are refused (CVE-2012-2459);
-- the block is on the relay's best chain with enough confirmations: 6 blocks on mainnet; on
-  testnet4, 2 blocks' worth of **work** at the period's difficulty (see below);
+- the block is on the relay's best chain with enough confirmations: 2 blocks for real bitcoin, where
+  orders are capped low (see "Real bitcoin is capped"); on testnet4, 2 blocks' worth of **work** at
+  the period's difficulty (see below);
 - the block is after the reservation started and no later than its deadline;
 - outputs to the seller's script sum to exactly the reserved amount (price + n sats for the
   n-th reservation, so an old or unrelated payment never matches a new reservation);
@@ -114,6 +115,21 @@ block followed only by min-difficulty blocks has 0.
   block, about 3 BTC. When their relay follows Bitcoin mainnet they therefore refuse invoices and
   posts above 10,000 sats. The cap is per invoice, not in total: a realm that sells something worth
   more should ask for up to 6 confirmations and limit how many invoices it keeps open.
+  The market takes 2 confirmations, and at most 10,000 sats and 100 GNOT per order and 5,000 GNOT in
+  all orders together, which is the most a bug in it could lose.
+- **The market for real bitcoin: what a buyer risks.** A payment can't be undone. One that is late,
+  or of another amount, goes to the seller and releases nothing.
+  - *A long relay outage.* A reservation lasts 50 to 68 Bitcoin blocks (about 8 to 11 hours) and the relay
+    keeps 72, so a payment stays provable for as long as it may be claimed. But both are counted at the
+    relay. If nobody submits headers for that long, a seller can submit them and call `Expire` in one
+    transaction, before a payment made in time was claimed. The bot runs every half hour, goes on when
+    the key is low on GNOT while anyone may have paid, and settles after every 20 headers. Anyone else
+    can submit headers and claims too.
+  - *The total cap can be filled.* Somebody with 5,000 GNOT can lock it in orders of their own, and no
+    new order fits until they take them back. Existing orders, payments and cancellations go on.
+  - Sellers' addresses are stored in lower case and must be ones any wallet can pay (segwit v0 or
+    taproot). In btcswap/v6, which takes test coins, an address typed in capitals was kept as typed and
+    the bot and the web app didn't recognize payments to it; they do now.
 - **A lagging relay and btcpay or the wall.** The versions on chain today open invoices and posts
   whatever the relay's lag, so a window can start in Bitcoin's past. The source now does what
   `Reserve` does: it refuses when the relay is more than 3 hours behind, and adds the lag to the window.

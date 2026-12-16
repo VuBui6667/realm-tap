@@ -157,7 +157,7 @@ def paid_in_time(order, tip, keeps, fetch=get_json):
     """
     r = order["reservation"]
     for tx in fetch(f"{ESPLORA}/address/{order['btc_address']}/txs"):
-        if sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == order["btc_address"]) != r["sats"]:
+        if sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == order["btc_address"].lower()) != r["sats"]:
             continue
         height = tx["status"]["block_height"] if tx["status"]["confirmed"] else tip + 1
         if r["after"] < height <= r["after"] + r["window"] and tip - height < keeps:

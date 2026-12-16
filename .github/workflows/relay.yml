@@ -100,7 +100,7 @@ jobs:
               python3 -I scripts/relay_bot.py --once --network bitcoin-cash \
                 --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
                 --pkgpath "gno.land/r/$NS/bchrelay" || true
-              python3 -I scripts/relay_bot.py --once --network testnet4 \
+              python3 -I scripts/relay_bot.py --once --network testnet4 --batch 16 \
                 --remote https://rpc.gno.land:443 --chainid gnoland-1 \
                 --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
                 --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v6" \
@@ -110,10 +110,10 @@ jobs:
             # Real bitcoin on Gno.land mainnet, about every half hour: each block costs GNOT, and a payment is good for
             # hours. It stops first when the key runs low, so the testnet4 relay there keeps going. Fails until GPAS approves it.
             if [ $(( round % 10 )) -eq 0 ]; then
-              python3 -I scripts/relay_bot.py --once --network mainnet --reserve 6 \
+              python3 -I scripts/relay_bot.py --once --network mainnet --reserve 6 --batch 20 \
                 --remote https://rpc.gno.land:443 --chainid gnoland-1 \
                 --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
-                --pkgpath "gno.land/r/$NS/bitcoin/btcrelay" --wall "gno.land/r/$NS/bitcoin/btcwall" \
+                --pkgpath "gno.land/r/$NS/bitcoin/btcrelay" --swap "gno.land/r/$NS/bitcoin/btcswap" --wall "gno.land/r/$NS/bitcoin/btcwall" \
                 --btcpay "gno.land/r/$NS/bitcoin/btcpay" --gnomes "gno.land/r/$NS/bitcoin/btcgnomes" || true
             fi
             round=$(( round + 1 ))

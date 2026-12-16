@@ -15,28 +15,30 @@ export type Purchase = {
   address: string
   /** When this browser first saw the reservation, in ms. */
   at: number
+  /** Made on the market for real bitcoin, whose orders are numbered on their own. */
+  real?: boolean
 }
 
 const KEY = `realmtap.purchases.${CONFIG.chainId}`
 
-export function purchases(buyer: string | null): Purchase[] {
+export function purchases(buyer: string | null, real: boolean): Purchase[] {
   if (!buyer) return []
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Purchase[]
-    return all.filter((p) => p.buyer === buyer)
+    return all.filter((p) => p.buyer === buyer && !!p.real === real)
   } catch {
     return []
   }
 }
 
 /** Remembers a live reservation; seeing it again changes nothing. */
-export function rememberPurchase(o: Order) {
+export function rememberPurchase(o: Order, real: boolean) {
   const r = o.reservation
   if (!r) return
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Purchase[]
-    if (all.some((p) => p.order === o.id && p.sats === r.sats)) return
-    all.push({ order: o.id, buyer: r.buyer, ugnot: o.ugnot, sats: r.sats, deposit: r.deposit_ugnot, address: o.btc_address, at: Date.now() })
+    if (all.some((p) => p.order === o.id && p.sats === r.sats && !!p.real === real)) return
+    all.push({ order: o.id, buyer: r.buyer, ugnot: o.ugnot, sats: r.sats, deposit: r.deposit_ugnot, address: o.btc_address, at: Date.now(), ...(real && { real }) })
     localStorage.setItem(KEY, JSON.stringify(all.slice(-200)))
   } catch {
     // private mode: My orders then only lists what the chain still knows

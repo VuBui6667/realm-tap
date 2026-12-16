@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { toast } from "sonner"
 import { callSwap, connectAdena, onAccountChange, silentAccount, WalletClosed, WalletMissing } from "@/lib/adena"
 import { useChain } from "@/hooks/use-chain"
+import { useBitcoin } from "@/hooks/use-realms"
 import { balanceOf } from "@/lib/gno"
 
 /** A realm call for Adena to sign. `name` identifies the button that shows it is running. */
@@ -56,7 +57,8 @@ const remember = (on: boolean) => {
 }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const { refresh, updatedAt } = useChain()
+  const { updatedAt } = useChain()
+  const { refresh } = useBitcoin()
   const [account, setAccount] = useState<string | null>(null)
   const [balance, setBalance] = useState<number | null>(null)
   const [restoring, setRestoring] = useState(remembered)
