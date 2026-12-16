@@ -1,7 +1,8 @@
 import { BitcoinIcon, ChevronRightIcon, CirclePlayIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Action, Ext, Pager, Select, Tabs, useDismiss, usePages } from "@/components/kit"
 import { WhichBitcoin } from "@/components/which-bitcoin"
+import { orderStage, readOrderPayment } from "@/hooks/use-activity"
 import { useBitcoin, useMarket } from "@/hooks/use-realms"
 import { GAS_UGNOT, useReserve } from "@/hooks/use-reserve"
 import { go } from "@/hooks/use-route"
@@ -10,7 +11,7 @@ import { CONFIG, explorerFor, GNOT_FAUCET, SATS_FAUCET } from "@/lib/config"
 import { isDeskOrder } from "@/lib/desk"
 import { blocksToTime, gnot, num, rateText, short, shortAddress } from "@/lib/format"
 import { relayFresh } from "@/lib/relay"
-import type { Order } from "@/lib/types"
+import type { Order, Payment } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const PER_PAGE = 10
@@ -40,13 +41,14 @@ export function MarketPage() {
   const { real, base } = realms
   const { refresh } = useBitcoin()
   const { account, restoring } = useWallet()
-  const [tab, setTab] = useState<"sale" | "sold">("sale")
+  const [tab, setTab] = useState<"sale" | "going" | "sold">("sale")
   const [sort, setSort] = useState<Sort>("rate")
   const [picked, setPicked] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
   const [retrying, setRetrying] = useState(false)
 
   const open = orders.filter((o) => o.status === "open").sort(SORTS[sort].by)
+  const going = useMemo(() => orders.filter((o) => o.status === "reserved"), [orders])
   const sold = orders.filter((o) => o.status === "filled")
   const lowest = Math.min(...open.map(rateOf))
   // Nobody can buy their own order, so the one picked for them is somebody else's.
@@ -82,8 +84,8 @@ export function MarketPage() {
       <div className="market">
         <section className="card" aria-label="Orders">
           {state === "open" && (
-            <div className="between" style={{ padding: "0 16px", borderBottom: "1px solid var(--border)" }}>
-              <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "sale", label: "For sale", count: open.length }, { value: "sold", label: "Sold", count: sold.length }]} />
+            <div className="between" style={{ flexWrap: "wrap", padding: "0 16px", borderBottom: "1px solid var(--border)" }}>
+              <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "sale", label: "For sale", count: open.length }, { value: "going", label: "In progress", count: going.length }, { value: "sold", label: "Sold", count: sold.length }]} />
               {tab === "sale" && (
                 <Select label="Sort orders" value={sort} options={SORT_OPTIONS} onChange={(v) => { setSort(v); pages.setPage(0) }} />
               )}
@@ -151,10 +153,12 @@ export function MarketPage() {
               <Pager of={pages} unit="orders" label="Pages of orders for sale" />
             </>
           )}
+          {state === "open" && tab === "going" && (going.length ? <Going orders={going} /> : <p className="quiet" style={{ padding: "22px 16px" }}>Nobody has an order reserved right now.</p>)}
           {state === "open" && tab === "sold" && (sold.length ? <Sold orders={sold} /> : <p className="quiet" style={{ padding: "22px 16px" }}>Nothing has sold on {CONFIG.network === "mainnet" ? "mainnet" : "the testnet"} yet.</p>)}
           {state === "empty" && (
             <>
               <div className="stack tight" style={{ padding: "24px 16px 26px" }}><h2 className="lead">{real ? "Nobody sells GNOT for real bitcoin right now" : "Nothing is for sale right now"}</h2>{real ? <p className="quiet" style={{ maxWidth: 560 }}>Orders here come from people, so check back later, or put up your own. The <a href="#/">market for test bitcoin</a> is open too.</p> : <p className="quiet" style={{ maxWidth: 560 }}>The <a href="#/desk">agent desk</a> usually keeps two orders open. It waits when exchanges disagree on the price, so check back a little later.</p>}</div>
+              {going.length > 0 && <><h3 style={{ padding: "14px 16px 4px", borderTop: "1px solid var(--border)" }}>In progress</h3><Going orders={going} /></>}
               {sold.length > 0 && <><h3 style={{ padding: "14px 16px 4px", borderTop: "1px solid var(--border)" }}>Sold recently</h3><Sold orders={sold} /></>}
             </>
           )}
@@ -193,6 +197,61 @@ function Seller({ order, account }: { order: Order; account: string | null }) {
   if (order.seller === account) return <span className="tag">You</span>
   if (isDeskOrder(order)) return <span className="tag">Agent desk</span>
   return <span className="mono quiet" title={order.seller}>{shortAddress(order.seller)}</span>
+}
+
+/** Orders somebody has reserved: who looks at the market sees that it moves, and why they can't buy these. */
+function Going({ orders }: { orders: Order[] }) {
+  const { realms, config, relay } = useMarket()
+  const { account } = useWallet()
+  const pages = usePages(orders, PER_PAGE)
+  // Each needs a look at its address on Bitcoin, so only the ones on screen are looked up.
+  const [found, setFound] = useState<Record<number, Payment | null>>({})
+  const key = pages.rows.map((o) => o.id).join()
+  useEffect(() => {
+    let gone = false
+    for (const o of orders.filter((o) => key.split(",").includes(String(o.id)))) {
+      // No answer keeps the last one, or leaves the row saying only that it is reserved.
+      readOrderPayment(realms, o).then((p) => { if (!gone) setFound((f) => ({ ...f, [o.id]: p })) }, () => {})
+    }
+    return () => { gone = true }
+  }, [key, orders, realms])
+
+  const need = config?.min_confirmations ?? 2
+  const where = (o: Order): { text: string; note?: string; tone?: string } => {
+    const payment = found[o.id]
+    if (payment === undefined) return { text: "Reserved", note: "Looking for the payment" }
+    const stage = orderStage(o, payment, need, relay)
+    if (stage === "late") return { text: "Time ran out", note: "For sale again once the reservation is ended" }
+    if (stage === "seen") return { text: "Paid", note: "Waiting for a Bitcoin block" }
+    if (stage === "confirming") return { text: "Paid", note: `${Math.min(need, payment?.confirmations ?? 0)} of ${need} confirmations` }
+    if (stage === "ready") return { text: "Confirmed", note: "The GNOT is about to be released", tone: "good" }
+    return { text: "Waiting for payment", note: `About ${blocksToTime(o.reservation!.blocks_left)} left` }
+  }
+  return (
+    <>
+      <div className={cn(pages.pages > 1 && "rows-10")}>
+        <table>
+          <thead><tr><th scope="col" style={{ width: "30%" }}>GNOT</th><th scope="col" className="end" style={{ width: "26%" }}>Sats</th><th scope="col" style={{ width: "44%" }}>Where it stands</th></tr></thead>
+          <tbody>
+            {pages.rows.map((o) => {
+              const mine = !!account && (o.reservation!.buyer === account || o.seller === account)
+              const { text, note, tone } = where(o)
+              const txid = found[o.id]?.txid
+              return (
+                <tr key={o.id}>
+                  {/* Only its buyer and seller get a link: the order's page tells whoever opens it what to pay. */}
+                  <th scope="row">{mine ? <a href={`#${realms.base}/order/${o.id}`}>{gnot(o.ugnot)} GNOT</a> : `${gnot(o.ugnot)} GNOT`}{mine && <> <span className="tag">Yours</span></>}</th>
+                  <td className="end">{num(o.reservation!.sats)}</td>
+                  <td><div className="stack tighter"><span className={tone}>{txid ? <Ext className="link" href={`${explorerFor(realms.network)}/tx/${txid}`}>{text}</Ext> : text}</span><span className="quiet small" style={{ whiteSpace: "normal" }}>{note}</span></div></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Pager of={pages} unit="in progress" label="Pages of orders in progress" />
+    </>
+  )
 }
 
 function Sold({ orders }: { orders: Order[] }) {
