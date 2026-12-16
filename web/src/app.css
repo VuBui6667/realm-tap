@@ -1486,7 +1486,7 @@ tr.on .tag {
   gap: 2px;
 }
 .app .nav a {
-  padding: 0 7px;
+  padding: 0 6px;
   gap: 5px;
 }
 .app .nav svg {
@@ -1636,6 +1636,20 @@ tr.on .tag {
   border-radius: 0 0 8px 8px;
   margin-top: 6px;
   padding-top: 12px;
+}
+.app .menu>button:disabled {
+  background: none;
+  cursor: default;
+}
+.app .menu>button:disabled b {
+  color: var(--muted-foreground);
+}
+.app .menu b .tag {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.app .menu>button:disabled .radio {
+  border-style: dashed;
 }
 .app .menu svg {
   width: 17px;
@@ -1799,19 +1813,36 @@ tr.on .tag {
   }
 }
 
-@media (max-width: 1150px) {
+@media (max-width: 1190px) {
   .app .try {
     display: none;
   }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1030px) {
   .app .nav {
     gap: 0;
   }
   .app .header .nav a {
     padding: 0 5px;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 950px) {
+  .app .header .nav a {
+    padding: 0 3px;
+  }
+}
+
+/* The smallest phones: the network and the wallet buttons both have to fit. */
+@media (max-width: 380px) {
+  .app .header .header-in {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .app .header .menu-wrap>.btn>svg {
+    display: none;
   }
 }
 

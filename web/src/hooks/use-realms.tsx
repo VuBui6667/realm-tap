@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useChain } from "@/hooks/use-chain"
-import { BITCOIN_REALMS, TEST_REALMS, type Realms } from "@/lib/config"
+import { BITCOIN_REALMS, MAINNET_BITCOIN_REALMS, NETWORKS, TEST_REALMS, type Realms } from "@/lib/config"
 import { packageStatus, qevalJSON } from "@/lib/gno"
 import type { RelayStatus } from "@/lib/types"
 
@@ -17,8 +17,8 @@ type Bitcoin = { state: BitcoinState; relay: RelayStatus | null }
 const BitcoinContext = createContext<Bitcoin>({ state: "elsewhere", relay: null })
 const RealmsContext = createContext<Realms>(TEST_REALMS)
 
-async function readState(r: Realms): Promise<BitcoinState> {
-  const found = await Promise.all([r.relay, r.btcpay, r.wall, r.gnomes].map((p) => packageStatus(p).catch(() => null)))
+async function readState(r: Realms, rpc?: string): Promise<BitcoinState> {
+  const found = await Promise.all([r.relay, r.btcpay, r.wall, r.gnomes].map((p) => packageStatus(p, rpc).catch(() => null)))
   if (found.some((s) => s === "absent" || s === "inert")) return "closed"
   return found.every((s) => s === "live") ? "open" : "unread"
 }
@@ -56,6 +56,21 @@ export function BitcoinProvider({ children }: { children: ReactNode }) {
 }
 
 export const useBitcoin = () => useContext(BitcoinContext)
+
+/** Whether real bitcoin can be paid on mainnet, whichever network is picked: the testnet asks mainnet. */
+export function useBitcoinOnMainnet(): BitcoinState {
+  const { state } = useBitcoin()
+  const [there, setThere] = useState<BitcoinState>("unread")
+  useEffect(() => {
+    if (state !== "elsewhere") return
+    let live = true
+    readState(MAINNET_BITCOIN_REALMS, NETWORKS.mainnet.rpc).then((s) => live && setThere(s))
+    return () => {
+      live = false
+    }
+  }, [state])
+  return state === "elsewhere" ? there : state
+}
 
 /** Which realms the page below reads: the route decides. */
 export function RealmsProvider({ real, children }: { real: boolean; children: ReactNode }) {

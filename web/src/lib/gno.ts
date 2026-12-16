@@ -59,9 +59,9 @@ export async function qevalUints(pkg: string, expr: string): Promise<number[]> {
 }
 
 /** Status of a package path: "live", "inert" (waiting for approval), "absent"; null when the chain can't say. */
-export async function packageStatus(path: string): Promise<string | null> {
+export async function packageStatus(path: string, rpc = CONFIG.rpc): Promise<string | null> {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qpkgmeta_json", data: btoa(path) } }
-  const res = await fetch(CONFIG.rpc, {
+  const res = await fetch(rpc, {
     method: "POST",
     signal: AbortSignal.timeout(8000),
     headers: { "Content-Type": "application/json" },
