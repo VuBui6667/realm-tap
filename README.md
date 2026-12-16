@@ -11,7 +11,7 @@ oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with 
 (plus a relay on Onyx that follows Bitcoin mainnet); settling real bitcoin is planned for Q1 2027.
 
 <p align="center">
-  <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="Sats Gnome #1 in the Realm Tap web app: a 3D gnome whose look comes from the Bitcoin transaction that paid for it" width="100%"></a>
+  <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="The Sats Gnomes page of the Realm Tap web app: gnome 6 in 3D, its look drawn from the Bitcoin transaction that paid for it, next to the six minted so far" width="100%"></a>
 </p>
 
 ## Try it in 3 minutes
@@ -128,7 +128,7 @@ payout address, so those two rules are the desk's own, and the limit is the most
 
 <table>
   <tr>
-    <td width="50%"><a href="https://realm-tap.pages.dev/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: send exactly 2,000 sats to a testnet4 address, with a QR code and the blocks left to pay"></a></td>
+    <td width="50%"><a href="https://realm-tap.pages.dev/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: 2,000 sats for a name, with a QR code, the exact amount, the testnet4 address and the time left to pay"></a></td>
     <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 on gnoweb: its 3D render, owner, the 3,001-sat Bitcoin transaction that paid for it, invoice and token id"></a></td>
   </tr>
   <tr>
