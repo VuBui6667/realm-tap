@@ -1370,17 +1370,43 @@ tr.on .tag {
   min-height: 340px;
 }
 .app .select {
-  appearance: none;
-  font: inherit;
+  position: relative;
+  flex: none;
+}
+.app .select .btn {
+  height: 34px;
+  gap: 8px;
+}
+.app .select .btn svg {
+  color: var(--muted-foreground);
+}
+.app .select .menu {
+  top: calc(100% + 6px);
+  width: max-content;
+  min-width: 100%;
+  padding: 6px;
+  border-radius: 10px;
+}
+.app .select [role=option] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--foreground);
-  height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0 30px 0 12px;
-  background: linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%) right 15px center/5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--muted-foreground) 50%) right 10px center/5px 5px no-repeat, var(--raise);
+  white-space: nowrap;
   cursor: pointer;
+  user-select: none;
+}
+.app .select [role=option].at {
+  background: var(--accent);
+}
+.app .select .menu svg {
+  margin: 0;
+  color: var(--foreground);
 }
 .app .skeleton-row {
   display: flex;
@@ -1564,9 +1590,12 @@ tr.on .tag {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 8px;
-  box-shadow: 0 12px 32px oklch(0% 0 0/0.5);
+  box-shadow: 0 12px 32px oklch(0% 0 0/0.14);
   display: flex;
   flex-direction: column;
+}
+.dark .app .menu {
+  box-shadow: 0 12px 32px oklch(0% 0 0/0.5);
 }
 .app .menu>p {
   padding: 6px 10px 8px;
@@ -2251,12 +2280,12 @@ tr.on .tag {
   .app .rows-5 {
     min-height: 0;
   }
-  .app .select {
+  .app .select .btn {
     height: 38px;
   }
-  .app .select {
-    padding-left: 10px;
-    min-width: 0;
+  .app .select [role=option] {
+    min-height: 46px;
+    font-size: 15px;
   }
   .app .between {
     gap: 8px;

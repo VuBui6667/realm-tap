@@ -1,6 +1,6 @@
 import { BitcoinIcon, ChevronRightIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Action, Ext, Pager, Tabs, useDismiss, usePages } from "@/components/kit"
+import { Action, Ext, Pager, Select, Tabs, useDismiss, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
 import { GAS_UGNOT, useReserve } from "@/hooks/use-reserve"
 import { go } from "@/hooks/use-route"
@@ -23,6 +23,7 @@ const SORTS = {
   gnot: { label: "Most GNOT first", by: (a: Order, b: Order) => b.ugnot - a.ugnot || rateOf(a) - rateOf(b) },
 }
 type Sort = keyof typeof SORTS
+const SORT_OPTIONS = (Object.keys(SORTS) as Sort[]).map((value) => ({ value, label: SORTS[value].label }))
 
 /** An order's price next to the cheapest one, in words. */
 function compare(o: Order, lowest: number) {
@@ -69,14 +70,12 @@ export function MarketPage() {
         {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href="#/sell">Sell GNOT</a></div>}
       </div>
       <div className="market">
-        <section className="card" aria-label="Orders" style={{ overflow: "hidden" }}>
+        <section className="card" aria-label="Orders">
           {state === "open" && (
             <div className="between" style={{ padding: "0 16px", borderBottom: "1px solid var(--border)" }}>
               <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "sale", label: "For sale", count: open.length }, { value: "sold", label: "Sold", count: sold.length }]} />
               {tab === "sale" && (
-                <select className="select" aria-label="Sort orders" value={sort} onChange={(e) => { setSort(e.target.value as Sort); pages.setPage(0) }}>
-                  {Object.entries(SORTS).map(([value, s]) => <option key={value} value={value}>{s.label}</option>)}
-                </select>
+                <Select label="Sort orders" value={sort} options={SORT_OPTIONS} onChange={(v) => { setSort(v); pages.setPage(0) }} />
               )}
             </div>
           )}
