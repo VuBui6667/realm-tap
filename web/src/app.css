@@ -148,8 +148,19 @@
   clip-path: inset(50%);
 }
 .app .header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   background: var(--card);
   border-bottom: 1px solid var(--border);
+}
+/* An open menu goes over the phone's tab bar; sheets and dialogs still cover the header. */
+.app .header:has(.menu) {
+  z-index: 15;
+}
+/* Whatever the page scrolls to, a link's target or the focused field, stops below the header. */
+html {
+  scroll-padding-top: 64px;
 }
 .app .header-in {
   max-width: 1280px;
@@ -2624,7 +2635,7 @@ tr.on .tag {
 .app .doc section,
 .app #live,
 .app #rules {
-  scroll-margin-top: 80px;
+  scroll-margin-top: 16px;
 }
 @media (max-width: 900px) {
   .app .tabs-line {
