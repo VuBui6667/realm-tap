@@ -25,8 +25,18 @@ The last two matter: a session cannot check a call's arguments, so a thief could
 GNOT to themselves for next to nothing. **The spend limit is the most the owner can lose.** Set it
 to an amount you could lose.
 
-Payments on this swap are Bitcoin **testnet4** coins, which have no value. GNOT the desk sells on
-Gno.land mainnet is in effect given away, up to the limit.
+## Which market
+
+| | Buyers pay | Swap | Payment addresses | Rules |
+|---|---|---|---|---|
+| default | testnet bitcoin (testnet4), which has no value | `testnet4/btcswap/v6` | `payouts.<network>.txt` | [`policy.json`](policy.json) |
+| `--btc`, Gno.land mainnet only | bitcoin (BTC) | `bitcoin/btcswap` | [`payouts.btc.txt`](payouts.btc.txt) | [`policy.btc.json`](policy.btc.json) |
+
+On the first one, the GNOT sold on Gno.land mainnet is in effect given away, up to the limit. On the second
+the owner is paid in BTC, to addresses of a wallet the desk has no key for.
+
+A session names one swap realm, so **the owner's session decides which market the desk serves**. The same
+key can be moved from one to the other by revoking its session and opening a new one.
 
 ## What it does
 
@@ -37,16 +47,16 @@ Every five minutes it:
    mempool.space, Coinbase and Kraken. It does nothing if fewer than two answer or they disagree
    by more than `max_price_gap_pct`;
 3. ends lapsed reservations of its own orders, and withdraws orders that fell under the market.
-   It first looks for the payment on mempool.space: a reservation that was paid in time stays until
+   It first looks for the payment on mempool.space, on the Bitcoin network that market uses: a reservation that was paid in time stays until
    the GNOT is released, even when the swap already lets anyone end it
    ([why that can happen](../SECURITY.md#known-limits));
 4. posts one order per spread in the policy, while the limit and the owner's balance allow.
 
 It never touches orders the owner posted by hand. Its own are the owner's orders that pay an address
-in `payouts.<network>.txt`. It keeps no state: the order book is its memory. It reads the swap's
+in its payment list. It keeps no state: the order book is its memory. It reads the swap's
 newest 100 orders, so it loses sight of one of its own once 100 newer ones exist.
 
-[`policy.json`](policy.json):
+[`policy.json`](policy.json) and [`policy.btc.json`](policy.btc.json):
 
 | Field | Meaning |
 |---|---|
@@ -60,7 +70,7 @@ newest 100 orders, so it loses sight of one of its own once 100 newer ones exist
 ## Run one
 
 Python 3 (standard library only) and `gnokey`, built as in the [main README](../README.md#run-the-tests).
-For your own desk pass `--owner <g1addr>`, and start with empty payout lists.
+For your own desk pass `--owner <g1addr>`, and start with empty payment lists.
 
 ```bash
 python3 desk/desk.py keygen                       # the desk's key, in ~/.realm-tap/desk
@@ -71,18 +81,22 @@ python3 desk/desk.py run                          # or: run --once
 python3 desk/desk.py status
 ```
 
-All of them take `--network mainnet|onyx|local` (mainnet by default). Try Onyx first: its GNOT is free.
+All of them take `--network mainnet|onyx|local` (mainnet by default), and all but `payouts` take `--btc`. Try Onyx first: its GNOT is free.
+
+**Selling for BTC.** Take receive addresses (`bc1…`) from your own wallet and put them in `payouts.btc.txt`, one per
+line; with an empty list the desk posts nothing. `payouts` refuses to make them, because its key code is for test coins
+only. Then `grant --btc --limit 50`. No swap realm here has had an outside audit: keep the limit small.
 
 **Choosing the limit.** An order uses it up by its GNOT plus about 0.6 GNOT of storage deposit and
 gas, and withdrawing the order does not give that back. 50 GNOT is about four orders of 11.
 
 **Payout addresses.** btcswap accepts each address once, so every order uses one up, withdrawn or
-not. Keep a separate list for each Gno.land network.
+not. Keep a separate list for each market: one payment to an address used on two could settle an order on both.
 
 **Around the clock.** [`desk.yml`](../.github/workflows/desk.yml) runs it on GitHub Actions for
-mainnet and Onyx. [`to_github.sh`](to_github.sh) gives the workflow the desk's key as a secret,
+both mainnet markets and Onyx; the rounds without a session do nothing. [`to_github.sh`](to_github.sh) gives the workflow the desk's key as a secret,
 never the owner's. Without that secret the workflow does nothing.
 
 ## Tests
 
-`python3 -I desk/test_desk.py`: 29 tests of the pricing, the ladder, the limit and the address code.
+`python3 -I desk/test_desk.py`: 41 tests of the pricing, the ladder, the limit, both markets and the address code.

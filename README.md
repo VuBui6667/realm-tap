@@ -138,7 +138,8 @@ blocks, or while the realms wait for GPAS approval.
 
 [`desk/`](desk) is a program that keeps GNOT for sale on the swap at the market price. It signs with
 a Gno.land **session key**, so it never holds its owner's key: the chain lets it call the swap and
-nothing else, up to a spend limit, until a date or until the owner revokes it.
+nothing else, up to a spend limit, until a date or until the owner revokes it. On Gno.land mainnet it can
+serve either market, testnet bitcoin or BTC: the owner's permission names the one.
 [`#/desk`](https://realm-tap.pages.dev/#/desk) reads that permission from the chain and lists the
 desk's orders and everything it did, each step linked to its transaction. Press **Try to break it** there
 and the page asks the chain to let the desk's key send the owner's GNOT away, call another realm, overspend

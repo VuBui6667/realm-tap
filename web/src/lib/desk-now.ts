@@ -1,4 +1,4 @@
-import { isDeskOrder, POLICY, PAYOUT_LIST, type DeskSession } from "@/lib/desk"
+import { isDeskOrder, TEST_DESK, type Desk, type DeskSession } from "@/lib/desk"
 import { gnot } from "@/lib/format"
 import type { Order, SwapConfig } from "@/lib/types"
 
@@ -30,7 +30,7 @@ async function middle(sources: [string, (j: never) => number][]) {
   }))).filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   const half = prices.length >> 1
   const mid = prices.length % 2 ? prices[half] : (prices[half - 1] + prices[half]) / 2
-  if (prices.length < 2 || prices.some((p) => (Math.abs(p - mid) / mid) * 100 > POLICY.max_price_gap_pct)) throw new Error("no agreed price")
+  if (prices.length < 2 || prices.some((p) => (Math.abs(p - mid) / mid) * 100 > TEST_DESK.policy.max_price_gap_pct)) throw new Error("no agreed price")
   return mid
 }
 
@@ -54,7 +54,7 @@ const CALL_RESERVE = 1e6
 const MAX_RELAY_LAG = 3 * 3600
 
 /** The desk's next step, or why it is waiting, in a sentence. */
-export function nextStep({ market, orders, session, config, balance }: { market: number; orders: Order[]; session: DeskSession; config: SwapConfig; balance: number }): string {
+export function nextStep({ desk: { policy: POLICY, payouts }, market, orders, session, config, balance }: { desk: Desk; market: number; orders: Order[]; session: DeskSession; config: SwapConfig; balance: number }): string {
   const open = orders.filter((o) => o.status === "open" && isDeskOrder(o))
   const low = Math.max(market * (1 - POLICY.reprice_below_pct / 100), POLICY.min_sats_per_gnot)
   const cheap = open.filter((o) => perGnot(o) < low)
@@ -71,16 +71,16 @@ export function nextStep({ market, orders, session, config, balance }: { market:
     const left = session.limit - session.used
     if (cost + CALL_RESERVE > left) return `It isn’t listing more: an order can use up to ${gnot(cost + CALL_RESERVE)} GNOT of its limit, fees included, and ${gnot(Math.floor(Math.max(0, left) / 1e4) * 1e4)} are left.`
     if (cost > balance - POLICY.keep_owner_gnot * 1e6 + (near?.ugnot ?? 0)) return `It isn’t listing more: it always leaves ${POLICY.keep_owner_gnot} GNOT in its owner’s account.`
-    if (!freePayout(orders)) return "It isn’t listing more: it has used every payment address its owner gave it."
+    if (!freePayout(payouts, orders)) return payouts.length ? "It isn’t listing more: it has used every payment address its owner gave it." : "It lists nothing yet: its owner hasn’t published addresses for buyers to pay."
     return near ? `Order ${near.id} asks too much now. The desk replaces it at its next check.` : `It has room for an order ${spread}% over the market, and lists it at its next check.`
   }
   return "Its orders are up at every price it aims for. It checks the market again every five minutes."
 }
 
 /** A payment address from the published list that no order has used. */
-export function freePayout(orders: Order[]): string | undefined {
+export function freePayout(payouts: string[], orders: Order[]): string | undefined {
   const used = new Set(orders.map((o) => o.btc_address))
-  return PAYOUT_LIST.find((a) => !used.has(a))
+  return payouts.find((a) => !used.has(a))
 }
 
 export const deskOrders = (orders: Order[]) => orders.filter((o) => (o.status === "open" || o.status === "reserved") && isDeskOrder(o))
