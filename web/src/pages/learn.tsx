@@ -48,7 +48,7 @@ export function LearnPage({ section }: { section?: string }) {
           {CONFIG.reservationBlocks && (
             <section className="article" id="early">
               <h2>If confirmations are slow</h2>
-              <p>On mainnet a reservation can be ended about {CONFIG.reservationBlocks} Bitcoin blocks after it starts, even if you have paid. That is often about 8 hours. Most payments have their {need} confirmations well before that. If yours doesn’t, anyone can put the order back on sale, and the seller keeps the sats and your deposit.</p>
+              <p>On mainnet a reservation can be ended about {CONFIG.reservationBlocks} Bitcoin blocks after it starts, even if you have paid. That is usually 4 to 6 hours, and sometimes less. If your payment doesn’t have its {need} confirmations by then, anyone can put the order back on sale, and the seller keeps the sats and your deposit.</p>
               <p>Storing a Bitcoin block on Gno.land mainnet locks real GNOT, so the relay here keeps only the latest {CONFIG.reservationBlocks} to 32. The market gives up on a reservation once the block it started at is gone. Our agent desk looks for your payment first and never ends a reservation that was paid in time. Other sellers could.</p>
               <p>To lower the risk, pay right after you reserve. The testnet keeps blocks for at least a day, so it doesn’t happen there.</p>
             </section>
