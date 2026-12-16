@@ -13,6 +13,9 @@ the reservation window, and once it has enough confirmations submits Claim with 
 transaction and its Merkle proof. The GNOT always goes to the reserving buyer, so the bot only
 saves the buyer a step; it cannot redirect funds.
 
+With --network bitcoin-cash it keeps a bchrelay realm in sync the same way, reading the chain from
+public Electrum servers. Nothing is paid with Bitcoin Cash yet, so the options below don't apply.
+
 The realm re-verifies everything, so a lying API can stall the relay but not corrupt it.
 The signing key must have no password (a testnet-only key), since the bot signs unattended.
 
@@ -25,6 +28,8 @@ import hashlib
 import json
 import os
 import re
+import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -76,6 +81,81 @@ def btc_header(block_hash):
     return raw
 
 
+def btc_headers(first, last):
+    return [btc_header(btc_hash_at(h)) for h in range(first, last + 1)]
+
+
+# ---------- Bitcoin Cash side ----------
+
+ELECTRUM_BCH = ["bch.imaginary.cash", "bch.loping.net", "fulcrum.greyh.at", "blackie.c3-soft.com"]
+
+
+def header_hash(raw):
+    return hashlib.sha256(hashlib.sha256(bytes.fromhex(raw)).digest()).digest()[::-1].hex()
+
+
+class BitcoinCash:
+    """Bitcoin Cash headers from public Electrum servers (no Esplora serves that chain).
+
+    Each pass asks every server for its tip and reads from the one furthest ahead, so a server that
+    is down or stuck doesn't hold the relay back."""
+
+    def __init__(self, hosts=ELECTRUM_BCH):
+        self.hosts = list(hosts)
+        self.seen = {}  # block hash -> header, for the blocks hash_at looked up this pass
+
+    def _ask(self, host, method, params):
+        context = ssl.create_default_context()
+        with socket.create_connection((host, 50002), timeout=15) as plain:
+            with context.wrap_socket(plain, server_hostname=host) as s:
+                ask = [("server.version", ["realm-tap-relay", "1.4"]), (method, params)]
+                s.sendall("".join(json.dumps({"id": i, "method": m, "params": p}) + "\n"
+                                  for i, (m, p) in enumerate(ask)).encode())
+                with s.makefile("rb") as lines:
+                    for _ in range(10):
+                        line = lines.readline(1_000_000)
+                        if not line:
+                            break
+                        answer = json.loads(line)
+                        if answer.get("id") == 1:
+                            if answer.get("error"):
+                                raise RuntimeError(str(answer["error"])[:200])
+                            return answer["result"]
+        raise RuntimeError("no answer")
+
+    def tip(self):
+        self.seen, tips = {}, {}
+        for host in self.hosts:
+            try:
+                tips[host] = int(self._ask(host, "blockchain.headers.subscribe", [])["height"])
+            except Exception as e:  # unreachable, bad certificate, malformed answer
+                log(f"{host}: {e}")
+        if not tips:
+            raise RuntimeError("no Bitcoin Cash server answers")
+        self.hosts.sort(key=lambda h: -tips.get(h, -1))
+        return tips[self.hosts[0]]
+
+    def headers(self, first, last):
+        count, error = last - first + 1, None
+        for host in self.hosts:
+            try:
+                raw = self._ask(host, "blockchain.block.headers", [first, count])["hex"]
+                if not re.fullmatch(r"[0-9a-f]{%d}" % (160 * count), raw):
+                    raise RuntimeError(f"did not give the {count} headers from {first}")
+                return [raw[i:i + 160] for i in range(0, len(raw), 160)]
+            except Exception as e:
+                error = f"{host}: {e}"
+        raise RuntimeError(f"Bitcoin Cash headers {first}-{last}: {error}")
+
+    def hash_at(self, height):
+        raw = self.headers(height, height)[0]
+        self.seen[header_hash(raw)] = raw
+        return header_hash(raw)
+
+    def header(self, block_hash):
+        return self.seen[block_hash]
+
+
 # ---------- Gno side ----------
 
 class Relay:
@@ -124,7 +204,7 @@ class Relay:
         out = p.stdout + p.stderr
         gas = re.search(r"GAS USED:\s+(\d+)", out)
         if p.returncode != 0 or not gas or int(gas.group(1)) == 0:
-            raise RuntimeError(f"{func} failed: " + " ".join(re.findall(r"Data: [a-z].*|.*btc(?:relay|swap): .*", out))[:400])
+            raise RuntimeError(f"{func} failed: " + " ".join(re.findall(r"Data: [a-z].*|.*(?:btc(?:relay|swap)|bch(?:relay|spv)): .*", out))[:400])
         return int(gas.group(1))
 
     def call(self, pkgpath, func, args, ceiling, max_deposit):
@@ -195,7 +275,7 @@ def sync_once(relay, a):
     sent = 0
     while parent < btip:
         end = min(btip, parent + a.batch)
-        headers = [btc_header(btc_hash_at(h)) for h in range(parent + 1, end + 1)]
+        headers = btc_headers(parent + 1, end)
         gas = relay.submit(parent, headers)
         log(f"submitted {parent + 1}-{end} ({len(headers)} headers, {gas / 1e6:.1f}M gas)")
         sent += len(headers)
@@ -372,19 +452,25 @@ def main():
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--standby", type=int, default=0, metavar="MINUTES",
                     help="act as a backup: relay only blocks that have waited this long for the primary bot")
-    ap.add_argument("--network", choices=sorted(ESPLORA_BY_NETWORK), default="mainnet",
-                    help="Bitcoin network the relay follows")
+    ap.add_argument("--network", choices=sorted(ESPLORA_BY_NETWORK) + ["bitcoin-cash"], default="mainnet",
+                    help="chain the relay follows: a Bitcoin network, or bitcoin-cash for a bchrelay realm")
     ap.add_argument("--swap", default=None, help="btcswap realm whose reservations the bot settles")
     ap.add_argument("--wall", default=None, help="btcwall realm whose paid posts the bot publishes")
     ap.add_argument("--btcpay", action="append", default=[],
                     help="btcpay realm whose paid invoices the bot settles (repeat for several versions)")
     ap.add_argument("--gnomes", default=None, help="btcgnomes realm whose paid mints the bot mints (uses the first --btcpay)")
     a = ap.parse_args()
-    global ESPLORA
-    ESPLORA = ESPLORA_BY_NETWORK[a.network]
+    global ESPLORA, btc_tip_height, btc_hash_at, btc_header, btc_headers
+    if a.network == "bitcoin-cash":
+        if a.swap or a.wall or a.btcpay or a.gnomes:
+            ap.error("nothing is paid with Bitcoin Cash yet: drop --swap, --wall, --btcpay and --gnomes")
+        source = BitcoinCash()
+        btc_tip_height, btc_hash_at, btc_header, btc_headers = source.tip, source.hash_at, source.header, source.headers
+    else:
+        ESPLORA = ESPLORA_BY_NETWORK[a.network]
 
     relay = Relay(a)
-    log(f"relay bot for {a.pkgpath} on {a.chainid}, following bitcoin {a.network}"
+    log(f"relay bot for {a.pkgpath} on {a.chainid}, following {a.network if a.network == 'bitcoin-cash' else 'bitcoin ' + a.network}"
         + (f", settling {a.swap}" if a.swap else "") + (f", publishing {a.wall}" if a.wall else "") + (f", settling invoices of {', '.join(a.btcpay)}" if a.btcpay else ""))
     tried = set()
     while True:

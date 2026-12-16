@@ -105,4 +105,5 @@ def main():
     print(f"wrote {len(keep)} difficulties, {len(chain)} headers and payment {txids[index]}")
 
 
-main()
+if __name__ == "__main__":
+    main()

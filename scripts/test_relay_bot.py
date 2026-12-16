@@ -150,6 +150,59 @@ class SyncTest(unittest.TestCase):
 
 
 
+class BitcoinCashTest(unittest.TestCase):
+    """The Electrum source, with the servers' answers faked one by one."""
+
+    def source(self, servers):
+        source = relay_bot.BitcoinCash(list(servers))
+        self.asked = []
+
+        def ask(host, method, params):
+            self.asked.append((host, method))
+            server = servers[host]
+            if isinstance(server, Exception):
+                raise server
+            if method == "blockchain.headers.subscribe":
+                return {"height": max(server)}
+            first, count = params
+            return {"hex": "".join(server.get(h, "") for h in range(first, first + count))}
+
+        source._ask = ask
+        return source
+
+    @staticmethod
+    def chain(top, salt="00"):
+        return {h: salt + f"{h:06x}".rjust(158, "0") for h in range(1, top + 1)}
+
+    def test_reads_from_the_server_furthest_ahead(self):
+        source = self.source({"stuck": self.chain(5), "down": OSError("refused"), "good": self.chain(9)})
+        self.assertEqual(source.tip(), 9)
+        self.assertEqual(source.headers(6, 9), [self.chain(9)[h] for h in range(6, 10)])
+        self.assertEqual(self.asked[-1], ("good", "blockchain.block.headers"))
+
+    def test_falls_back_when_an_answer_is_short_or_malformed(self):
+        bad = {h: "zz" * 80 for h in range(1, 10)}
+        source = self.source({"short": {9: "00" * 80}, "bad": bad, "good": self.chain(9)})
+        source.tip()
+        self.assertEqual(source.headers(8, 9), [self.chain(9)[8], self.chain(9)[9]])
+
+    def test_says_when_no_server_answers(self):
+        source = self.source({"a": OSError("x"), "b": OSError("y")})
+        with self.assertRaises(RuntimeError):
+            source.tip()
+        with self.assertRaises(RuntimeError):
+            source.headers(1, 2)
+
+    def test_hash_at_gives_the_hash_of_the_header_it_read(self):
+        # Bitcoin's and Bitcoin Cash's shared first block.
+        genesis = ("01000000" + "00" * 32 + "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"
+                   + "29ab5f49" + "ffff001d" + "1dac2b7c")
+        source = self.source({"good": {0: genesis}})
+        got = source.hash_at(0)
+        self.assertEqual(got, "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f")
+        self.assertEqual(source.header(got), genesis)
+
+
 class FindPaymentTest(unittest.TestCase):
     ADDR = "tb1qexample"
 

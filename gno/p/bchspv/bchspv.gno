@@ -5,7 +5,7 @@
 // differently: for every block instead of every 2016, with the ASERT rule (aserti3-2d) in force
 // since November 2020. That rule is here.
 //
-// This is the groundwork for a Bitcoin Cash relay. No relay uses it yet.
+// The relay that uses it is r/bchrelay.
 package bchspv
 
 import (
