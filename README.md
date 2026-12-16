@@ -43,7 +43,7 @@ No wallet needed for the first four.
 |---|---|
 | Gno checks Bitcoin itself | The [testnet4 relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and the [mainnet relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) show the tip header they verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/testnet4), or read the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/). |
 | A real bitcoin payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
-| Tested on real Bitcoin data | 68 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
+| Tested on real Bitcoin data | 87 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
 | Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes; a last-resort relay on Cloudflare (`sponsor/`) submits any block that waits 25 minutes, so the relay keeps up even when Actions stalls; and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
 | Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself above. |
@@ -363,7 +363,7 @@ Point it elsewhere with URL parameters, e.g.
 ## Roadmap
 
 <p align="center">
-  <img src="docs/img/roadmap.svg" alt="Roadmap in five stages. Live now, December 2026: Bitcoin tapped. Q1 2027: mainnet. Q2 2027: harden. H2 2027: pay and trade. Next taps: Bitcoin Cash, Cosmos through IBC, Ethereum." width="100%">
+  <img src="docs/img/roadmap.svg" alt="Roadmap in five stages. Live now, December 2026: Bitcoin tapped. Q1 2027: real bitcoin. Q2 2027: harden. H2 2027: pay and trade. Next taps: Bitcoin Cash, Cosmos through IBC, Ethereum." width="100%">
 </p>
 
 Every step keeps the rule the project is built on: a realm checks the other chain itself, with no

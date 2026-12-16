@@ -6,10 +6,9 @@ Submitted on 3 December 2026: https://dorahacks.io/build/53005 (editable until 1
 **Project name:** Realm Tap
 (No "Gno" prefix, per the hackathon rules.)
 
-**One-liner:** Any Gno realm can take bitcoin, and anyone can trade GNOT for bitcoin, with no
-custodian, bridge or oracle: a Bitcoin light client written in Gno checks the proof-of-work itself.
-Live on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4; real bitcoin planned for Q1 2027.
-Bitcoin is the first chain: a Bitcoin Cash relay already runs on Onyx, and Cosmos chains and Ethereum are planned.
+**One-liner** (DoraHacks allows 256 characters): Any Gno realm can take bitcoin, and anyone can trade
+GNOT for bitcoin, with no custodian, bridge or oracle: a Bitcoin light client written in Gno checks the
+proof-of-work itself. Next: Bitcoin Cash (relay live on Onyx), then Cosmos chains and Ethereum.
 
 **Type:** dApp + realms + package + developer tools (DeFi / infrastructure)
 
@@ -55,7 +54,7 @@ Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://re
 
 Realm Tap is built to tap other chains, one light client each. Only Bitcoin can be paid with today. [What comes next](https://realm-tap.pages.dev/#/chains), and what each one takes:
 
-- **Bitcoin Cash, on the Onyx testnet.** A second relay follows the real Bitcoin Cash chain: the realm checks every block against that chain's own difficulty rule, and has proven a real Bitcoin Cash payment ([bchrelay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay)). Paying with it comes next.
+- **Bitcoin Cash, on the Onyx testnet.** Another relay follows the real Bitcoin Cash chain: the realm checks every block against that chain's own difficulty rule, and has proven a real Bitcoin Cash payment ([bchrelay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay)). Paying with it comes next.
 - **Cosmos chains, planned**, through IBC once it runs on Gno.land.
 - **Ethereum, with USDC and USDT, planned**, once Gno can check BLS12-381 signatures.
 - **Solana and BNB Chain, exploring.** No promise yet.
@@ -68,8 +67,8 @@ Realm Tap is built to tap other chains, one light client each. Only Bitcoin can 
 4. **`btcswap` (realm)** is the market. A seller locks GNOT and names a Bitcoin address; a buyer reserves with a deposit and pays an amount unique to the reservation; after the confirmations (2 of work on testnet4) anyone submits the proof and the realm releases the GNOT.
 5. **`btcwall` (realm)** publishes a message once it's paid for in sats, straight from gnoweb.
 6. **Payment windows are counted in Bitcoin work, not blocks**, so testnet's free easy blocks don't use them up.
-7. **For builders:** a [`#/build`](https://realm-tap.pages.dev/#/build) guide with one prompt to paste into an AI assistant, a zero-dependency TypeScript SDK, and an MCP server so agents can check invoices and payments without ever holding a key.
-8. **An agent that sells, on a leash the chain holds.** [`desk/`](https://realm-tap.pages.dev/#/desk) keeps GNOT for sale at the market price with a Gno.land session key: the chain lets it call the swap and nothing else, up to a spend limit, until a date or until its owner revokes it.
+7. **For builders:** a [#/build](https://realm-tap.pages.dev/#/build) guide with one prompt to paste into an AI assistant, a zero-dependency TypeScript SDK, and an MCP server so agents can check invoices and payments without ever holding a key.
+8. **An agent that sells, on a leash the chain holds.** [desk/](https://realm-tap.pages.dev/#/desk) keeps GNOT for sale at the market price with a Gno.land session key: the chain lets it call the swap and nothing else, up to a spend limit, until a date or until its owner revokes it.
 
 ## Why it's Gno-native
 
@@ -89,7 +88,7 @@ On Onyx, paid in Bitcoin testnet4:
 
 ## Tested and reviewed
 
-Tested against real Bitcoin data: every difficulty retarget since genesis recomputed exactly (485 on mainnet, 82 on testnet4, where 59 come out wrong without BIP94); 312 real mainnet transactions from 2009 to 2026 parsed exactly as Esplora parses them (txid, inputs, all 1,029 outputs and 938 addresses); 2,117 consecutive testnet4 blocks; and mutation testing, 98 of 98 mutants killed, run on every push. 68 Gno tests including fuzzing of the parsers, bot tests, SDK tests live against Onyx, and an MCP smoke test. Two internal security reviews; every finding is fixed, and what remains is listed in [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md). One limit to know before buying on mainnet: the relay there keeps only 24 Bitcoin blocks, so a reservation can end after about 8 hours even if it was paid, when confirmations are slow. The app says so before you reserve, and our agent desk never ends a reservation that was paid in time. Hackathon software, unaudited: the bitcoin is test money, the GNOT on mainnet is real.
+Tested against real Bitcoin data: every difficulty retarget since genesis recomputed exactly (485 on mainnet, 82 on testnet4, where 59 come out wrong without BIP94); 312 real mainnet transactions from 2009 to 2026 parsed exactly as Esplora parses them (txid, inputs, all 1,029 outputs and 938 addresses); 2,117 consecutive testnet4 blocks; and mutation testing, 98 of 98 mutants killed, run on every push. 87 Gno tests including fuzzing of the parsers, bot tests, SDK tests live against Onyx, and an MCP smoke test. Two internal security reviews; every finding is fixed, and what remains is listed in [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md). One limit to know before buying on mainnet: the relay there keeps only 24 Bitcoin blocks, so a reservation can end after about 8 hours even if it was paid, when confirmations are slow. The app says so before you reserve, and our agent desk never ends a reservation that was paid in time. Hackathon software, unaudited: the bitcoin is test money, the GNOT on mainnet is real.
 
 ## Roadmap: from one tap to many
 
