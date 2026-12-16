@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { CopyButton } from "@/components/copy-button"
 import { Ext, Lines, Pager, Tabs, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
+import { usePaying } from "@/hooks/use-paying"
 import { useBitcoin } from "@/hooks/use-realms"
 import { bitcoinTip, blocksUpTo, isMinDifficulty } from "@/lib/btc"
 import { BITCOIN_REALMS, CONFIG, explorerFor } from "@/lib/config"
@@ -11,7 +12,9 @@ import { relayFresh } from "@/lib/relay"
 import type { BtcBlock, RelayStatus } from "@/lib/types"
 
 export function RelayPage() {
-  const [network, setNetwork] = useState<"testnet4" | "mainnet">("testnet4")
+  const { btc } = usePaying()
+  const [network, setNetwork] = useState<"testnet4" | "mainnet">(btc ? "mainnet" : "testnet4")
+  useEffect(() => setNetwork(btc ? "mainnet" : "testnet4"), [btc])
   const { state } = useBitcoin()
   // On Gno.land mainnet the relay for real bitcoin takes payments; on the testnet one only shows that it works.
   const paying = state === "open" && BITCOIN_REALMS ? BITCOIN_REALMS.relay : null

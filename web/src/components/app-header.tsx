@@ -4,8 +4,10 @@ import { useCopy } from "@/components/copy-button"
 import { useDismiss } from "@/components/kit"
 import { Mark } from "@/components/mark"
 import { useActivity } from "@/hooks/use-activity"
-import { useBitcoin, useBitcoinOnMainnet, useRealms, useRelay } from "@/hooks/use-realms"
-import { go, type Route } from "@/hooks/use-route"
+import { useChain } from "@/hooks/use-chain"
+import { usePageLink, usePaying } from "@/hooks/use-paying"
+import { useBitcoin, useBitcoinOnMainnet } from "@/hooks/use-realms"
+import { go, samePage, useRoute, type Route } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
 import { CONFIG, switchNetwork, type NetworkId } from "@/lib/config"
 import { blocksToTime, num, shortAddress } from "@/lib/format"
@@ -41,20 +43,22 @@ function section(page: Route["page"]) {
   if (page === "wallpost") return "wall"
   return page
 }
-/** Where a link leads while the visitor pays in real bitcoin: to the same page for it, where there is one. */
-function useKeepReal() {
-  const { base } = useRealms()
-  const { swap } = useBitcoin()
-  return (href: string) => (href === "#/gnomes" || href === "#/wall" || (href === "#/" && swap === "open") ? href.replace("#", `#${base}`) : href)
+/** The relay that proves what the visitor pays with, whichever page they are on; null until read. */
+function usePayingRelay() {
+  const { relay } = useChain()
+  const bitcoin = useBitcoin()
+  return usePaying().btc ? bitcoin.relay : relay
 }
 const here = (on: boolean) => (on ? ("page" as const) : undefined)
 
-export const Logo = () => <a className="logo" href="#/"><Mark />Realm Tap</a>
+export function Logo() {
+  return <a className="logo" href={usePageLink()("#/")}><Mark />Realm Tap</a>
+}
 
 export function AppHeader({ page }: { page: Route["page"] }) {
   const { account, restoring, connecting, connect } = useWallet()
   const { due } = useActivity()
-  const keepReal = useKeepReal()
+  const link = usePageLink()
   const [menu, setMenu] = useState<"network" | "wallet" | null>(null)
   const close = () => setMenu(null)
   useDismiss(menu !== null, close)
@@ -65,13 +69,13 @@ export function AppHeader({ page }: { page: Route["page"] }) {
       <div className="header-in">
         <Logo />
         <nav className="nav" aria-label="Main">
-          {NAV.map(({ page, href, label, icon: Icon }) => <a key={page} href={keepReal(href)} aria-current={here(at === page)}><Icon />{label}</a>)}
+          {NAV.map(({ page, href, label, icon: Icon }) => <a key={page} href={href === "#/" || href === "#/gnomes" || href === "#/wall" ? link(href) : href} aria-current={here(at === page)}><Icon />{label}</a>)}
         </nav>
         <div className="header-end">
           <a className="btn ghost sm try" href="#/try" aria-label="Try it, no wallet" aria-current={here(at === "replay")}><CirclePlayIcon /><span>Try it{!account && !restoring && ", no wallet"}</span></a>
           <span className="menu-wrap">
             <NetworkButton open={menu === "network"} onClick={() => setMenu(menu === "network" ? null : "network")} />
-            {menu === "network" && <NetworkMenu at={at} close={close} />}
+            {menu === "network" && <NetworkMenu close={close} />}
           </span>
           {account ? (
             <>
@@ -97,11 +101,11 @@ export function AppHeader({ page }: { page: Route["page"] }) {
 }
 
 function NetworkButton({ open, onClick }: { open: boolean; onClick: () => void }) {
-  const relay = useRelay()
-  const { real } = useRealms()
+  const relay = usePayingRelay()
+  const { btc } = usePaying()
   return (
-    <button type="button" className="btn line sm" aria-label={`Network: ${real ? "Mainnet, paying in BTC" : CONFIG.networkLabel}`} aria-expanded={open} onClick={onClick}>
-      <span className={cn("dot", !relay ? "idle" : !relayFresh(relay.time) && "warm")} />{real ? "BTC" : CONFIG.networkLabel} <ChevronDownIcon />
+    <button type="button" className="btn line sm" aria-label={`Network: ${btc ? "Mainnet, paying in BTC" : CONFIG.networkLabel}`} aria-expanded={open} onClick={onClick}>
+      <span className={cn("dot", !relay ? "idle" : !relayFresh(relay.time) && "warm")} />{btc ? "BTC" : CONFIG.networkLabel} <ChevronDownIcon />
     </button>
   )
 }
@@ -112,16 +116,16 @@ const CHOICES: { id: NetworkId; label: string; note: string }[] = [
   { id: "onyx", label: "Testnet", note: "Practice for free. Neither GNOT nor bitcoin has value here." },
 ]
 
-function NetworkMenu({ at, close }: { at: string; close: () => void }) {
-  const relay = useRelay()
-  const { real } = useRealms()
+function NetworkMenu({ close }: { close: () => void }) {
+  const relay = usePayingRelay()
+  const { btc: now, choose } = usePaying()
+  const route = useRoute()
   const { state: bitcoin, swap } = useBitcoinOnMainnet()
   const pick = (network: NetworkId, btc = false) => {
     close()
-    if (btc === real && (btc || network === CONFIG.network)) return
-    // Pages that take either bitcoin stay put; from any other, BTC leads to the market once it is there.
-    const page = at === "wall" ? "/wall" : at === "gnomes" || swap !== "open" ? "/gnomes" : "/"
-    const path = btc ? `/bitcoin${page}` : real ? page : undefined
+    if (btc === now && (btc || network === CONFIG.network)) return
+    choose(btc)
+    const path = samePage(route, btc)
     if (network !== CONFIG.network) switchNetwork(network, path)
     else if (path) go(path)
   }
@@ -129,13 +133,13 @@ function NetworkMenu({ at, close }: { at: string; close: () => void }) {
     <div className="menu" role="group" aria-label="Network">
       <p className="quiet small">Network</p>
       {CHOICES.map((n) => (
-        <button key={n.id} type="button" aria-pressed={!real && n.id === CONFIG.network} onClick={() => pick(n.id)}>
+        <button key={n.id} type="button" aria-pressed={!now && n.id === CONFIG.network} onClick={() => pick(n.id)}>
           <span className="radio" /><span><b>{n.label}</b><span className="quiet small">{n.note}</span></span>
         </button>
       ))}
       {bitcoin === "open" && (
-        <button type="button" className="menu-btc" aria-current={real || undefined} onClick={() => pick("mainnet", true)}>
-          <BitcoinIcon /><span><b>Pay with bitcoin (BTC){real && <span className="tag">You’re here</span>}</b><span className="quiet small">{swap === "open" ? "On mainnet, for GNOT, gnomes and the wall." : "On mainnet, for gnomes and the wall."}</span></span>
+        <button type="button" className="menu-btc" aria-current={now || undefined} onClick={() => pick("mainnet", true)}>
+          <BitcoinIcon /><span><b>Pay with bitcoin (BTC){now && <span className="tag">You’re here</span>}</b><span className="quiet small">{swap === "open" ? "On mainnet, for GNOT, gnomes and the wall." : "On mainnet, for gnomes and the wall."}</span></span>
         </button>
       )}
       <a href="#/relay" onClick={close}>
@@ -178,7 +182,7 @@ export function DueStrip({ page }: { page: Route["page"] }) {
 /** Phone navigation, pinned to the bottom of the screen. */
 export function TabBar({ page }: { page: Route["page"] }) {
   const { due } = useActivity()
-  const keepReal = useKeepReal()
+  const link = usePageLink()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   useDismiss(open, close)
@@ -197,9 +201,9 @@ export function TabBar({ page }: { page: Route["page"] }) {
         </>
       )}
       <nav className="tabbar" aria-label="Main, phone">
-        <a href={keepReal("#/")} aria-current={tab("market")} onClick={close}><ChartLineIcon />Market</a>
-        <a href={keepReal("#/gnomes")} aria-current={tab("gnomes")} onClick={close}><SparklesIcon />Gnomes</a>
-        <a href={keepReal("#/wall")} aria-current={tab("wall")} onClick={close}><MessageSquareTextIcon />Wall</a>
+        <a href={link("#/")} aria-current={tab("market")} onClick={close}><ChartLineIcon />Market</a>
+        <a href={link("#/gnomes")} aria-current={tab("gnomes")} onClick={close}><SparklesIcon />Gnomes</a>
+        <a href={link("#/wall")} aria-current={tab("wall")} onClick={close}><MessageSquareTextIcon />Wall</a>
         <a href="#/orders" aria-current={tab("orders")} onClick={close}><ListIcon />My orders{due > 0 && <span className="count" aria-label={`${due} waiting for you`}>{due}</span>}</a>
         <button type="button" aria-expanded={open} aria-current={here(open || MORE.some((m) => m.page === at))} onClick={() => setOpen(!open)}><MenuIcon />More</button>
       </nav>

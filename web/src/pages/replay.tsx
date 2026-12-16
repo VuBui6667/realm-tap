@@ -5,6 +5,7 @@ import { FreeGnomeButton } from "@/components/free-gnome-button"
 import { LiveGnome, useTraits } from "@/components/gnome-image"
 import { Action, Ext, Lines, Tabs } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
+import { usePageLink } from "@/hooks/use-paying"
 import { usePending } from "@/hooks/use-pending"
 import { CONFIG, explorerFor } from "@/lib/config"
 import { num, short } from "@/lib/format"
@@ -144,6 +145,7 @@ function Inside({ story: { tx, header, merkle } }: { story: Story }) {
 }
 
 function Delivers({ story: { invoice, gnome, elsewhere } }: { story: Story }) {
+  const link = usePageLink()
   const traits = useTraits(gnome?.paid_tx, gnome?.id)
   return (
     <div className={gnome ? "two delivers" : undefined}>
@@ -151,7 +153,7 @@ function Delivers({ story: { invoice, gnome, elsewhere } }: { story: Story }) {
         <h2 className="lead">Gno.land checks the same, and delivers</h2>
         <p className="quiet">It repeated all of this inside one transaction and marked <a href={elsewhere ? `?network=onyx#/pay/${invoice.id}` : `#/pay/${invoice.id}`}>the payment</a> as received{gnome ? `, so gnome ${gnome.id} could be minted` : ""}. Nobody approved it.</p>
         <p><b>Want to see a new one happen?</b><br /><span className="quiet">We pay for a gnome, and you follow it live.</span></p>
-        <div className="row"><FreeGnomeButton label="Start a live one" /><a className="btn line" href="#/">Go to the market</a></div>
+        <div className="row"><FreeGnomeButton label="Start a live one" /><a className="btn line" href={link("#/")}>Go to the market</a></div>
       </div>
       {gnome && <LiveGnome traits={traits} className="picture" />}
     </div>

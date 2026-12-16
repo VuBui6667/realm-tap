@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { GnomeImage } from "@/components/gnome-image"
 import { Action, Ext, Lines, Pager, Tabs, usePages } from "@/components/kit"
 import { useActivity, type Item, type Stage } from "@/hooks/use-activity"
+import { usePageLink } from "@/hooks/use-paying"
 import { useMarkets, type Market } from "@/hooks/use-realms"
 import { useWallet } from "@/hooks/use-wallet"
 import { explorerFor } from "@/lib/config"
@@ -35,6 +36,7 @@ const orderKey = (realms: Realms, id: number) => `${realms.base}${id}`
 const progress = (stage: Stage, confirmations: string) => (stage === "seen" ? "Paid. Waiting for a Bitcoin block" : stage === "ready" ? "Confirmed. Our bot finishes it within minutes" : `Paid. ${confirmations}`)
 
 export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
+  const link = usePageLink()
   const markets = useMarkets()
   const loading = markets.some((m) => m.loading)
   const { account, restoring, connecting, connect, busy, call } = useWallet()
@@ -96,7 +98,7 @@ export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
       <div className="page-head with-tabs"><div><h1>My orders</h1></div>{!nothing && <Tabs label="Show" value={tab} onChange={pick} options={TABS} />}</div>
       {newest && <div className="note listed" role="status"><span className="good"><CheckIcon /></span><p><b>Order {newest.id} is for sale.</b> Your {gnot(newest.ugnot)} GNOT is locked on Gno.land until someone pays for it or you cancel. This page shows when a buyer reserves it.</p></div>}
       {nothing && (
-        <section className="card empty"><span className="icon"><ListIcon /></span><div className="stack tight"><h2 className="lead">Nothing here yet</h2><p className="quiet">Orders, gnomes and posts show up here once you make one, with what you have to do next.</p></div><div className="row"><a className="btn" href="#/">Buy GNOT</a><a className="btn line" href="#/gnomes">Get a gnome</a></div></section>
+        <section className="card empty"><span className="icon"><ListIcon /></span><div className="stack tight"><h2 className="lead">Nothing here yet</h2><p className="quiet">Orders, gnomes and posts show up here once you make one, with what you have to do next.</p></div><div className="row"><a className="btn" href={link("#/")}>Buy GNOT</a><a className="btn line" href={link("#/gnomes")}>Get a gnome</a></div></section>
       )}
       {waiting && (
         <Group title="Waiting for you">
@@ -123,13 +125,13 @@ export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
           })}
         </Group>
       ) : tab === "selling" && !toTake.length && (
-        <section className="group"><div><h2>For sale</h2></div><div className="stack tight" style={{ alignItems: "flex-start" }}><p className="quiet" style={{ maxWidth: 440 }}>You aren’t selling any GNOT. Set a price and a Bitcoin address, and the sats go straight to you.</p><a className="btn" href="#/sell">Sell GNOT</a></div></section>
+        <section className="group"><div><h2>For sale</h2></div><div className="stack tight" style={{ alignItems: "flex-start" }}><p className="quiet" style={{ maxWidth: 440 }}>You aren’t selling any GNOT. Set a price and a Bitcoin address, and the sats go straight to you.</p><a className="btn" href={link("#/sell")}>Sell GNOT</a></div></section>
       )}
       {past.length > 0 && (
         <section className="group"><div><h2>Finished</h2></div><div className="card"><div className={pages.pages > 1 ? "rows-5" : undefined}>{pages.rows.map((r) => <Line key={r.key} row={r} />)}</div><Pager of={pages} unit="finished" label="Pages of finished orders" /></div></section>
       )}
       {tab === "buying" && <section className="group"><div><h2>Earlier purchases</h2></div><p className="quiet" style={{ maxWidth: 560 }}>Purchases are kept in this browser. For ones you made elsewhere, look in Adena’s history.</p></section>}
-      {tab === "rest" && !going.length && !itemsToPay.length && !past.length && <p className="quiet">No gnomes or posts yet. <a href="#/gnomes">Get a gnome</a> or <a href="#/wall">write on the wall</a>.</p>}
+      {tab === "rest" && !going.length && !itemsToPay.length && !past.length && <p className="quiet">No gnomes or posts yet. <a href={link("#/gnomes")}>Get a gnome</a> or <a href={link("#/wall")}>write on the wall</a>.</p>}
     </main>
   )
 }

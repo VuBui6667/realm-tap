@@ -25,6 +25,17 @@ export type Route =
 // The market, #/sell, orders, gnomes, the wall and #/pay have the same page for real bitcoin under #/bitcoin/:
 // #/bitcoin/ is the market, #/bitcoin/order/12 an order there. #/orders lists both.
 const BOTH = new Set<Route["page"]>(["market", "sell", "order", "wall", "wallpost", "pay", "gnomes"])
+export const takesBoth = (page: Route["page"]) => BOTH.has(page)
+/**
+ * The page to show after switching network or bitcoin: the same one. An order, a post or an invoice exists in one
+ * place only, so those lead to the list they came from. Undefined for a page that is the same everywhere.
+ */
+export function samePage(route: Route, btc: boolean): string | undefined {
+  if (!BOTH.has(route.page)) return undefined
+  if (route.page === "order" && !route.watch) return "/orders"
+  const page = route.page === "sell" ? "/sell" : route.page === "gnomes" || route.page === "pay" ? "/gnomes" : route.page === "wall" || route.page === "wallpost" ? "/wall" : "/"
+  return btc ? `/bitcoin${page}` : page
+}
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "")
   if (path === "bitcoin" || path.startsWith("bitcoin/")) {

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Ext } from "@/components/kit"
+import { usePageLink } from "@/hooks/use-paying"
 import { useBitcoinOnMainnet } from "@/hooks/use-realms"
 import { BCH_RELAY, REPO } from "@/lib/config"
 import { ago, num } from "@/lib/format"
@@ -15,7 +16,7 @@ const CHAINS: Chain[] = [
     name: "Bitcoin", status: "Live",
     text: "Buy GNOT, get a gnome or write on the wall.",
     extra: <WhereRealBitcoin />,
-    action: <a className="btn line sm" href="#/">Buy GNOT</a>,
+    action: <BuyGnot />,
   },
   {
     name: "Bitcoin Cash", status: "On testnet",
@@ -36,6 +37,10 @@ const CHAINS: Chain[] = [
     text: "Validators vote on each block there. We’re looking for a way to check those votes on Gno.land that doesn’t cost too much. No promise yet.",
   },
 ]
+
+function BuyGnot() {
+  return <a className="btn line sm" href={usePageLink()("#/")}>Buy GNOT</a>
+}
 
 /** Asked of mainnet, as the market for real bitcoin opens after the rest. */
 function WhereRealBitcoin() {
