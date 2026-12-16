@@ -105,7 +105,10 @@ class Relay:
         return int(m.group(1)) if m else 0
 
     def has(self, height, block_hash):
-        return "(0 uint64)" not in self._qeval(f'Confirmations({height},"{block_hash}")')
+        # Compare the stored hash itself. Confirmations also answers 0 for a block that is there but
+        # has too little work on top, which on testnet4 is every recent min-difficulty block.
+        m = re.search(r'"([0-9a-f]{64})"', self._qeval(f"hashHex(get({height}).Hash)"))
+        return bool(m) and m.group(1) == block_hash
 
     def _call(self, pkgpath, func, args, gas_wanted, max_deposit, simulate):
         cmd = [self.a.gnokey, "maketx", "call", "-pkgpath", pkgpath, "-func", func]
@@ -165,13 +168,12 @@ def find_fork_point(lowest, tip, relay_has, btc_hash_at_fn):
 def sync_once(relay, a):
     lowest, rtip = relay.window()
     btip = btc_tip_height()
-    # Common case: the relay's tip is still on Bitcoin's chain. Check it by hash; Confirmations
-    # cannot tell on testnet4, where it counts work and min-difficulty blocks score 0.
+    # Common case: the relay's tip is still on Bitcoin's chain.
     if rtip <= btip and relay.tip_hash() == btc_hash_at(rtip):
         fork = rtip
     else:
-        # A reorg: walk back. A false "missing" only lowers the fork point, and the realm skips
-        # headers it already has, so this costs some gas but never corrupts the relay.
+        # A reorg: walk back to the last block both chains share. It must be exact: the realm refuses
+        # a parent among the lowest 10 blocks it keeps, and on Gno.land mainnet it keeps as few as 24.
         fork = find_fork_point(lowest, min(rtip, btip), relay.has, btc_hash_at)
     if fork is None:
         log(f"relay window {lowest}-{rtip} shares no block with Bitcoin; manual action needed")
