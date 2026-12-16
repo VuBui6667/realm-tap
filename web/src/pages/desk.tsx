@@ -1,10 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { Ext, Lines, Pager, usePages } from "@/components/kit"
+import { CheckIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
+import { Action, Ext, Lines, Pager, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
 import { CONFIG, gnoTxUrl, REPO } from "@/lib/config"
 import { deskSessions, POLICY, type DeskSession } from "@/lib/desk"
 import { deskLog, type LogEntry } from "@/lib/desk-log"
+import { deskOrders, freePayout, marketPrice, nextStep, perGnot } from "@/lib/desk-now"
+import { callMessage, dryRunAsSession, sendMessage, sessionMessage, type DryRun, type Message } from "@/lib/dry-run"
 import { clock, day, gnot, num, shortAddress } from "@/lib/format"
+import { balanceOf } from "@/lib/gno"
+import type { Order as SwapOrder } from "@/lib/types"
 
 /** Reads something again whenever the order book is. undefined while loading; `failed` only until it worked once. */
 function useReread<T>(read: () => Promise<T>) {
@@ -31,6 +36,7 @@ function useReread<T>(read: () => Promise<T>) {
 
 const readSession = async () => (await deskSessions())[0] ?? null
 const readLog = () => deskLog(100)
+const readBalance = () => balanceOf(CONFIG.namespace)
 
 export function DeskPage() {
   const { value: session, failed } = useReread<DeskSession | null>(readSession)
@@ -46,7 +52,7 @@ export function DeskPage() {
       </div>
       {session === undefined ? (
         failed ? <p className="note bad" role="alert">Gno.land isn’t answering this page. It tries again every 30 seconds.</p> : <section className="card pad"><Lines widths={["40%", "100%", "60%"]} label="Reading what the desk may do" /></section>
-      ) : session && !session.expired ? <Limit session={session} /> : (
+      ) : session && !session.expired ? <div className="two even level"><Limit session={session} /><Now session={session} /></div> : (
         <p className="note">The owner allows no desk on {CONFIG.place} right now, so it can’t list or withdraw anything there.</p>
       )}
       <div className="two desk">
@@ -100,33 +106,161 @@ function Limit({ session }: { session: DeskSession }) {
   )
 }
 
-function Powers({ session }: { session: DeskSession | null }) {
+type Power = {
+  what: string
+  /** What the chain is expected to answer, as the page says it before anyone tries. */
+  rule: "allowed" | "refused" | "trusted"
+  /** The dry run that shows it; some can't run without the desk's real signature. */
+  attempt?: () => Message
+}
+
+// Keys and addresses that belong to nobody here: the curve's generator point, and BIP 173's example address.
+const STRANGER_KEY = Uint8Array.from("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798".match(/../g)!, (h) => parseInt(h, 16))
+const STRANGER_ADDRESS = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
+
+function powersOf(session: DeskSession | null, orders: SwapOrder[], minSats: number): Power[] {
+  const owner = CONFIG.namespace
   const end = session?.expires ? new Date(session.expires * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "its end date"
-  const refused = [
-    "Send the owner’s GNOT anywhere",
-    "Call any other realm, or run its own code",
-    "Deploy a package, or allow another key",
-    "Spend past the limit, fees included",
-    `Do anything after ${end}`,
+  const sell = (address: string, ugnot = 1e6) => callMessage(owner, CONFIG.swap, "CreateOrder", [String(minSats), address], ugnot)
+  const left = session ? Math.max(0, session.limit - session.used) : 0
+  return [
+    { what: "Sell GNOT on this market, up to the limit", rule: "allowed", attempt: () => sell(freePayout(orders) ?? STRANGER_ADDRESS) },
+    { what: "Send the owner’s GNOT to itself", rule: "refused", attempt: () => sendMessage(owner, session!.address, 1e6) },
+    { what: "Call any other realm", rule: "refused", attempt: () => callMessage(owner, CONFIG.relay, "SubmitHeaders", ["1", "00"]) },
+    { what: "Spend past the limit, fees included", rule: "refused", attempt: () => sell(freePayout(orders) ?? STRANGER_ADDRESS, left + 1e6) },
+    { what: "Allow another key", rule: "refused", attempt: () => sessionMessage(owner, STRANGER_KEY, Math.floor(Date.now() / 1000) + 86400, 1e6) },
+    { what: "Run its own code, or deploy a package", rule: "refused" },
+    { what: `Do anything after ${end}`, rule: "refused" },
+    { what: "Take payment at an unlisted address", rule: "trusted", attempt: () => sell(STRANGER_ADDRESS) },
+    { what: `Ask less than ${num(POLICY.min_sats_per_gnot)} sats for 1 GNOT`, rule: "trusted" },
+    { what: "Withdraw the owner’s other orders", rule: "trusted" },
   ]
-  const trusted = [
-    `Ask less than ${num(POLICY.min_sats_per_gnot)} sats for 1 GNOT`,
-    "Take payment at an unlisted address",
-    "Withdraw the owner’s other orders",
-  ]
+}
+
+const RULES = {
+  allowed: <span className="good">Allowed</span>,
+  refused: <>Gno.land refuses</>,
+  trusted: <span className="warn">Only its own code stops it</span>,
+}
+
+type Try = DryRun | "asking" | "silent"
+
+function Powers({ session }: { session: DeskSession | null }) {
+  const { orders, config } = useChain()
+  const [tries, setTries] = useState<Record<number, Try>>({})
+  const [busy, setBusy] = useState(false)
+  const powers = powersOf(session, orders, config?.min_price_sats ?? 1000)
+  const key = session && !session.expired && config ? session.key : null
+
+  const tryAll = async () => {
+    setBusy(true)
+    setTries({})
+    for (const [i, power] of powers.entries()) {
+      if (!power.attempt) continue
+      setTries((t) => ({ ...t, [i]: "asking" }))
+      const result = await dryRunAsSession(power.attempt(), { address: session!.address, key: key! }).catch(() => "silent" as const)
+      setTries((t) => ({ ...t, [i]: result }))
+    }
+    setBusy(false)
+  }
+
+  const said = powers.map((p, i) => ({ ...p, result: tries[i] })).filter((p) => p.result && p.result !== "asking")
+  const breakIns = said.filter((p) => p.rule === "refused")
+  const stopped = breakIns.filter((p) => typeof p.result === "object" && p.result.outcome === "refused").length
+  const done = !busy && said.length > 0
+  const selling = said.find((p) => p.rule === "allowed")?.result
+  const usedUp = typeof selling === "object" && selling.outcome === "refused"
   return (
     <section className="card" aria-labelledby="desk-powers">
-      <div style={{ padding: "16px 16px 10px" }}><h2 id="desk-powers">What its key can do</h2></div>
+      <div className="powers-head">
+        <div>
+          <h2 id="desk-powers">What its key can do</h2>
+          {key && <p className="quiet small" role="status">
+            {busy ? "Asking Gno.land, one try at a time…"
+              : !done ? "See for yourself: no wallet, no fee, and nothing is sent."
+              : said.some((p) => p.result === "silent") ? "Gno.land didn’t answer every try. Give it a moment and try again."
+              : usedUp ? "The desk’s limit is used up, so Gno.land refuses even a normal order."
+              : stopped === breakIns.length ? `Gno.land stopped all ${stopped} break‑ins. Each was a dry run, so nothing moved.`
+              : `Gno.land stopped ${stopped} of ${breakIns.length} break‑ins. The others are marked below.`}
+          </p>}
+        </div>
+        {key && <Action className={done ? "line sm" : "sm"} busy={busy} onClick={tryAll}>{done ? "Try again" : "Try to break it"}</Action>}
+      </div>
       <table className="powers">
         <thead><tr><th scope="col">If the desk tries to</th><th scope="col">What happens</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Sell GNOT on this market, up to the limit</th><td className="good">Allowed</td></tr>
-          {refused.map((what) => <tr key={what}><th scope="row">{what}</th><td>Gno.land refuses</td></tr>)}
-          {trusted.map((what) => <tr key={what}><th scope="row">{what}</th><td className="warn">Only its own code stops it</td></tr>)}
+          {powers.map((power, i) => {
+            const result = tries[i]
+            const says = typeof result === "object" ? result.says : ""
+            const capped = power.rule === "trusted" && typeof result === "object" && result.outcome === "allowed"
+            return (
+              <Fragment key={power.what}>
+                <tr className={says || capped ? "said" : undefined}>
+                  <th scope="row">{power.what}</th>
+                  <td><Outcome rule={power.rule} result={result} /></td>
+                </tr>
+                {says && <tr className="says"><td colSpan={2}><span className="quiet small" title={says}>Gno.land: </span><code>{says.replaceAll(CONFIG.namespace, shortAddress(CONFIG.namespace))}</code></td></tr>}
+                {capped && <tr className="says"><td colSpan={2} className="quiet small">It can’t check who a buyer pays. The desk’s own code does, and the limit caps what a thief could take.</td></tr>}
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
     </section>
   )
+}
+
+function Outcome({ rule, result }: { rule: Power["rule"]; result?: Try }) {
+  if (!result) return RULES[rule]
+  if (result === "asking") return <span className="tried"><span className="spinner" />Trying</span>
+  if (result === "silent") return <span className="quiet">No answer</span>
+  if (result.outcome === "failed") return <span className="warn">Failed for another reason</span>
+  if (result.outcome === "refused") return <b className="tried"><ShieldCheckIcon />Refused</b>
+  return rule === "allowed" ? <b className="tried good"><CheckIcon />Allowed</b> : <b className="tried warn"><TriangleAlertIcon />Allowed</b>
+}
+
+/** The market, the desk's orders against it, and its next step or why it waits. */
+function Now({ session }: { session: DeskSession }) {
+  const { orders, config } = useChain()
+  const { value: market, failed } = useReread(marketPrice)
+  const { value: balance } = useReread(readBalance)
+  const mine = deskOrders(orders)
+  const open = mine.filter((o) => o.status === "open")
+  const reserved = mine.filter((o) => o.status === "reserved")
+  return (
+    <section className="card pad stack" aria-labelledby="desk-now" style={{ gap: 12 }}>
+      <div className="between" style={{ flexWrap: "wrap" }}>
+        <h2 id="desk-now">Right now</h2>
+        {market !== undefined && <p><b>{market.toFixed(1)} sats</b> <span className="quiet">for 1 GNOT on exchanges</span></p>}
+      </div>
+      {!config || (market === undefined && !failed) ? <Lines widths={["80%", "60%"]} label="Reading the market" /> : (
+        <>
+          {mine.length > 0 && (
+            <ul className="now-orders">
+              {open.slice(0, 3).map((o) => (
+                <li key={o.id}>
+                  <Order id={o.id} of="Order" />
+                  <span>{perGnot(o).toFixed(1)} sats{market !== undefined && <span className="quiet">, {gap(perGnot(o), market)}</span>}</span>
+                </li>
+              ))}
+              {reserved.length > 0 && (
+                <li>
+                  {reserved.length === 1 ? <Order id={reserved[0].id} of="Order" /> : <span>{reserved.length} orders</span>}
+                  <span className="quiet">Reserved by {reserved.length === 1 ? "a buyer" : "buyers"}</span>
+                </li>
+              )}
+            </ul>
+          )}
+          <p className="quiet small">{market === undefined ? "This page can’t read enough exchanges to tell what the desk does next." : balance !== undefined && nextStep({ market, orders, session, config, balance })}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
+function gap(price: number, market: number) {
+  const percent = (price / market - 1) * 100
+  return Math.abs(percent) < 0.05 ? "at the market" : `${Math.abs(percent).toFixed(1)}% ${percent > 0 ? "over" : "under"} it`
 }
 
 const Order = ({ id, of }: { id?: number; of: string }) => <a href={`#/order/${id}`}>{of} {id}</a>
