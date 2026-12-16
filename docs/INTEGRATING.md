@@ -4,7 +4,10 @@
 without a bridge, a custodian or an oracle. It checks the payment against Bitcoin headers that
 the relay realm verified itself.
 
-Live on Gno.land Onyx (Bitcoin testnet4):
+Live on Gno.land mainnet (gnoland-1) and on the Onyx testnet, under the same paths, paid in Bitcoin
+testnet4. Start on Onyx: its GNOT is free, and its relay keeps blocks longer (see
+[On time](#what-btcpay-guarantees)). The links below open Onyx; on mainnet replace
+`onyx.testnets.gno.land` with `gno.land`.
 
 | | Path |
 |---|---|
@@ -57,7 +60,9 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
   opened. An unpaid invoice expires about 36 blocks after that, and its amount is free again. Blocks
   are counted by proof-of-work, read from the relay: on testnet4 the minimum-difficulty blocks anyone
   can mine in minutes don't use a window up, and a stalled network doesn't either. `BlocksLeft(id)`
-  says how many remain.
+  says how many remain. On Gno.land mainnet the relay keeps only 24 blocks, so an invoice can expire
+  about 8 hours after it opened even if it was paid, when its confirmations are slow: ask for 1
+  confirmation there.
 - **Real Bitcoin work.** `Pay` parses the raw transaction in Gno, checks the output to your
   address, and asks the relay for the Merkle proof and the confirmations you chose. On testnet4
   confirmations are counted by work, so free minimum-difficulty blocks don't count.
@@ -73,7 +78,7 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
   mainnet. A miner who can outpace the network for that many blocks could fake a payment.
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are
   easy to tell apart.
-- Unaudited hackathon software on test networks.
+- Unaudited hackathon software, paid in test bitcoin. On Gno.land mainnet the GNOT is real.
 
 ## From an app off chain, in any language
 

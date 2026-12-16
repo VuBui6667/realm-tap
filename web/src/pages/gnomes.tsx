@@ -43,8 +43,12 @@ async function myOpenInvoice(account: string): Promise<number | null> {
 }
 
 const paid = new Map<number, number>()
-/** What a gnome's invoice asked for. */
-function usePaidSats(invoice?: number) {
+/**
+ * What a gnome's invoice asked for. A gnome carried over from an earlier version of the collection
+ * has the number of an invoice from back then, so this btcpay's invoice counts only if the same
+ * payment settled it.
+ */
+function usePaidSats(invoice?: number, paidTx?: string) {
   const [sats, setSats] = useState<number | null>(null)
   useEffect(() => {
     if (!invoice) return
@@ -53,16 +57,19 @@ function usePaidSats(invoice?: number) {
     let live = true
     // btcpay answers null when it has no such invoice.
     qevalJSON<Invoice | null>(CONFIG.btcpay, `InvoiceJSON(${invoice})`).then((i) => {
-      if (!i) return
+      if (!i || i.paid_tx !== paidTx) return
       paid.set(invoice, i.sats)
       if (live) setSats(i.sats)
     }, () => undefined)
     return () => {
       live = false
     }
-  }, [invoice])
+  }, [invoice, paidTx])
   return sats
 }
+
+/** The payment of gnome 1, which the mainnet collection started with (see carried in gno/r/btcgnomes). */
+const CARRIED_TX = "4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c"
 
 export function GnomesPage() {
   const { config, gnomes, failed } = useGnomes()
@@ -74,7 +81,8 @@ export function GnomesPage() {
 
   const focus = gnomes.find((g) => g.id === picked) ?? gnomes[0]
   const own = useTraits(focus?.paid_tx, focus?.id)
-  const sats = usePaidSats(focus?.invoice)
+  const sats = usePaidSats(focus?.invoice, focus?.paid_tx)
+  const carried = CONFIG.network === "mainnet" && focus?.paid_tx === CARRIED_TX
   const none = !!config && gnomes.length === 0
   useEffect(() => {
     if (none) sampleTraits("a gnome yet to be paid for").then(setSample)
@@ -102,7 +110,7 @@ export function GnomesPage() {
           {focus && traits ? (
             <>
               <div className="between gnome-about"><h2 className="lead">Sats Gnome {focus.id}</h2><span className="quiet">{account === focus.owner ? "Yours" : sats ? `Paid with ${num(sats)} sats` : ""}</span></div>
-              <p className="quiet gnome-about">{traitWords(traits).line}. All of it comes from the <Ext href={`${explorerFor("bitcoin-testnet4")}/tx/${focus.paid_tx}`}>Bitcoin transaction</Ext> that paid for it.</p>
+              <p className="quiet gnome-about">{traitWords(traits).line}. All of it comes from the <Ext href={`${explorerFor("bitcoin-testnet4")}/tx/${focus.paid_tx}`}>Bitcoin transaction</Ext> that paid for it.{carried && " It was paid for and minted on our testnet, then moved to mainnet with its owner."}</p>
             </>
           ) : none ? (
             <p className="quiet gnome-about">An example. A gnome’s real look comes from the Bitcoin transaction that pays for it.</p>

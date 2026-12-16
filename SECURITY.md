@@ -82,10 +82,27 @@ block followed only by min-difficulty blocks has 0.
     did before work was used, so forcing it never lengthens a window or keeps a reservation
     locked (an earlier version read such a window as unused until pruning). A seller who forces
     it can then use easy blocks to bring the window's end closer, as anyone could before.
-  - *Pruning ends every window.* The testnet4 relay keeps 144 heights. When easy blocks are
-    frequent that is fewer than the 48 to 50 blocks of work a window plus its grace may span, so
-    windows end at pruning, about a day after they open. The relay bot settles within minutes of
-    the confirmations, far inside that.
+  - *Pruning ends every window.* Once the relay has deleted the block a window opened at, the realms
+    treat the window as over. On Onyx the testnet4 relay keeps 144 heights (up to 176 between
+    deletions). When easy blocks are frequent that is fewer than the 48 to 50 blocks of work a
+    window plus its grace may span, so windows end at pruning, about a day after they open. The
+    relay bot settles within minutes of the confirmations, far inside that. **On Gno.land mainnet
+    the margin is much smaller; see the next point.**
+- **On Gno.land mainnet a buyer who paid in time can lose the deposit.** The relay there keeps only
+  24 heights (up to 32 between deletions), because each stored header locks about 0.3 GNOT. At
+  testnet4's recent pace that is about 8 to 11 hours. A swap needs 2 confirmations of work, which
+  usually come within a few hours, but not always. If they take longer than the stored window,
+  `used` reports the reservation as over and anyone may call `Expire`: the order reopens and the
+  deposit goes to the seller, who has the sats too. Until somebody calls it, `Claim` still works
+  (the window is then counted in heights). The same limit applies to btcpay invoices and wall posts,
+  which can expire although they were paid.
+  - *What is done about it now:* the web app says so before a reservation and while a payment
+    confirms, and doesn't offer the seller the deposit of a buyer who paid in time. The agent desk
+    looks for the payment before it ends a reservation, and keeps one that was paid in time. Other
+    sellers can still call `Expire`.
+  - *The fix* needs new realm versions: a relay window longer than a payment window plus its grace,
+    and an `Expire` that counts heights when the first block was pruned, instead of treating the
+    window as over. It is planned before real bitcoin is accepted (see the roadmap).
   - *A difficulty retarget inside a window* measures the work before and after it in different
     units, which moves the window's end by up to the difficulty ratio. A valid payment submitted
     much later could read as late; prompt submission keeps this well inside the window.
@@ -94,9 +111,9 @@ block followed only by min-difficulty blocks has 0.
 - **Reorg depth.** Reorganizations deeper than one batch (200 blocks), or forking within 10
   blocks of the bottom of the pruned window (where the median-time-past rule would lack
   history), are refused; the relay would need a manual redeploy.
-- **Pruning.** Only the last `keepWindow` blocks are stored (288 on mainnet, 144 on testnet4).
-  A payment must be claimed while its block is in the window (about one to two days); the claim
-  grace (12 blocks after the deadline + 6 confirmations) is far inside it.
+- **Pruning.** Only the last `keepWindow` blocks are stored: 288 for Bitcoin mainnet and 144 for
+  testnet4 on Onyx, 24 for testnet4 on Gno.land mainnet. A payment must be claimed while its block
+  is stored: one to two days on Onyx, about 8 hours on Gno.land mainnet.
 - **Seller address reuse.** Each Bitcoin address can serve one order only, ever, so unrelated
   payments to a reused address cannot be mistaken for a reservation.
 - **btcpay amounts are unique per merchant.** Anyone can open an invoice to any address, so
@@ -132,7 +149,7 @@ block followed only by min-difficulty blocks has 0.
 - **Coins sent by mistake.** Calls that never pay coins out (`Claim`, `Expire`, `CancelOrder`,
   invoice calls) refuse attached coins instead of keeping them.
 - **Unaudited.** This is hackathon code. It has tests against real Bitcoin data, fuzz tests of the
-  transaction, header and address parsers, and two independent internal reviews: the first found
+  transaction, header and address parsers, and two internal reviews: the first found
   one critical and eight lesser issues (all fixed, see docs/ENGINEERING_LOG.md); the second, of
   btcpay, the work-counted windows and the off-chain tools, found the issues fixed in btcpay/v4,
   btcswap/v6 and btcwall/v4 and the limits listed above. There is no external audit.

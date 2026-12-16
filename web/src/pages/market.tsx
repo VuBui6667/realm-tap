@@ -1,4 +1,4 @@
-import { BitcoinIcon, ChevronRightIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
+import { BitcoinIcon, ChevronRightIcon, CirclePlayIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Action, Ext, Pager, Select, Tabs, useDismiss, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
@@ -36,7 +36,7 @@ function compare(o: Order, lowest: number) {
 
 export function MarketPage() {
   const { orders, relay, loading, updatedAt, refresh } = useChain()
-  const { account } = useWallet()
+  const { account, restoring } = useWallet()
   const [tab, setTab] = useState<"sale" | "sold">("sale")
   const [sort, setSort] = useState<Sort>("rate")
   const [picked, setPicked] = useState<number | null>(null)
@@ -66,9 +66,15 @@ export function MarketPage() {
   return (
     <main>
       <div className="page-head head-side">
-        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">Pay from a testnet4 Bitcoin wallet. The GNOT is released once Gno.land has checked your payment.</p></div>
+        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">You pay in testnet4 bitcoin, which is free. Gno.land checks the payment and releases the GNOT.</p></div>
         {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href="#/sell">Sell GNOT</a></div>}
       </div>
+      {!account && !restoring && (
+        <section className="card first-time" aria-label="Try it without a wallet">
+          <div><h2>No wallet? See how it works first</h2><p className="quiet">Follow a real bitcoin payment and watch your browser repeat every check Gno.land made. It takes about a minute.</p></div>
+          <a className="btn" href="#/try"><CirclePlayIcon />Watch a payment</a>
+        </section>
+      )}
       <div className="market">
         <section className="card" aria-label="Orders">
           {state === "open" && (
@@ -308,6 +314,7 @@ export function Ticket({ order, behind, open, onClose, onTaken, alone }: {
                   ) : !account && GNOT_FAUCET ? <Ext className="link" href={GNOT_FAUCET}>Get test GNOT</Ext> : null}</span></li>
                   <li><ClockIcon /><span>About {blocksToTime(config?.pay_window ?? 12).replace(" h", " hours")} to get your payment into a block. If it’s late, the seller keeps the deposit.</span></li>
                   <li><HourglassIcon /><span>The GNOT and your deposit arrive after {config?.min_confirmations ?? 2} confirmations, often a few hours later.</span></li>
+                  {CONFIG.reservationBlocks && <li><TriangleAlertIcon className="warn" /><span><b>If the confirmations take more than about 8 hours, you can lose the deposit even though you paid.</b> Rare, but possible on mainnet. <a className="link" href="#/how/early">Why?</a></span></li>}
                 </ul>
               </div>
               {trouble?.kind === "taken" && <div className="note warm" role="alert"><span className="warn"><TriangleAlertIcon /></span><p><b>Someone else reserved order {trouble.id} first.</b> <span className="warn">Your deposit wasn’t taken.{trouble.id !== order.id && " This is the next cheapest."}</span></p></div>}

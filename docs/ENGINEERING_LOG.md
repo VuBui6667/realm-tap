@@ -211,7 +211,7 @@ cd gno && gno test ./p/btcspv ./r/btcrelay
 
 ## Security review (2026-12-02)
 
-An independent review of btcspv, btcrelay, btcswap and btcinvoice found:
+An internal review of btcspv, btcrelay, btcswap and btcinvoice found:
 
 | Severity | Finding | Fix |
 |---|---|---|

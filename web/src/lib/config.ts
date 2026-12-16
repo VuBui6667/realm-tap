@@ -19,6 +19,11 @@ export const NETWORKS = {
     gnoweb: "https://gno.land",
     /** A relay that follows Bitcoin mainnet; none on Gno.land mainnet yet. */
     mainnetRelay: null as string | null,
+    /**
+     * Bitcoin blocks after which a reservation can be ended even though it was paid: the relay here
+     * keeps few blocks, and the swap gives up on a reservation once the block it started at is gone.
+     */
+    reservationBlocks: 24 as number | null,
   },
   onyx: {
     id: "onyx",
@@ -29,6 +34,8 @@ export const NETWORKS = {
     chainId: "onyx-1",
     gnoweb: "https://onyx.testnets.gno.land",
     mainnetRelay: `gno.land/r/${NS}/btcrelay/v2` as string | null,
+    /** The testnet relay keeps blocks for a day or more, longer than confirmations take. */
+    reservationBlocks: null as number | null,
   },
 } as const
 export type NetworkId = keyof typeof NETWORKS
@@ -97,6 +104,7 @@ export const CONFIG = {
   // Pays the test sats for a gnome so anyone can watch a real payment get proven (sponsor/).
   // Its sponsor accounts live on Onyx, so it only serves that network.
   sponsor: NET.id === "onyx" ? "https://realm-tap-sponsor.vubui6667.workers.dev" : null,
+  reservationBlocks: NET.reservationBlocks,
   refreshMs: 30_000,
 }
 
