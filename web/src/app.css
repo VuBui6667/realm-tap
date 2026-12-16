@@ -2539,6 +2539,50 @@ tr.on .tag {
   font-weight: 400;
   white-space: normal;
 }
+.app .two.level {
+  align-items: stretch;
+}
+.app .powers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 16px 10px;
+}
+.app .powers-head .btn {
+  flex: none;
+}
+.app .powers .said>* {
+  border-bottom: 0;
+}
+.app .powers .says td {
+  height: auto;
+  padding-top: 0;
+  padding-bottom: 12px;
+  white-space: normal;
+}
+.app .powers .says code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.app .tried {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.app .tried svg {
+  width: 16px;
+  flex: none;
+}
+.app .now-orders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
 .app .about-desk {
   border-top: 1px solid var(--border);
   margin-top: 8px;

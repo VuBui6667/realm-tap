@@ -15,6 +15,12 @@ not this code, decides what the desk may do:
 | sell under the floor price | **only this code** |
 | have buyers pay an address of their own | **only this code** |
 
+[`#/desk`](https://realm-tap.pages.dev/#/desk) lets anyone check this: **Try to break it** asks the chain, from
+your browser, what would happen if the desk's key signed a transfer, a call to another realm, an order
+past the limit or a permission for another key, and shows the chain's own words. These are dry runs
+(`.app/simulate`), for which the node checks everything but the signature, so the page needs no key.
+Running code and deploying do need a real signature: `desk.py guardrails` covers running code.
+
 The last two matter: a session cannot check a call's arguments, so a thief could sell the owner's
 GNOT to themselves for next to nothing. **The spend limit is the most the owner can lose.** Set it
 to an amount you could lose.

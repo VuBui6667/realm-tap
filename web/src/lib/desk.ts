@@ -7,7 +7,8 @@ import type { Order } from "@/lib/types"
 
 /** The desk's rules and the Bitcoin addresses its owner approved: the same files the desk itself reads (desk/). */
 export const POLICY = policyFile
-const PAYOUTS = new Set((CONFIG.network === "mainnet" ? mainnetPayouts : onyxPayouts).split("\n").map((line) => line.split("#")[0].trim()).filter(Boolean))
+export const PAYOUT_LIST = (CONFIG.network === "mainnet" ? mainnetPayouts : onyxPayouts).split("\n").map((line) => line.split("#")[0].trim()).filter(Boolean)
+const PAYOUTS = new Set(PAYOUT_LIST)
 
 export const isDeskAddress = (address: string) => PAYOUTS.has(address)
 
@@ -16,7 +17,7 @@ export const isDeskOrder = (o: Order) => o.seller === CONFIG.namespace && isDesk
 
 type RawSession = {
   BaseSessionAccount: {
-    BaseAccount: { address: string; sequence: string }
+    BaseAccount: { address: string; sequence: string; public_key?: { value: string } | null }
     expires_at?: string
     spend_limit?: string
     spend_used?: string
@@ -28,6 +29,8 @@ type RawSession = {
 
 export type DeskSession = {
   address: string
+  /** Its public key; null until the chain knows it. */
+  key: Uint8Array | null
   /** Transactions the desk has signed. */
   transactions: number
   /** Unix seconds; 0 when it never ends. */
@@ -53,6 +56,7 @@ export async function deskSessions(): Promise<DeskSession[]> {
       const renewed = period > 0 && now >= Number(s.spend_reset ?? 0) + period
       return {
         address: s.BaseAccount.address,
+        key: s.BaseAccount.public_key?.value ? Uint8Array.from(atob(s.BaseAccount.public_key.value), (c) => c.charCodeAt(0)) : null,
         transactions: Number(s.BaseAccount.sequence),
         expires,
         limit: ugnot(s.spend_limit),

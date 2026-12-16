@@ -68,7 +68,7 @@ Realm Tap is built to tap other chains, one light client each. Only Bitcoin can 
 5. **`btcwall` (realm)** publishes a message once it's paid for in sats, straight from gnoweb.
 6. **Payment windows are counted in Bitcoin work, not blocks**, so testnet's free easy blocks don't use them up.
 7. **For builders:** a [#/build](https://realm-tap.pages.dev/#/build) guide with one prompt to paste into an AI assistant, a zero-dependency TypeScript SDK, and an MCP server so agents can check invoices and payments without ever holding a key.
-8. **An agent that sells, on a leash the chain holds.** [desk/](https://realm-tap.pages.dev/#/desk) keeps GNOT for sale at the market price with a Gno.land session key: the chain lets it call the swap and nothing else, up to a spend limit, until a date or until its owner revokes it.
+8. **An agent that sells, on a leash the chain holds.** [desk/](https://realm-tap.pages.dev/#/desk) keeps GNOT for sale at the market price with a Gno.land session key: the chain lets it call the swap and nothing else, up to a spend limit, until a date or until its owner revokes it. Press **Try to break it** on that page: it asks Gno.land to let the desk's key do what it must not, and shows the chain's refusals word for word. No wallet, no fee.
 
 ## Why it's Gno-native
 
