@@ -108,7 +108,7 @@ block followed only by min-difficulty blocks has 0.
   - *A difficulty retarget inside a window* measures the work before and after it in different
     units, which moves the window's end by up to the difficulty ratio. A valid payment submitted
     much later could read as late; prompt submission keeps this well inside the window.
-- **Real bitcoin is capped (not deployed yet).** btcpay and btcwall accept one confirmation, and one
+- **Real bitcoin is capped.** btcpay and btcwall accept one confirmation, and one
   forged block could pay every open invoice at once. Forging one costs a miner the reward of a real
   block, about 3 BTC. When their relay follows Bitcoin mainnet they therefore refuse invoices and
   posts above 10,000 sats. The cap is per invoice, not in total: a realm that sells something worth

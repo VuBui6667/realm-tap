@@ -263,8 +263,8 @@ the exact fork point (unit test `test_one_block_reorg_under_a_run_of_easy_blocks
 
 ## Realms for real bitcoin (2026-12-16)
 
-The realms can now be deployed with a relay that follows Bitcoin mainnet on Gno.land mainnet. Nothing
-of this is deployed. What changed, and why:
+The realms can now be deployed with a relay that follows Bitcoin mainnet on Gno.land mainnet (done the
+same day, see below). What changed, and why:
 
 - **Pruned windows.** `used` read a window as over once the relay had deleted the block it opened at.
   With a relay of 24 blocks that expired invoices, posts and reservations that were paid in time. It
@@ -295,6 +295,19 @@ gnome. An invoice of 10,001 sats was refused. Cost:
 | Five packages (27.6 of it deposit; 3.9 less where btcspv/v2 is already on chain) | 29.1 |
 | 607 headers from the checkpoint, 79 blocks kept (mostly deposit) | 28.3 |
 | In all, less what the bot got back when it pruned | 56.7 |
+
+### Deployed (2026-12-16)
+
+Sent to gnoland-1 from commit e8740e0, blocks 2323251 to 2323263: `bitcoin/btcrelay`, `bitcoin/btcwall`,
+`bitcoin/btcpay` and `bitcoin/btcgnomes`. The code in those transactions is the same, file by file, as
+what `scripts/deploy_onyx.sh` builds from that commit. Sending them cost 0.6 GNOT in fees; the storage
+deposit is not taken while a package waits for approval. One wallet receives the payments, at one
+address for the wall and another for gnomes.
+
+The relay key pays for two relays there, so the bot got `--reserve`: the one for real bitcoin pauses
+below 6 GNOT and leaves the rest to the testnet4 one. Paused or behind by more than 3 hours, btcpay
+and the wall open nothing new. A payment already under way stays provable for the rest of its window,
+so the pause must end within that time.
 
 ## A relay for Bitcoin Cash (2026-12-16)
 

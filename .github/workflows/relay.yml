@@ -1,4 +1,4 @@
-# Keeps both Bitcoin relays and the Bitcoin Cash relay on Onyx at the tip, settles paid swaps and publishes paid wall posts.
+# Keeps the relays on Onyx and on Gno.land mainnet at the tip, settles paid swaps and publishes paid wall posts.
 #
 # GitHub's cron proved unreliable here (no scheduled run fired in the first 90 minutes), so each
 # run loops for most of the 6-hour job limit, a pass every 2 minutes, then dispatches the next run
@@ -80,7 +80,7 @@ jobs:
       # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
       # Gno.land mainnet (gnoland-1) runs every fifth round: there each transaction costs real GNOT, and a
       # batch of headers costs little more than one. The Bitcoin Cash relay runs then too: nothing is paid with it yet. Its packages wait for GPAS approval; until then the call fails.
-      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay; then Bitcoin Cash and gnoland-1)
+      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay; then Bitcoin Cash and gnoland-1, real bitcoin included)
         env:
           LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
           GH_TOKEN: ${{ github.token }} # to redeploy the web app after a mint, so new gnomes get their 3D renders
@@ -106,6 +106,15 @@ jobs:
                 --pkgpath "gno.land/r/$NS/testnet4/btcrelay/v2" --swap "gno.land/r/$NS/testnet4/btcswap/v6" \
                 --wall "gno.land/r/$NS/testnet4/btcwall/v4" --btcpay "gno.land/r/$NS/testnet4/btcpay/v4" \
                 --gnomes "gno.land/r/$NS/testnet4/btcgnomes/v4" || true
+            fi
+            # Real bitcoin on Gno.land mainnet, about every half hour: each block costs GNOT, and a payment is good for
+            # hours. It stops first when the key runs low, so the testnet4 relay there keeps going. Fails until GPAS approves it.
+            if [ $(( round % 10 )) -eq 0 ]; then
+              python3 -I scripts/relay_bot.py --once --network mainnet --reserve 6 \
+                --remote https://rpc.gno.land:443 --chainid gnoland-1 \
+                --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
+                --pkgpath "gno.land/r/$NS/bitcoin/btcrelay" --wall "gno.land/r/$NS/bitcoin/btcwall" \
+                --btcpay "gno.land/r/$NS/bitcoin/btcpay" --gnomes "gno.land/r/$NS/bitcoin/btcgnomes" || true
             fi
             round=$(( round + 1 ))
             [ $SECONDS -ge $end ] && break

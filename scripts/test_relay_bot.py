@@ -54,6 +54,23 @@ class SyncTest(unittest.TestCase):
         self.assertEqual([c[0] for c in relay.calls], [100, 103, 106])
         self.assertEqual(relay.blocks, chain)
 
+    def test_reserve_pauses_a_relay_before_the_key_runs_dry(self):
+        class R:
+            def __init__(self, ugnot):
+                self.ugnot = ugnot
+
+            def balance_ugnot(self, address):
+                return self.ugnot
+
+        class A:
+            address, pkgpath, reserve = "g1x", "gno.land/r/x/btcrelay", 6
+
+        self.assertTrue(relay_bot.below_reserve(R(5_999_999), A))
+        self.assertTrue(relay_bot.below_reserve(R(None), A))  # can't tell: don't spend
+        self.assertFalse(relay_bot.below_reserve(R(6_000_000), A))
+        A.reserve = 0
+        self.assertFalse(relay_bot.below_reserve(R(0), A))
+
     def run_standby(self, minutes_ago, standby):
         import time as _time
         chain = {h: f"a{h}" for h in range(100, 103)}

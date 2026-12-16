@@ -91,6 +91,8 @@ The Bitcoin relays are kept at the tip by `scripts/relay_bot.py`, which runs eve
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next);
 the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices.
 The Bitcoin Cash relay gets a pass every fifth round, with headers from public Electrum servers.
+The relay for real bitcoin on Gno.land mainnet gets one every tenth, about every half hour, and pauses
+when the key has less than 6 GNOT left (`--reserve`), so the testnet4 relay there keeps going.
 Two more layers keep the Bitcoin relays alive through an outage:
 
 - **Standby relay** (`scripts/relay_standby.sh`): a second bot with its own key that relays any
@@ -98,7 +100,7 @@ Two more layers keep the Bitcoin relays alive through an outage:
   minutes from launchd ([plist](scripts/launchd/land.gno.realmtap.standby.plist)) or cron on
   another machine.
 - **Watchdog** ([`watchdog/`](watchdog)): a Cloudflare Worker that compares each relay's tip with
-  the chain's (the Bitcoin Cash one too) every 10 minutes. If a block has waited 45 minutes, or the relay key is low on
+  the chain's (the Bitcoin Cash one too) every 10 minutes. If a block has waited 45 minutes (2 hours for real bitcoin), or the relay key is low on
   GNOT, it dispatches the relay workflow and opens a GitHub issue, which it closes once the relay
   catches up. It serves the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/) and the badge at the top of this page.
 
@@ -117,6 +119,7 @@ All eight packages are live there: Gno.land's package approvers (GPAS) enabled t
 | Swap · wall · btcpay | [`testnet4/btcswap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) · [`testnet4/btcwall/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) · [`testnet4/btcpay/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
 | Sats Gnomes · names | [`testnet4/btcgnomes/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) · [`testnet4/btcnames/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
+| **Real bitcoin** (waiting for GPAS approval since 2026-12-16): relay · btcpay · wall · Sats Gnomes | [`bitcoin/btcrelay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) · [`bitcoin/btcpay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcpay) · [`bitcoin/btcwall`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcwall) · [`bitcoin/btcgnomes`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes) |
 
 Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,312 and keeps a
 24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
@@ -319,10 +322,12 @@ REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GNOWEB=https://gno.land \
 The eight `addpkg` transactions cost 1.2 GNOT in gas (2026-12-13); the storage deposit is taken
 when an approver enables each package.
 
-### Real bitcoin (not deployed yet)
+### Real bitcoin
 
 The same realms take real bitcoin when their relay follows Bitcoin mainnet. They are separate
-deployments at their own paths, so the test ones keep running. Each realm needs a `bc1…` address of
+deployments at their own paths, so the test ones keep running. They were sent to Gno.land mainnet on
+2026-12-16 with the command below and open once GPAS approves them; the web app asks the chain and
+then offers "Mainnet, real bitcoin" by itself. Each realm needs a `bc1…` address of
 its own; the script refuses test addresses, and one address for both.
 
 ```bash
