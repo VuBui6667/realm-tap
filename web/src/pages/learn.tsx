@@ -1,11 +1,12 @@
 import { useEffect } from "react"
 import { Ext } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
-import { ADENA, GNOT_FAUCET, REPO, SATS_FAUCET } from "@/lib/config"
+import { ADENA, CONFIG, GNOT_FAUCET, REPO, SATS_FAUCET } from "@/lib/config"
 import { blocksToTime, gnot } from "@/lib/format"
 
 const SECTIONS = [
   ["before", "Before you pay"],
+  ...(CONFIG.reservationBlocks ? [["early", "If confirmations are slow"] as const] : []),
   ["checks", "What Gno.land checks"],
   ["work", "Why some blocks don’t count"],
   ["trust", "What you’re trusting"],
@@ -42,6 +43,14 @@ export function LearnPage({ section }: { section?: string }) {
               <div><h3>Can someone take my coins?</h3><p>Nobody at Realm Tap ever holds them. Your sats go to the seller, and the GNOT is locked in public code until your payment is proven.</p></div>
             </div>
           </section>
+          {CONFIG.reservationBlocks && (
+            <section className="article" id="early">
+              <h2>If confirmations are slow</h2>
+              <p>On mainnet a reservation can be ended about {CONFIG.reservationBlocks} Bitcoin blocks after it starts, even if you have paid. That is often about 8 hours. Most payments have their {need} confirmations well before that. If yours doesn’t, anyone can put the order back on sale, and the seller keeps the sats and your deposit.</p>
+              <p>Storing a Bitcoin block on Gno.land mainnet locks real GNOT, so the relay here keeps only the latest {CONFIG.reservationBlocks} to 32. The market gives up on a reservation once the block it started at is gone. Our agent desk looks for your payment first and never ends a reservation that was paid in time. Other sellers could.</p>
+              <p>To lower the risk, pay right after you reserve. The testnet keeps blocks for at least a day, so it doesn’t happen there.</p>
+            </section>
+          )}
           <section className="article" id="checks">
             <h2>What Gno.land checks</h2>
             <p>Anyone can submit Bitcoin’s block headers. The relay keeps one only if it passes the checks Bitcoin itself runs.</p>

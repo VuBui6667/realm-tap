@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, CheckIcon, ChevronRightIcon, MessageSquareTextIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react"
+import { ArrowLeftRightIcon, CheckIcon, ChevronRightIcon, ClockIcon, MessageSquareTextIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { CopyButton } from "@/components/copy-button"
 import { Action, Ext, Lines } from "@/components/kit"
@@ -119,16 +119,16 @@ function usePayment(order: Order) {
 }
 
 function Reserved({ order }: { order: Order }) {
-  const { config } = useChain()
+  const { config, relay } = useChain()
   const { account } = useWallet()
   const { payment, checkedAt, check, network } = usePayment(order)
   const [sent, setSent] = useSent(`order-${order.id}-${order.reservation!.sats}`)
   const [checkNow, checking] = usePending(check)
   const r = order.reservation!
   const need = config?.min_confirmations ?? 2
-  const stage = orderStage(order, payment, need)
+  const stage = orderStage(order, payment, need, relay)
 
-  if (checkedAt === null && stage !== "late") return <main><Lines widths={["30%", "60%", "100%", "100%", "80%"]} label="Looking for a payment on Bitcoin" /></main>
+  if (checkedAt === null) return <main><Lines widths={["30%", "60%", "100%", "100%", "80%"]} label="Looking for a payment on Bitcoin" /></main>
   if (stage === "late") return <Late order={order} payment={payment} />
   if (stage !== "pay") return <Found order={order} payment={payment!} ready={stage === "ready"} need={need} />
 
@@ -209,12 +209,29 @@ function Found({ order, payment, ready, need }: { order: Order; payment: Payment
           {ready ? (
             <div className="between" style={{ flexWrap: "wrap" }}><p className="quiet" style={{ maxWidth: 680 }}>Don’t want to wait? Anyone can release it, from any Adena account. It costs a little gas.</p><Action className="line" busy={releasing} disabled={!!busy} onClick={release}>Release it now</Action></div>
           ) : (
+            <>
+            {CONFIG.reservationBlocks && <EndsEarly order={order} />}
             <p className="quiet" style={{ maxWidth: 680 }}>This can take more than {need} blocks. Anyone can mine an easy block on testnet4, so only real work counts as a confirmation. <a href="#/how/work">Why?</a></p>
+            </>
           )}
         </section>
         <div className="between actions" style={{ flexWrap: "wrap" }}><p><b>You can close this page.</b> <span className="quiet">Nothing is left for you to do.</span></p><div className="row"><Ext className="btn line" href={`${explorerFor(relay?.network)}/tx/${payment.txid}`}>See the Bitcoin transaction</Ext><a className="btn" href="#/">Back to the market</a></div></div>
       </main>
     </>
+  )
+}
+
+/** On mainnet a reservation can end before the confirmations come, and whoever paid should know how long that leaves. */
+function EndsEarly({ order }: { order: Order }) {
+  const { relay } = useChain()
+  const r = order.reservation!
+  const left = r.after + CONFIG.reservationBlocks! - (relay?.tip ?? r.after)
+  return (
+    <div className="note warm" style={{ maxWidth: 680 }}>
+      <span className="warn"><ClockIcon /></span>
+      {r.expirable ? <p><b>Anyone can end this reservation now.</b> <span className="warn">Your payment still counts until somebody does. If that happens first, the seller keeps the sats and your deposit.</span></p>
+        : <p><b>The confirmations have to come within about {num(Math.max(1, left))} more {left > 1 ? "blocks" : "block"}.</b> <span className="warn">After that anyone can end the reservation, and the seller would keep the sats and your deposit. <a href="#/how/early">Why?</a></span></p>}
+    </div>
   )
 }
 
@@ -263,25 +280,27 @@ function Late({ order, payment }: { order: Order; payment: Payment | null }) {
 /** What the seller sees of an order somebody reserved. */
 function Sellers({ order }: { order: Order }) {
   const { busy, call } = useWallet()
-  const { config } = useChain()
+  const { config, relay } = useChain()
   const { payment, checkedAt } = usePayment(order)
   const r = order.reservation!
-  const stage = orderStage(order, payment, config?.min_confirmations ?? 2)
+  const stage = orderStage(order, payment, config?.min_confirmations ?? 2, relay)
+  // Before mempool.space answered, "late" only means that nobody has looked for a payment yet.
+  const unknown = stage === "late" && checkedAt === null
   const expire = `Expire order ${order.id}`
   return (
     <>
       <Band
-        title={stage === "late" ? `The buyer of order ${order.id} didn’t pay` : payment ? `Order ${order.id} is being paid` : `Someone reserved order ${order.id}`}
+        title={unknown ? `Looking for the payment for order ${order.id}` : stage === "late" ? `The buyer of order ${order.id} didn’t pay` : payment ? `Order ${order.id} is being paid` : `Someone reserved order ${order.id}`}
         steps={[["Reserved", "done"], [payment ? "Paid" : "Their payment", payment ? "done" : "now"], ["Confirm", payment ? "now" : "next"], ["Release", "next"]]}
       >
-        {stage === "late" ? (r.expirable ? `Their ${gnot(r.deposit_ugnot)} GNOT deposit is yours, and the order goes back on sale.` : "Their time is over. The deposit is yours a few hours from now, in case a payment made in time is still confirming.")
+        {unknown ? "Their time to pay is over. Checking Bitcoin for a payment made in time." : stage === "late" ? (r.expirable ? `Their ${gnot(r.deposit_ugnot)} GNOT deposit is yours, and the order goes back on sale.` : "Their time is over. The deposit is yours a few hours from now, in case a payment made in time is still confirming.")
           : payment ? `${num(r.sats)} sats are on their way to your address. The GNOT goes to the buyer once they’re confirmed.`
           : `They have about ${blocksToTime(r.blocks_left)} left to send ${num(r.sats)} sats to your address. If they don’t, you keep their deposit.`}
       </Band>
       <main>
         <section className="card pad stack" style={{ maxWidth: 620 }}>
           <dl className="facts"><dt>You sell</dt><dd>{gnot(order.ugnot)} GNOT</dd><dt>You receive</dt><dd>{num(r.sats)} sats</dd><dt>Paid to</dt><dd className="mono">{order.btc_address}</dd><dt>Their deposit</dt><dd>{gnot(r.deposit_ugnot)} GNOT</dd><dt>Payment</dt><dd>{checkedAt === null ? "Looking…" : payment ? (payment.height ? `In block ${num(payment.height)}` : "Seen, not in a block yet") : "Not seen yet"}</dd></dl>
-          {r.expirable && <Action busy={busy === expire} disabled={!!busy} onClick={() => call({ name: expire, func: "Expire", args: [order.id], done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action>}
+          {r.expirable && stage === "late" && !unknown && <Action busy={busy === expire} disabled={!!busy} onClick={() => call({ name: expire, func: "Expire", args: [order.id], done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action>}
         </section>
       </main>
     </>

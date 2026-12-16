@@ -5,7 +5,7 @@ import { findPaidTx, findPayment } from "@/lib/btc"
 import { CONFIG } from "@/lib/config"
 import { qevalJSON, qevalString, qevalUint } from "@/lib/gno"
 import { rememberPurchase } from "@/lib/purchases"
-import type { Invoice, Order, Payment, WallConfig, WallPost } from "@/lib/types"
+import type { Invoice, Order, Payment, RelayStatus, WallConfig, WallPost } from "@/lib/types"
 
 /**
  * Where a bitcoin payment stands, for an order, an invoice or a wall post alike. "ready" means it has
@@ -29,10 +29,20 @@ export function stageOf(payment: Payment | null, blocksLeft: number, need: numbe
   if (!payment.height) return "seen"
   return (payment.confirmations ?? 0) >= need ? "ready" : "confirming"
 }
-export function orderStage(order: Order, payment: Payment | null, need: number): Stage {
+/**
+ * Whether a payment can still release an order the swap already lets anyone end. That happens when the
+ * relay drops the block the reservation started at before the confirmations came. The swap then counts
+ * the window in heights, and the payment has to be in a block the relay still keeps.
+ */
+function stillCounts(order: Order, payment: Payment | null, relay: RelayStatus | null) {
   const r = order.reservation
-  // Past the grace a payment made in time would have been released long ago, so one still here came too late.
-  if (!r || r.expirable) return "late"
+  if (!r || !payment || !relay) return false
+  const height = payment.height ?? relay.tip + 1
+  return height - r.after <= r.window && height >= relay.lowest
+}
+export function orderStage(order: Order, payment: Payment | null, need: number, relay: RelayStatus | null): Stage {
+  const r = order.reservation
+  if (!r || (r.expirable && !stillCounts(order, payment, relay))) return "late"
   return stageOf(payment, r.blocks_left, need)
 }
 
@@ -56,7 +66,7 @@ export type Item = {
 type Activity = {
   /** Orders this account reserved and has not received yet; null until their payments were looked for. */
   buying: Swap[] | null
-  /** This account's orders whose buyer let the time run out: their deposit can be taken. */
+  /** This account's orders whose buyer didn't pay in time: their deposit can be taken. */
   unpaid: Order[]
   /** Gnomes, posts and invoices; null until read. */
   items: Item[] | null
@@ -115,6 +125,7 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
   const { account } = useWallet()
   const [buying, setBuying] = useState<Swap[] | null>(null)
   const [items, setItems] = useState<Item[] | null>(null)
+  const [unpaid, setUnpaid] = useState<Order[]>([])
   const [turn, setTurn] = useState(0)
   const network = relay?.network
   const need = config?.min_confirmations ?? 2
@@ -122,6 +133,7 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setBuying(null)
     setItems(null)
+    setUnpaid([])
   }, [account])
 
   useEffect(() => {
@@ -131,22 +143,25 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
     mine.forEach(rememberPurchase)
     const swaps = mine.map(async (order) => {
       const payment = await readOrderPayment(network, order)
-      return { order, payment, stage: orderStage(order, payment, need) }
+      return { order, payment, stage: orderStage(order, payment, need, relay) }
     })
+    // The swap calls a reservation over without knowing of a payment, so look for one before saying nobody paid.
+    const lapsed = orders.filter((o) => o.seller === account && o.reservation?.expirable).map(async (order) =>
+      orderStage(order, await readOrderPayment(network, order), need, relay) === "late" ? order : null)
+    Promise.all(lapsed).then((o) => live && setUnpaid(o.filter((x) => x !== null)), () => undefined)
     // When a site does not answer, what was read last stays.
     Promise.all(swaps).then((s) => live && setBuying(s), () => undefined)
     loadItems(account, network).then((i) => live && setItems(i), () => undefined)
     return () => {
       live = false
     }
-  }, [account, network, orders, need, updatedAt, turn])
+  }, [account, network, orders, need, relay, updatedAt, turn])
 
   const reload = useCallback(() => setTurn((n) => n + 1), [])
   const value = useMemo(() => {
-    const unpaid = account ? orders.filter((o) => o.seller === account && o.reservation?.expirable) : []
     const toPay = [...(buying ?? []), ...(items ?? []).filter((i) => i.kind !== "invoice")].filter((s) => s.stage === "pay")
     return { buying, unpaid, items, due: toPay.length + unpaid.length, reload }
-  }, [buying, items, orders, account, reload])
+  }, [buying, items, unpaid, reload])
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>
 }
 

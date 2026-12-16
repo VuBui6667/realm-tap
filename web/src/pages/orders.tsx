@@ -76,7 +76,7 @@ export function OrdersPage({ listed }: { listed: boolean }) {
       note: i.stage === "pay" ? `Waiting for someone to pay you ${num(i.sats)} sats` : progress(i.stage, "Waiting for its confirmation"), href: itemHref(i),
     })),
   ].filter((r) => on(r.kind))
-  const sale = on("selling") ? selling.filter((o) => o.status === "open" || (o.status === "reserved" && !o.reservation?.expirable)) : []
+  const sale = on("selling") ? selling.filter((o) => o.status === "open" || (o.status === "reserved" && !unpaid.some((u) => u.id === o.id))) : []
   const waiting = toPay.length + itemsToPay.length + toTake.length > 0
   const nothing = !buying.length && !items.length && !selling.length && !finished(orders, account, [], items).length
   const newest = fresh ? selling.filter((o) => o.status === "open").sort((a, b) => b.id - a.id)[0] : undefined
