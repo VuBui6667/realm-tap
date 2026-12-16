@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { Action, Ext, Lines, Pager, usePages } from "@/components/kit"
-import { WhichBitcoin } from "@/components/which-bitcoin"
+import { BackToTestnet } from "@/components/which-bitcoin"
 import { useActivity, type Item } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
 import { usePending } from "@/hooks/use-pending"
@@ -56,8 +56,8 @@ export function WallPage() {
   const pages = usePages(paid, 8)
   return (
     <main>
-      <WhichBitcoin page="wall" />
-      <div className="page-head"><div><h1>Bitcoin wall</h1><p className="quiet">Say something, pay from {num(config?.min_sats ?? 1000)} sats{real && " of real bitcoin"}, and it stays on Gno.land.</p></div></div>
+      <BackToTestnet page="wall" />
+      <div className="page-head"><div><h1>Bitcoin wall</h1><p className="quiet">Say something, pay from {num(config?.min_sats ?? 1000)} sats{real && " of BTC"}, and it stays on Gno.land.</p></div></div>
       {config && <Composer config={config} taken={new Set(posts.filter((p) => p.status === "pending").map((p) => p.sats))} />}
       {mine.map((p) => <Pending key={p.key} post={p} need={config?.confirmations ?? 1} />)}
       <h2 style={{ marginBottom: -10 }}>Newest posts</h2>
@@ -65,7 +65,7 @@ export function WallPage() {
         <ol className="wall">
           {pages.rows.map((p) => <li key={p.id}><p style={{ overflowWrap: "anywhere" }}>{p.message}</p><div className="between small"><Ext className="link" href={`${explorerFor(config?.network)}/tx/${p.paid_tx}`}><b>{num(p.sats)} sats</b></Ext><span className="quiet mono" title={p.author}>{shortAddress(p.author)}</span></div></li>)}
         </ol>
-      ) : config ? <p className="quiet">{real ? "Nothing here yet. Yours would be the first post paid for in real bitcoin." : `Nothing yet on ${CONFIG.place}. Yours would be the first.`}</p>
+      ) : config ? <p className="quiet">{real ? "Nothing here yet. Yours would be the first post paid for in BTC." : `Nothing yet on ${CONFIG.place}. Yours would be the first.`}</p>
         : failed ? <p className="quiet" role="alert">Gno.land isn’t answering this page. It tries again every 30 seconds.</p>
         : <Lines widths={["100%", "80%", "100%", "60%"]} label="Reading the wall" />}
       <Pager of={pages} unit="posts" label="Pages of posts" bare />

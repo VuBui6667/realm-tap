@@ -1,4 +1,4 @@
-import { BlocksIcon, BookOpenIcon, BotIcon, ChartLineIcon, ChevronDownIcon, CirclePlayIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MenuIcon, MessageSquareTextIcon, SparklesIcon, WalletIcon, WaypointsIcon } from "lucide-react"
+import { BitcoinIcon, BlocksIcon, BookOpenIcon, BotIcon, ChartLineIcon, ChevronDownIcon, CirclePlayIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MenuIcon, MessageSquareTextIcon, SparklesIcon, WalletIcon, WaypointsIcon } from "lucide-react"
 import { useState } from "react"
 import { useCopy } from "@/components/copy-button"
 import { useDismiss } from "@/components/kit"
@@ -100,46 +100,44 @@ function NetworkButton({ open, onClick }: { open: boolean; onClick: () => void }
   const relay = useRelay()
   const { real } = useRealms()
   return (
-    <button type="button" className="btn line sm" aria-label={`Network: ${real ? "Mainnet, real bitcoin" : CONFIG.networkLabel}`} aria-expanded={open} onClick={onClick}>
-      <span className={cn("dot", !relay ? "idle" : !relayFresh(relay.time) && "warm")} />{real ? "Real BTC" : CONFIG.networkLabel} <ChevronDownIcon />
+    <button type="button" className="btn line sm" aria-label={`Network: ${real ? "Mainnet, paying in BTC" : CONFIG.networkLabel}`} aria-expanded={open} onClick={onClick}>
+      <span className={cn("dot", !relay ? "idle" : !relayFresh(relay.time) && "warm")} />{real ? "BTC" : CONFIG.networkLabel} <ChevronDownIcon />
     </button>
   )
 }
 
-/** What a visitor can pick: which GNOT, and which bitcoin it is paid with. */
-type Choice = NetworkId | "bitcoin"
-const CHOICES: { id: Choice; label: string; note: string }[] = [
-  { id: "onyx", label: "Testnet", note: "Free to try. GNOT and bitcoin are both test coins." },
-  { id: "mainnet", label: "Mainnet, test bitcoin", note: "GNOT has value. You pay in free test bitcoin." },
-  { id: "bitcoin", label: "Mainnet, real bitcoin", note: "GNOT and bitcoin both have value." },
+/** The two networks. Both take testnet bitcoin, which is what a visitor starts with; BTC has its own line below them. */
+const CHOICES: { id: NetworkId; label: string; note: string }[] = [
+  { id: "mainnet", label: "Mainnet", note: "GNOT has value. You pay in testnet bitcoin, which is free." },
+  { id: "onyx", label: "Testnet", note: "Practice for free. Neither GNOT nor bitcoin has value here." },
 ]
 
 function NetworkMenu({ at, close }: { at: string; close: () => void }) {
   const relay = useRelay()
   const { real } = useRealms()
   const { state: bitcoin, swap } = useBitcoinOnMainnet()
-  const current: Choice = real ? "bitcoin" : CONFIG.network
-  const pick = (id: Choice) => {
+  const pick = (network: NetworkId, btc = false) => {
     close()
-    if (id === current) return
-    // Pages that take either bitcoin stay put; from any other, real bitcoin leads to the market once it is there.
+    if (btc === real && (btc || network === CONFIG.network)) return
+    // Pages that take either bitcoin stay put; from any other, BTC leads to the market once it is there.
     const page = at === "wall" ? "/wall" : at === "gnomes" || swap !== "open" ? "/gnomes" : "/"
-    const network = id === "bitcoin" ? "mainnet" : id
-    const path = id === "bitcoin" ? `/bitcoin${page}` : real ? page : undefined
+    const path = btc ? `/bitcoin${page}` : real ? page : undefined
     if (network !== CONFIG.network) switchNetwork(network, path)
     else if (path) go(path)
   }
   return (
     <div className="menu" role="group" aria-label="Network">
       <p className="quiet small">Network</p>
-      {CHOICES.map((n) => {
-        const shut = n.id === "bitcoin" && bitcoin !== "open"
-        return (
-          <button key={n.id} type="button" disabled={shut} aria-pressed={n.id === current} onClick={() => pick(n.id)}>
-            <span className="radio" /><span><b>{n.label}{shut && bitcoin === "closed" && <span className="tag">Not open yet</span>}{n.id === "mainnet" && <span className="tag warm">Closing soon</span>}</b><span className="quiet small">{n.note}{n.id === "bitcoin" && bitcoin === "open" && swap !== "open" && " Gnomes and the wall only."}</span></span>
-          </button>
-        )
-      })}
+      {CHOICES.map((n) => (
+        <button key={n.id} type="button" aria-pressed={!real && n.id === CONFIG.network} onClick={() => pick(n.id)}>
+          <span className="radio" /><span><b>{n.label}</b><span className="quiet small">{n.note}</span></span>
+        </button>
+      ))}
+      {bitcoin === "open" && (
+        <button type="button" className="menu-btc" aria-current={real || undefined} onClick={() => pick("mainnet", true)}>
+          <BitcoinIcon /><span><b>Pay with bitcoin (BTC){real && <span className="tag">You’re here</span>}</b><span className="quiet small">{swap === "open" ? "On mainnet, for GNOT, gnomes and the wall." : "On mainnet, for gnomes and the wall."}</span></span>
+        </button>
+      )}
       <a href="#/relay" onClick={close}>
         <BlocksIcon /><span><b>Relay status</b><span className="quiet small">{!relay ? "Not read yet" : relayFresh(relay.time) ? "In step with Bitcoin" : "Behind Bitcoin, payments are paused"}</span></span>
       </a>
@@ -170,7 +168,7 @@ export function DueStrip({ page }: { page: Route["page"] }) {
     <div className="due">
       <div>
         <span className="dot warm" />
-        <span><b>Order {next.order.id} is waiting for your {num(r.sats)} sats{next.realms.real && " of real bitcoin"}.</b> <span className="warn nowrap">About {blocksToTime(r.blocks_left)} left</span></span>
+        <span><b>Order {next.order.id} is waiting for your {num(r.sats)} sats{next.realms.real && " of BTC"}.</b> <span className="warn nowrap">About {blocksToTime(r.blocks_left)} left</span></span>
         <a className="btn sm" href={`#${next.realms.base}/order/${next.order.id}`}>Pay now</a>
       </div>
     </div>

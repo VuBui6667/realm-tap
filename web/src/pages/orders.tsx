@@ -26,9 +26,9 @@ const ICONS = { gnome: <SparklesIcon />, post: <MessageSquareTextIcon />, invoic
 const quote = (s: string) => `“${[...s].length > 56 ? `${[...s].slice(0, 54).join("")}…` : s}”`
 const itemName = (i: Item) => (i.kind === "gnome" ? (i.gnome ? `Sats Gnome ${i.gnome}` : "A new Sats Gnome") : i.kind === "post" ? quote(i.text) : i.text || `Invoice ${i.id}`)
 const itemHref = (i: Item) => `#${i.realms.base}/${i.kind === "post" ? "wall" : "pay"}/${i.id}`
-const itemSats = (i: Item) => `${num(i.sats)} sats${i.realms.real ? " of real bitcoin" : ""}`
+const itemSats = (i: Item) => `${num(i.sats)} sats${i.realms.real ? " of BTC" : ""}`
 /** The same for an order's price. */
-const priced = (sats: number, realms: Realms) => `${num(sats)} sats${realms.real ? " of real bitcoin" : ""}`
+const priced = (sats: number, realms: Realms) => `${num(sats)} sats${realms.real ? " of BTC" : ""}`
 const orderHref = (realms: Realms, id: number) => `#${realms.base}/order/${id}`
 /** Order numbers start over on each market, so a key needs both. */
 const orderKey = (realms: Realms, id: number) => `${realms.base}${id}`
@@ -107,7 +107,7 @@ export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
             <div key={i.key} className="item urgent"><span className="icon">{ICONS[i.kind]}</span><div><b className="large">{i.kind === "gnome" ? "A Sats Gnome" : `Your post ${quote(i.text)}`} for {itemSats(i)}</b><p className="warn">About {blocksToTime(i.blocksLeft)} left to pay</p></div><a className="btn" href={itemHref(i)}>Pay now</a></div>
           ))}
           {toTake.map(({ realms, order: o }) => {
-            const name = `Expire order ${o.id}${realms.real ? " for real bitcoin" : ""}`
+            const name = `Expire order ${o.id}${realms.real ? " for BTC" : ""}`
             return <div key={orderKey(realms, o.id)} className="item urgent"><span className="icon"><ClockIcon /></span><div><b className="large">The buyer of order {o.id} didn’t pay</b><p className="warn">Their {gnot(o.reservation!.deposit_ugnot)} GNOT deposit is yours, and the order goes back on sale</p></div><Action busy={busy === name} disabled={!!busy} onClick={() => call({ name, func: "Expire", args: [o.id], pkg: realms.swap, done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action></div>
           })}
         </Group>
@@ -116,7 +116,7 @@ export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
       {sale.length > 0 ? (
         <Group title="For sale">
           {sale.map(({ realms, order: o }) => {
-            const name = `Cancel order ${o.id}${realms.real ? " for real bitcoin" : ""}`
+            const name = `Cancel order ${o.id}${realms.real ? " for BTC" : ""}`
             return (
               <div key={orderKey(realms, o.id)} className="item"><span className="icon"><ArrowLeftRightIcon /></span><div><b>{gnot(o.ugnot)} GNOT for {priced(o.price_sats, realms)}</b><p className="quiet"><a href={orderHref(realms, o.id)}>Order {o.id}</a>, {o.reservation ? (o.reservation.blocks_left > 0 ? `reserved. The buyer has about ${blocksToTime(o.reservation.blocks_left)} left to pay` : "reserved. The time to pay is over") : "nobody has reserved it yet"}</p></div>{!o.reservation && <Action className="line sm act" busy={busy === name} disabled={!!busy} onClick={() => call({ name, func: "CancelOrder", args: [o.id], pkg: realms.swap, done: `Order ${o.id} is cancelled. Your GNOT is back.` })}>Cancel</Action>}</div>
             )

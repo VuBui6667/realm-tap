@@ -20,7 +20,7 @@ export function RelayPage() {
     <main>
       {real && (
         <div className="tabs-line">
-          <Tabs label="Which Bitcoin" value={network} onChange={setNetwork} options={[{ value: "testnet4", label: paying ? "Test bitcoin" : "Testnet4, used for payments" }, { value: "mainnet", label: paying ? "Real bitcoin" : "Real Bitcoin" }]} />
+          <Tabs label="Which Bitcoin" value={network} onChange={setNetwork} options={[{ value: "testnet4", label: paying ? "Testnet bitcoin" : "Testnet4, used for payments" }, { value: "mainnet", label: paying ? "Bitcoin (BTC)" : "Bitcoin’s main network" }]} />
         </div>
       )}
       {network === "mainnet" && real ? <MainnetRelay pkg={real} paying={!!paying} /> : <PaymentRelay />}
@@ -105,10 +105,10 @@ function MainnetRelay({ pkg, paying }: { pkg: string; paying: boolean }) {
       <Verdict
         ok={ok}
         badge={behind === null ? "Can’t compare with Bitcoin" : ok ? "In step with Bitcoin" : `${num(behind)} blocks behind`}
-        title={paying ? (ok ? "Real bitcoin can be checked right now" : "Real bitcoin can’t be checked right now") : "Real Bitcoin, checked the same way"}
+        title={paying ? (ok ? "BTC payments can be checked right now" : "BTC payments can’t be checked right now") : "Bitcoin’s main network, checked the same way"}
         figures={[["Newest block here", num(status.tip)], ["Bitcoin is at", tip === null ? "Unknown" : num(tip)]]}
       >
-        {paying ? "Everything paid for in real bitcoin is proven against these blocks. When they fall more than 3 hours behind, new payments are paused."
+        {paying ? "Everything paid for in BTC is proven against these blocks. When they fall more than 3 hours behind, new payments are paused."
           : "Nothing is paid with this one yet. It shows that the same checks work on Bitcoin’s main network. Payments here use testnet4."}
       </Verdict>
       <div className="two">

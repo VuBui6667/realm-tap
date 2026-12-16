@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { FreeGnomeButton } from "@/components/free-gnome-button"
 import { GnomeImage, LiveGnome, useTraits } from "@/components/gnome-image"
 import { Action, Ext, Lines, Pager, usePages } from "@/components/kit"
-import { WhichBitcoin } from "@/components/which-bitcoin"
+import { BackToTestnet } from "@/components/which-bitcoin"
 import { gnomeBuyer, useActivity } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
 import { usePending } from "@/hooks/use-pending"
@@ -114,7 +114,7 @@ export function GnomesPage() {
 
   return (
     <main>
-      <WhichBitcoin page="gnomes" />
+      <BackToTestnet page="gnomes" />
       <div className="gnome-page">
         <div className="stack">
           <LiveGnome traits={traits} className="picture gnome-art" />
@@ -132,7 +132,7 @@ export function GnomesPage() {
           <section className="card ways" aria-label="Get a gnome">
             <div className={cn(off && "last")}>
               <h2>Pay for your own</h2>
-              <p className="quiet">{num(config?.price_sats ?? 3000)} sats {real ? "of real bitcoin, plus your wallet’s network fee" : "from any testnet4 wallet"}. It’s minted to your Adena account.</p>
+              <p className="quiet">{num(config?.price_sats ?? 3000)} sats {real ? "of BTC, plus your wallet’s network fee" : "from any testnet4 wallet"}. It’s minted to your Adena account.</p>
               {waiting ? <a className="btn" href={`#${base}/pay/${waiting.id}`}>Pay for your gnome</a>
                 : soldOut ? <button type="button" className="btn" disabled>All are taken</button>
                 : <Action className={cn(off && !real && "line")} busy={minting || connecting} disabled={!!busy || !config || paused} onClick={mint}>{minting && busy ? "Waiting for Adena" : off ? "Connect wallet to mint" : "Mint a gnome"}</Action>}
@@ -142,7 +142,7 @@ export function GnomesPage() {
               <div>
                 <h2>Try it for free first</h2>
                 <p className="quiet">The test collection works the same way, and its bitcoin costs nothing.</p>
-                <a className="btn line" href="#/gnomes">See the test gnomes</a>
+                <a className="btn line" href="#/gnomes">Use testnet bitcoin</a>
               </div>
             ) : <div>
               <h2>Let us pay for one</h2>
@@ -156,7 +156,7 @@ export function GnomesPage() {
               <div className="gallery">
                 {pages.rows.map((g) => <button key={g.id} type="button" aria-pressed={g.id === focus?.id} onClick={() => setPicked(g.id)}><GnomeImage id={g.id} paidTx={g.paid_tx} /><span>Gnome {g.id}</span></button>)}
               </div>
-            ) : config ? <p className="quiet">{real ? "None yet. Yours would be the first one paid for in real bitcoin." : `None yet on ${CONFIG.place}. Yours would be the first.`}</p>
+            ) : config ? <p className="quiet">{real ? "None yet. Yours would be the first one paid for in BTC." : `None yet on ${CONFIG.place}. Yours would be the first.`}</p>
               : failed ? <p className="quiet" role="alert">Gno.land isn’t answering this page. It tries again every 30 seconds.</p>
               : <Lines widths={["100%", "100%", "60%"]} label="Reading the gnomes" />}
             <Pager of={pages} unit="gnomes" label="Pages of gnomes" bare />

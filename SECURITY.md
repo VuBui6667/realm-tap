@@ -40,8 +40,8 @@ chain has the claimed work.
   serialization, 64-byte transactions are refused (CVE-2017-12842);
 - the Merkle proof links that txid to the stored block's Merkle root; duplicated-sibling tricks
   are refused (CVE-2012-2459);
-- the block is on the relay's best chain with enough confirmations: 2 blocks for real bitcoin, where
-  orders are capped low (see "Real bitcoin is capped"); on testnet4, 2 blocks' worth of **work** at
+- the block is on the relay's best chain with enough confirmations: 2 blocks for BTC, where
+  orders are capped low (see "BTC is capped"); on testnet4, 2 blocks' worth of **work** at
   the period's difficulty (see below);
 - the block is after the reservation started and no later than its deadline;
 - outputs to the seller's script sum to exactly the reserved amount (price + n sats for the
@@ -104,20 +104,20 @@ block followed only by min-difficulty blocks has 0.
     sellers can still call `Expire`.
   - *The fix* is in the source and waits for new realm versions (the ones deployed can't change): a
     window whose first block was pruned now counts heights instead of reading as over, and the relay
-    config for real bitcoin (`mainnet-gnoland`) keeps 72 blocks, more than the longest window plus its
+    config for BTC (`mainnet-gnoland`) keeps 72 blocks, more than the longest window plus its
     grace (66), so a payment stays provable for as long as it may still be submitted.
     `scripts/test_real_bitcoin.sh` checks both on real headers.
   - *A difficulty retarget inside a window* measures the work before and after it in different
     units, which moves the window's end by up to the difficulty ratio. A valid payment submitted
     much later could read as late; prompt submission keeps this well inside the window.
-- **Real bitcoin is capped.** btcpay and btcwall accept one confirmation, and one
+- **BTC is capped.** btcpay and btcwall accept one confirmation, and one
   forged block could pay every open invoice at once. Forging one costs a miner the reward of a real
   block, about 3 BTC. When their relay follows Bitcoin mainnet they therefore refuse invoices and
   posts above 10,000 sats. The cap is per invoice, not in total: a realm that sells something worth
   more should ask for up to 6 confirmations and limit how many invoices it keeps open.
   The market takes 2 confirmations, and at most 10,000 sats and 100 GNOT per order and 5,000 GNOT in
   all orders together, which is the most a bug in it could lose.
-- **The market for real bitcoin: what a buyer risks.** A payment can't be undone. One that is late,
+- **The market for BTC: what a buyer risks.** A payment can't be undone. One that is late,
   or of another amount, goes to the seller and releases nothing.
   - *A long relay outage.* A reservation lasts 50 to 68 Bitcoin blocks (about 8 to 11 hours) and the relay
     keeps 72, so a payment stays provable for as long as it may be claimed. But both are counted at the
@@ -128,7 +128,7 @@ block followed only by min-difficulty blocks has 0.
   - *The total cap can be filled.* Somebody with 5,000 GNOT can lock it in orders of their own, and no
     new order fits until they take them back. Existing orders, payments and cancellations go on.
   - Sellers' addresses are stored in lower case and must be ones any wallet can pay (segwit v0 or
-    taproot). In btcswap/v6, which takes test coins, an address typed in capitals was kept as typed and
+    taproot). In btcswap/v6, which takes testnet bitcoin, an address typed in capitals was kept as typed and
     the bot and the web app didn't recognize payments to it; they do now.
 - **A lagging relay and btcpay or the wall.** The versions on chain today open invoices and posts
   whatever the relay's lag, so a window can start in Bitcoin's past. The source now does what

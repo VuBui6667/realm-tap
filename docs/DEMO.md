@@ -1,6 +1,6 @@
 # Demo video script (about 3½ minutes)
 
-Goal: show real Bitcoin (testnet4) payments acting on Gno.land with nothing trusted in between,
+Goal: show testnet bitcoin (testnet4) payments acting on Gno.land with nothing trusted in between,
 then show how another builder plugs in. Three payments: a wall post, a GNOT-for-bitcoin swap, and
 a name bought through btcpay. Record at 1080p; time-lapse the waits.
 
@@ -31,7 +31,7 @@ a name bought through btcpay. Record at 1080p; time-lapse the waits.
 | Time | Screen | Say |
 |---|---|---|
 | 0:00 | gnoweb: the `realmtap/v6` front page | "Realm Tap taps other chains from Gno realms. It's a Bitcoin light client written in Gno: realms check Bitcoin's proof-of-work themselves. No bridge, no custodian, no oracle." |
-| 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows real Bitcoin mainnet. Every header is checked in the realm: it links to its parent, carries the difficulty Bitcoin requires, meets it, and the heaviest chain wins." |
+| 0:15 | gnoweb: mainnet relay `btcrelay/v2` | "This relay follows Bitcoin mainnet. Every header is checked in the realm: it links to its parent, carries the difficulty Bitcoin requires, meets it, and the heaviest chain wins." |
 | 0:30 | gnoweb: `testnet4/btcwall/v4`, fill the form (message, 1,337 sats), sign with Adena | "Any realm can take bitcoin. This wall publishes a message once it's paid. I post from gnoweb and ask to pay 1,337 sats." |
 | 0:45 | Web app › Wall, your post's card: "About 12 blocks left · use at least 1 sat/vB"; pay from the wallet | "Any Bitcoin wallet. The exact amount ties the payment to my post. The window is counted in proof-of-work, so the free blocks anyone can mine on testnet don't run it out." |
 | 1:00 | Time-lapse to "Confirmed", Actions log `published wall post #…`, the message on the wall | "Gno waits for the payment to be in a block the relay verified. Anyone can submit the proof; the bot did, and the realm parsed the Bitcoin transaction itself." |

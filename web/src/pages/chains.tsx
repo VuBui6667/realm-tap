@@ -40,7 +40,7 @@ const CHAINS: Chain[] = [
 /** Asked of mainnet, as the market for real bitcoin opens after the rest. */
 function WhereRealBitcoin() {
   const { swap } = useBitcoinOnMainnet()
-  return <p className="quiet">{swap === "open" ? "On mainnet, all three take real bitcoin as well as free test coins." : "The market takes free test coins for now. On mainnet, gnomes and the wall take real bitcoin too."}</p>
+  return <p className="quiet">{swap === "open" ? "On mainnet, all three take BTC as well as free testnet bitcoin." : "The market takes free testnet bitcoin for now. On mainnet, gnomes and the wall take BTC too."}</p>
 }
 
 /** Read from the relay itself, so the page never claims more than what is on chain. */
