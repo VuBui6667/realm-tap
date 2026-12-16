@@ -33,7 +33,7 @@ const priced = (sats: number, realms: Realms) => `${num(sats)} sats${realms.real
 const orderHref = (realms: Realms, id: number) => `#${realms.base}/order/${id}`
 /** Order numbers start over on each market, so a key needs both. */
 const orderKey = (realms: Realms, id: number) => `${realms.base}${id}`
-const progress = (stage: Stage, confirmations: string) => (stage === "seen" ? "Paid. Waiting for a Bitcoin block" : stage === "ready" ? "Confirmed. Our bot finishes it within minutes" : `Paid. ${confirmations}`)
+const progress = (stage: Stage, confirmations: string) => (stage === "seen" ? "Paid. Waiting for a Bitcoin block" : stage === "ready" ? "Confirmed. Our bot finishes it soon" : `Paid. ${confirmations}`)
 
 export function OrdersPage({ listed }: { listed: "test" | "real" | null }) {
   const link = usePageLink()

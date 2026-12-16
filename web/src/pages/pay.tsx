@@ -111,7 +111,7 @@ export function PayPage({ id }: { id: number }) {
   }
 
   const self = stage === "ready" && (
-    <div className="between" style={{ flexWrap: "wrap" }}><p className="quiet" style={{ maxWidth: 560 }}>Confirmed. Our bot finishes it within about 10 minutes. Don’t want to wait? Any Adena account can, for a little gas.</p><Action className="line" busy={finishing} disabled={!!busy} onClick={finish}>Finish it now</Action></div>
+    <div className="between" style={{ flexWrap: "wrap" }}><p className="quiet" style={{ maxWidth: 560 }}>Confirmed. Our bot finishes it within about {real ? "half an hour" : "10 minutes"}. Don’t want to wait? Any Adena account can, for a little gas.</p><Action className="line" busy={finishing} disabled={!!busy} onClick={finish}>Finish it now</Action></div>
   )
   if (forGnome) {
     const txid = invoice.paid_tx || payment?.txid || null

@@ -32,7 +32,7 @@ export function GnomeProgress({ sats, by, txid, height, relayed, paid, trouble, 
     { done: true, title: ["Ordered on Gno.land", ""], note: `For ${num(sats)} sats.` },
     { done: !!txid, title: [`Paid in bitcoin, by ${by}`, by === "us" ? "We’re paying in bitcoin" : "Waiting for your payment"], note: txid ? <>Transaction <Ext className="mono" href={`${explorerFor(network)}/tx/${txid}`}>{short(txid, 6)}</Ext></> : trouble ? `Trying again. ${trouble}` : "This takes a few seconds." },
     { done: !!height, title: [`In Bitcoin block ${num(height ?? 0)}`, "Waiting for miners"], note: height ? null : "They put it in the next block, or the one after." },
-    { done: paid, title: ["Gno.land checked the block and the payment", "Gno.land is checking it"], note: paid ? null : relayed ? (real ? "It has the block. Our bot sends the proof within about 10 minutes." : "It has the block. The payment needs 1 confirmation, and easy blocks hardly count.") : "The block reaches Gno.land within about 10 minutes." },
+    { done: paid, title: ["Gno.land checked the block and the payment", "Gno.land is checking it"], note: paid ? null : relayed ? (real ? "It has the block. Our bot sends the proof within about half an hour." : "It has the block. The payment needs 1 confirmation, and easy blocks hardly count.") : `The block reaches Gno.land within about ${real ? "half an hour" : "10 minutes"}.` },
     { done: !!minted, title: ["Gnome minted", "Minting your gnome"], note: minted ? null : "Our bot does this every few minutes." },
     ...(to ? [{ done: false, title: ["", `Sending it to ${shortAddress(to)}`] as [string, string], note: "Our bot does this every few minutes." }] : []),
   ]
