@@ -1,4 +1,4 @@
-import { BlocksIcon, BookOpenIcon, BotIcon, ChartLineIcon, ChevronDownIcon, CirclePlayIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MenuIcon, MessageSquareTextIcon, SparklesIcon, WalletIcon } from "lucide-react"
+import { BlocksIcon, BookOpenIcon, BotIcon, ChartLineIcon, ChevronDownIcon, CirclePlayIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MenuIcon, MessageSquareTextIcon, SparklesIcon, WalletIcon, WaypointsIcon } from "lucide-react"
 import { useState } from "react"
 import { useCopy } from "@/components/copy-button"
 import { useDismiss } from "@/components/kit"
@@ -19,6 +19,7 @@ const NAV = [
   { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },
   { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
+  { page: "chains", href: "#/chains", label: "Chains", icon: WaypointsIcon },
   { page: "how", href: "#/how", label: "Learn", icon: BookOpenIcon },
   { page: "build", href: "#/build", label: "Build", icon: CodeIcon },
 ] as const
@@ -28,6 +29,7 @@ const MORE = [
   { page: "replay", href: "#/try", label: "Try it, no wallet", note: "Watch a real payment get proven", icon: CirclePlayIcon },
   { page: "desk", href: "#/desk", label: "Agent desk", note: "The program that keeps GNOT for sale", icon: BotIcon },
   { page: "relay", href: "#/relay", label: "Relay", note: "Can payments be checked right now?", icon: BlocksIcon },
+  { page: "chains", href: "#/chains", label: "Chains", note: "Bitcoin today, and what comes next", icon: WaypointsIcon },
   { page: "how", href: "#/how", label: "Learn", note: "What you need, and what you trust", icon: BookOpenIcon },
   { page: "build", href: "#/build", label: "Build", note: "Take bitcoin in your own app", icon: CodeIcon },
 ] as const

@@ -57,7 +57,7 @@ jobs:
         working-directory: gno
         run: |
           GNOROOT=~/gno-src ~/gno-src/bin/gno test \
-            ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap \
+            ./p/btcspv ./p/bchspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap \
             ./r/btcpay ./r/btcnames ./r/btcgnomes
 
       - name: Real-bitcoin deployment on real headers

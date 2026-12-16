@@ -16,6 +16,7 @@ const TITLES: Record<Route["page"], string> = {
   orders: "My orders",
   desk: "Agent desk",
   relay: "Relay",
+  chains: "More chains",
   how: "Before you pay",
   wall: "Bitcoin wall",
   wallpost: "Pay to post",

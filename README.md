@@ -10,6 +10,17 @@ realm can take bitcoin and release GNOT the moment a payment is proven, with no 
 oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4**
 (plus a relay on Onyx that follows Bitcoin mainnet); settling real bitcoin is planned for Q1 2027.
 
+**Bitcoin is the first chain, not the only one.** The same idea, a realm that checks the other chain
+itself, is meant for more:
+
+| Chain | Status | What it takes |
+|---|---|---|
+| Bitcoin | **Live**, paid in testnet4 coins | Real bitcoin is the next step |
+| Bitcoin Cash | **Next** | Its difficulty rule is written in Gno and gives the right answer on 280 real blocks; a real payment is proven with the same code as bitcoin ([`gno/p/bchspv`](gno/p/bchspv)). The relay is still to be built |
+| Cosmos chains | Planned | IBC on Gno.land |
+| Ethereum, with USDC and USDT | Planned | BLS12-381 signatures in Gno |
+| Solana, BNB Chain | Exploring | An affordable way to check validator votes |
+
 <p align="center">
   <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="The Sats Gnomes page of the Realm Tap web app: gnome 6 in 3D, its look drawn from the Bitcoin transaction that paid for it, next to the six minted so far" width="100%"></a>
 </p>
@@ -212,7 +223,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 69 tests (about 20 s);
+`gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 74 tests (about 20 s);
 `scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `scripts/test_real_bitcoin.sh` — the deployment for real bitcoin: a real
@@ -235,6 +246,7 @@ profile and the three storage layouts that got here are in
 
 ```
 gno/p/btcspv/            light-client package (+ tests on real data)
+gno/p/bchspv/            Bitcoin Cash difficulty rule, groundwork for its relay (+ tests on real data)
 gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/testnet4.gno.txt
 gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
@@ -260,7 +272,7 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
 ```
 
 Mutation testing: `GNOROOT=../gno scripts/mutants.sh` applies each mutant to a temporary copy,
@@ -387,10 +399,14 @@ btcnames, the SDK, the MCP server and the web app.
 - The swap for any GRC-20 token, not only GNOT, with partial fills and a price history on gnoweb.
 
 **Next taps: more chains.** Bitcoin is the first tap, not the last.
-- Bitcoin Cash: the same 80-byte headers and SHA-256 proof-of-work, so `btcspv` carries over with
-  its own difficulty rule (ASERT).
+- Bitcoin Cash: the same 80-byte headers and SHA-256 proof-of-work, so `btcspv` carries over. Its own
+  difficulty rule (ASERT) is in [`gno/p/bchspv`](gno/p/bchspv), tested on real blocks. Next: a relay
+  that uses it, then btcpay.
 - Cosmos chains through IBC, as Gno.land adds it.
-- Ethereum, once Gno can check BLS12-381 signatures for a sync-committee light client.
+- Ethereum, once Gno can check BLS12-381 signatures for a sync-committee light client. ERC-20 coins
+  such as USDC and USDT come with it.
+- Solana and BNB Chain are being explored: their blocks are agreed by validator votes, which have to
+  be checked on Gno.land at a cost that makes sense.
 - One interface for every tap, so a realm asks "was this invoice paid?" the same way whichever
   chain paid it.
 

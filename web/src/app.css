@@ -1783,16 +1783,32 @@ tr.on .tag {
   color: var(--fg-soft);
 }
 
-@media (max-width: 1230px) {
+@media (max-width: 1350px) {
   .app .nav svg {
     display: none;
   }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1050px) {
   .app .my-orders svg,
   .app .wallet svg {
     display: none;
+  }
+}
+
+@media (max-width: 1150px) {
+  .app .try {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .app .nav {
+    gap: 0;
+  }
+  .app .header .nav a {
+    padding: 0 5px;
+    font-size: 13px;
   }
 }
 
@@ -1802,9 +1818,6 @@ tr.on .tag {
   }
   .app .nav a {
     padding: 0 8px;
-  }
-  .app .try {
-    display: none;
   }
   .app .market {
     grid-template-columns: minmax(0, 1fr) 320px;
@@ -2564,5 +2577,51 @@ tr.on .tag {
   /* The button sits above the code here, so the lines can use the full width. */
   .app .code pre {
     padding-right: 18px;
+  }
+}
+.app .chains {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app .chains li {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) 130px;
+  gap: 8px 32px;
+  align-items: start;
+  padding: 20px 24px;
+}
+.app .chains li+li {
+  border-top: 1px solid var(--border);
+}
+.app .chains p {
+  max-width: 600px;
+}
+.app .chain-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.app .chain-action {
+  justify-self: end;
+}
+.app .faq.same {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .app .chains li,
+  .app .faq.same {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .chains li {
+    padding: 18px 16px;
+    gap: 10px;
+  }
+  .app .chain-action {
+    justify-self: start;
+  }
+  .app .chain-action:empty {
+    display: none;
   }
 }

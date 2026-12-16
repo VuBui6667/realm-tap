@@ -7,6 +7,7 @@ export type Route =
   | { page: "orders"; listed: boolean }
   | { page: "desk" }
   | { page: "relay" }
+  | { page: "chains" }
   | { page: "how"; section?: string }
   | { page: "wall"; real?: boolean }
   | { page: "wallpost"; id: number; real?: boolean }
@@ -33,6 +34,7 @@ export function parseRoute(hash: string): Route {
   if (head === "orders") return { page: "orders", listed: arg === "listed" }
   if (head === "desk") return { page: "desk" }
   if (head === "relay") return { page: "relay" }
+  if (head === "chains") return { page: "chains" }
   if (head === "wall" && arg && /^\d+$/.test(arg)) return { page: "wallpost", id: Number(arg) }
   if (head === "wall") return { page: "wall" }
   if (head === "how") return { page: "how", section: arg }

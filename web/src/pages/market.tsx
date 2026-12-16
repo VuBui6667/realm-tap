@@ -66,7 +66,7 @@ export function MarketPage() {
   return (
     <main>
       <div className="page-head head-side">
-        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">You pay in testnet4 bitcoin, which is free. Gno.land checks the payment and releases the GNOT.</p></div>
+        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">You pay in testnet4 bitcoin, which is free. Gno.land checks the payment and releases the GNOT. <a href="#/chains">More chains are planned.</a></p></div>
         {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href="#/sell">Sell GNOT</a></div>}
       </div>
       {!account && !restoring && (
