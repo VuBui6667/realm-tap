@@ -107,7 +107,9 @@ All eight packages are live there: Gno.land's package approvers (GPAS) enabled t
 
 Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,312 and keeps a
 24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
-0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. Bitcoin
+0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. With so short
+a window, **a reservation there can end after about 8 hours even if it was paid**, when the
+confirmations are slow ([details](SECURITY.md#known-limits)). Bitcoin
 testnet4 coins have no value, so never sell mainnet GNOT on this swap for more than a test. The
 web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
 Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
@@ -189,7 +191,7 @@ sequenceDiagram
   the realm publishes it once the relay has the payment confirmed. Each waiting post holds its own
   amount, so one payment can only publish one post. Payments go to the address in `PayTo`.
 
-Security model, trust assumptions and known limits: [SECURITY.md](SECURITY.md). An independent
+Security model, trust assumptions and known limits: [SECURITY.md](SECURITY.md). An internal
 review found one critical issue (cheap testnet4 confirmations, now counted by work) and eight
 lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERING_LOG.md).
 
