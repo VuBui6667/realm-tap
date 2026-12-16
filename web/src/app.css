@@ -1486,8 +1486,8 @@ tr.on .tag {
   gap: 2px;
 }
 .app .nav a {
-  padding: 0 9px;
-  gap: 6px;
+  padding: 0 7px;
+  gap: 5px;
 }
 .app .nav svg {
   width: 15px;
@@ -1786,6 +1786,9 @@ tr.on .tag {
 @media (max-width: 1350px) {
   .app .nav svg {
     display: none;
+  }
+  .app .nav a {
+    padding: 0 9px;
   }
 }
 
