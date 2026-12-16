@@ -1,9 +1,9 @@
 import { CONFIG } from "@/lib/config"
 
 /** One read-only query to the Gno.land node; returns the reply as text. */
-async function query(path: string, data: string): Promise<string> {
+async function query(path: string, data: string, rpc = CONFIG.rpc): Promise<string> {
   const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: btoa(data) } }
-  const response = await fetch(CONFIG.rpc, {
+  const response = await fetch(rpc, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -16,10 +16,16 @@ async function query(path: string, data: string): Promise<string> {
 }
 
 // vm/qeval runs a read-only expression in a realm and returns the printed result.
-const qevalText = (pkg: string, expr: string) => query("vm/qeval", `${pkg}.${expr}`)
+const qevalText = (pkg: string, expr: string, rpc?: string) => query("vm/qeval", `${pkg}.${expr}`, rpc)
 
 /** For the chain's own modules, which answer in JSON, such as auth/accounts/<address>/sessions. */
 export const queryJSON = async <T>(path: string) => JSON.parse(await query(path, "")) as T
+
+/** The GNOT an account holds, in ugnot. */
+export async function balanceOf(address: string): Promise<number> {
+  const coins = JSON.parse(await query(`bank/balances/${address}`, "")) as string
+  return Number(coins.match(/(?:^|,)(\d+)ugnot(?:,|$)/)?.[1] ?? 0)
+}
 
 /** For realm functions that return a plain string: ("..." string) */
 export async function qevalString(pkg: string, expr: string): Promise<string> {
@@ -30,9 +36,9 @@ export async function qevalString(pkg: string, expr: string): Promise<string> {
   return JSON.parse(`"${match[1]}"`) as string
 }
 
-/** For realm functions that return a JSON string: ("{...}" string) */
-export async function qevalJSON<T>(pkg: string, expr: string): Promise<T> {
-  const text = await qevalText(pkg, expr)
+/** For realm functions that return a JSON string: ("{...}" string). `rpc` reads another Gno.land network. */
+export async function qevalJSON<T>(pkg: string, expr: string, rpc?: string): Promise<T> {
+  const text = await qevalText(pkg, expr, rpc)
   const match = text.match(/^\("([\s\S]*)" string\)\s*$/)
   if (!match) throw new Error(`unexpected reply to ${expr}`)
   return JSON.parse(JSON.parse(`"${match[1]}"`)) as T

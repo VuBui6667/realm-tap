@@ -1,156 +1,180 @@
-import { BookOpenIcon, BlocksIcon, BotIcon, ChevronDownIcon, ChartLineIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MessageSquareTextIcon, PlayCircleIcon, SparklesIcon } from "lucide-react"
-import { copy } from "@/components/copy-button"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { ButtonLink } from "@/components/ui/button-link"
-import { Dot } from "@/components/status-badge"
-import { Skeleton } from "@/components/ui/skeleton"
+import { BlocksIcon, BookOpenIcon, BotIcon, ChartLineIcon, ChevronDownIcon, CirclePlayIcon, CodeIcon, CopyIcon, ListIcon, LogOutIcon, MenuIcon, MessageSquareTextIcon, SparklesIcon, WalletIcon } from "lucide-react"
+import { useState } from "react"
+import { useCopy } from "@/components/copy-button"
+import { useDismiss } from "@/components/kit"
 import { Mark } from "@/components/mark"
+import { useActivity } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
-import { go, type Route } from "@/hooks/use-route"
+import type { Route } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
-import { CONFIG, NETWORKS, networkLabel, switchNetwork, type NetworkId } from "@/lib/config"
-import { shortAddress } from "@/lib/format"
+import { CONFIG, switchNetwork, type NetworkId } from "@/lib/config"
+import { blocksToTime, num, shortAddress } from "@/lib/format"
+import { relayFresh } from "@/lib/relay"
 import { cn } from "@/lib/utils"
 
 const NAV = [
-  { page: "market", href: "#/market", label: "Market", icon: ChartLineIcon },
+  { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
   { page: "desk", href: "#/desk", label: "Agent desk", icon: BotIcon },
-  { page: "orders", href: "#/orders", label: "Activity", icon: ListIcon },
-  { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "gnomes", href: "#/gnomes", label: "Gnomes", icon: SparklesIcon },
+  { page: "wall", href: "#/wall", label: "Wall", icon: MessageSquareTextIcon },
   { page: "relay", href: "#/relay", label: "Relay", icon: BlocksIcon },
   { page: "how", href: "#/how", label: "Learn", icon: BookOpenIcon },
   { page: "build", href: "#/build", label: "Build", icon: CodeIcon },
 ] as const
 
-/** Seven tabs are all a phone has room for: there the agent desk is reached from the market, whose book it stocks. */
-const TABS = NAV.filter((item) => item.page !== "desk")
+/** The pages a phone reaches through More. */
+const MORE = [
+  { page: "replay", href: "#/try", label: "Try it, no wallet", note: "Watch a real payment get proven", icon: CirclePlayIcon },
+  { page: "desk", href: "#/desk", label: "Agent desk", note: "The program that keeps GNOT for sale", icon: BotIcon },
+  { page: "relay", href: "#/relay", label: "Relay", note: "Can payments be checked right now?", icon: BlocksIcon },
+  { page: "how", href: "#/how", label: "Learn", note: "What you need, and what you trust", icon: BookOpenIcon },
+  { page: "build", href: "#/build", label: "Build", note: "Take bitcoin in your own app", icon: CodeIcon },
+] as const
 
-/** Current page for navigation; an order page belongs to My orders. */
-const section = (route: Route) => (route.page === "order" ? "orders" : route.page)
-
-/** The relay is healthy when its newest header is under three hours old (the swap refuses reservations beyond that). */
-export function relayFresh(time?: number) {
-  return time !== undefined && Date.now() / 1000 - time < 3 * 3600
+/** The navigation entry a page belongs to. */
+function section(page: Route["page"]) {
+  if (page === "sell") return "market"
+  if (page === "order") return "orders"
+  if (page === "sponsored" || page === "pay") return "gnomes"
+  if (page === "wallpost") return "wall"
+  return page
 }
+const here = (on: boolean) => (on ? ("page" as const) : undefined)
 
-export function AppHeader({ route }: { route: Route }) {
-  const { relay } = useChain()
-  const { account, restoring, connecting, connect, disconnect } = useWallet()
-  const fresh = relayFresh(relay?.time)
+export const Logo = () => <a className="logo" href="#/"><Mark />Realm Tap</a>
+
+export function AppHeader({ page }: { page: Route["page"] }) {
+  const { account, restoring, connecting, connect } = useWallet()
+  const { due } = useActivity()
+  const [menu, setMenu] = useState<"network" | "wallet" | null>(null)
+  const close = () => setMenu(null)
+  useDismiss(menu !== null, close)
+  const at = section(page)
+
   return (
-    <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 xl:gap-6 sm:px-6">
-        <a href="#/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <Mark />
-          <span className="text-[15px] font-semibold tracking-tight">Realm Tap</span>
-        </a>
-        <nav aria-label="Main" className="hidden gap-1 lg:flex">
-          {NAV.map((item) => {
-            const current = section(route) === item.page
-            return (
-              <ButtonLink
-                key={item.page}
-                href={item.href}
-                size="sm"
-                variant={current ? "secondary" : "ghost"}
-                aria-current={current ? "page" : undefined}
-                className={cn(!current && "text-muted-foreground")}
-              >
-                {item.label}
-              </ButtonLink>
-            )
-          })}
+    <header className="header">
+      <div className="header-in">
+        <Logo />
+        <nav className="nav" aria-label="Main">
+          {NAV.map(({ page, href, label, icon: Icon }) => <a key={page} href={href} aria-current={here(at === page)}><Icon />{label}</a>)}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <ButtonLink href="#/replay" variant={route.page === "replay" ? "secondary" : "ghost"} size="sm" className="hidden md:inline-flex lg:hidden xl:inline-flex" aria-current={route.page === "replay" ? "page" : undefined}>
-            <PlayCircleIcon />Try it, no wallet
-          </ButtonLink>
-          <NetworkSwitch relayNetwork={relay?.network} dot={!relay ? "bg-muted-foreground/40" : fresh ? "bg-good" : "bg-brand"} />
+        <div className="header-end">
+          <a className="btn ghost sm try" href="#/try" aria-label="Try it, no wallet" aria-current={here(at === "replay")}><CirclePlayIcon /><span>Try it{!account && !restoring && ", no wallet"}</span></a>
+          <span className="menu-wrap">
+            <NetworkButton open={menu === "network"} onClick={() => setMenu(menu === "network" ? null : "network")} />
+            {menu === "network" && <NetworkMenu close={close} />}
+          </span>
           {account ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "font-mono text-xs")} title={account}>
-                <Dot className="bg-good" />
-                {shortAddress(account)}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuLabel className="font-mono text-xs font-normal break-all text-muted-foreground">{account}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => copy(account, "Address")}><CopyIcon />Copy address</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => go("/orders")}><ListIcon />My activity</DropdownMenuItem>
-                <DropdownMenuItem onSelect={disconnect}><LogOutIcon />Disconnect</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <>
+              <a className="btn line sm my-orders" href="#/orders" aria-current={here(at === "orders")}><ListIcon />My orders{due > 0 && <span className="count" aria-label={`${due} waiting for you`}>{due}</span>}</a>
+              <button type="button" className="btn line sm mono wallet" aria-label={`Wallet ${shortAddress(account)}`} aria-expanded={menu === "wallet"} title={account} onClick={() => setMenu(menu === "wallet" ? null : "wallet")}>
+                <WalletIcon />{shortAddress(account)}
+              </button>
+            </>
           ) : restoring ? (
-            <Skeleton className="h-8 w-[118px]" aria-label="Reconnecting your wallet" />
+            <i className="skeleton" style={{ width: 118, height: 32 }} role="status" aria-label="Reconnecting your wallet" />
           ) : (
-            <Button size="sm" onClick={connect} loading={connecting}>
-              {connecting ? "Connecting…" : "Connect wallet"}
-            </Button>
+            // A page whose own main action is to connect or to pay keeps this one quiet.
+            <button type="button" className={cn("btn sm", (page === "order" || page === "orders") && "line")} disabled={connecting} onClick={connect}>
+              {connecting && <span className="spinner" />}{connecting ? "Connecting…" : "Connect wallet"}
+            </button>
           )}
+          {menu && <button type="button" className="menu-shade" aria-label="Close the menu" onClick={close} />}
+          {menu === "wallet" && account && <WalletMenu account={account} close={close} />}
         </div>
       </div>
     </header>
   )
 }
 
-/** Picks the Gno.land network: mainnet by default, or the Onyx testnet. The dot is the relay's health. */
-function NetworkSwitch({ relayNetwork, dot }: { relayNetwork?: string; dot: string }) {
+function NetworkButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const { relay } = useChain()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), CONFIG.network === "onyx" && "border-brand/50")}
-        title={`Gno.land ${CONFIG.chainId}: switch network`}
-        aria-label={`Network: ${CONFIG.networkLabel} (${CONFIG.chainId}). Switch network`}
-      >
-        <Dot className={dot} />
-        {CONFIG.networkLabel}
-        {relayNetwork && <span className="hidden text-muted-foreground sm:inline lg:hidden xl:inline">· {networkLabel(relayNetwork)}</span>}
-        <ChevronDownIcon className="size-3.5 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-60">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Gno.land network</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={CONFIG.network} onValueChange={(id) => id !== CONFIG.network && switchNetwork(id as NetworkId)}>
-          {Object.values(NETWORKS).map((n) => (
-            <DropdownMenuRadioItem key={n.id} value={n.id} className="flex-col items-start gap-0">
-              <span>{n.id === "mainnet" ? "Mainnet" : "Testnet (Onyx)"}</span>
-              <span className="font-mono text-[11px] text-muted-foreground">{n.chainId}{n.id === "onyx" ? " · free test GNOT" : ""}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => go("/relay")}><BlocksIcon />Relay status</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button type="button" className="btn line sm" aria-label={`Network: ${CONFIG.networkLabel}`} aria-expanded={open} onClick={onClick}>
+      <span className={cn("dot", !relay ? "idle" : !relayFresh(relay.time) && "warm")} />{CONFIG.networkLabel} <ChevronDownIcon />
+    </button>
   )
 }
 
-/** Phone and tablet navigation, pinned to the bottom of the screen below lg. */
-export function TabBar({ route }: { route: Route }) {
+const CHOICES: { id: NetworkId; label: string; note: string }[] = [
+  { id: "onyx", label: "Testnet", note: "Free to try. GNOT here has no value." },
+  { id: "mainnet", label: "Mainnet", note: "GNOT has value. You still pay in test bitcoin." },
+]
+
+function NetworkMenu({ close }: { close: () => void }) {
+  const { relay } = useChain()
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t bg-card/95 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur lg:hidden"
-    >
-      {TABS.map((item) => {
-        const current = section(route) === item.page || (route.page === "desk" && item.page === "market")
-        const Icon = item.icon
-        return (
-          <a
-            key={item.page}
-            href={item.href}
-            aria-current={current ? "page" : undefined}
-            className={cn(
-              "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] whitespace-nowrap",
-              current ? "font-medium text-foreground" : "text-muted-foreground",
-            )}
-          >
-            <Icon className="size-5" aria-hidden="true" />
-            {item.label}
-          </a>
-        )
-      })}
-    </nav>
+    <div className="menu" role="group" aria-label="Gno.land network">
+      <p className="quiet small">Gno.land network</p>
+      {CHOICES.map((n) => (
+        <button key={n.id} type="button" aria-pressed={n.id === CONFIG.network} onClick={() => (n.id === CONFIG.network ? close() : switchNetwork(n.id))}>
+          <span className="radio" /><span><b>{n.label}</b><span className="quiet small">{n.note}</span></span>
+        </button>
+      ))}
+      <a href="#/relay" onClick={close}>
+        <BlocksIcon /><span><b>Relay status</b><span className="quiet small">{!relay ? "Not read yet" : relayFresh(relay.time) ? "In step with Bitcoin" : "Behind Bitcoin, payments are paused"}</span></span>
+      </a>
+    </div>
+  )
+}
+
+function WalletMenu({ account, close }: { account: string; close: () => void }) {
+  const { disconnect } = useWallet()
+  const [copied, copy] = useCopy()
+  return (
+    <div className="menu" role="group" aria-label="Wallet">
+      <p className="quiet small">Adena on {CONFIG.networkLabel}</p>
+      <button type="button" onClick={() => copy(account)}><CopyIcon /><span><b>{copied ? "Copied" : "Copy address"}</b><span className="quiet small mono">{shortAddress(account)}</span></span></button>
+      <a href="#/orders" onClick={close}><ListIcon /><span><b>My orders</b></span></a>
+      <button type="button" onClick={() => { close(); disconnect() }}><LogOutIcon /><span><b>Disconnect</b></span></button>
+    </div>
+  )
+}
+
+/** Under the header while an order waits for its payment, on every page but the ones that already say so. */
+export function DueStrip({ page }: { page: Route["page"] }) {
+  const { buying } = useActivity()
+  const next = buying?.filter((s) => s.stage === "pay").sort((a, b) => a.order.reservation!.blocks_left - b.order.reservation!.blocks_left)[0]
+  if (!next || page === "orders" || page === "order") return null
+  const r = next.order.reservation!
+  return (
+    <div className="due">
+      <div>
+        <span className="dot warm" />
+        <span><b>Order {next.order.id} is waiting for your {num(r.sats)} sats.</b> <span className="warn nowrap">About {blocksToTime(r.blocks_left)} left</span></span>
+        <a className="btn sm" href={`#/order/${next.order.id}`}>Pay now</a>
+      </div>
+    </div>
+  )
+}
+
+/** Phone navigation, pinned to the bottom of the screen. */
+export function TabBar({ page }: { page: Route["page"] }) {
+  const { due } = useActivity()
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  useDismiss(open, close)
+  const at = section(page)
+  const tab = (p: string) => here(!open && at === p)
+  return (
+    <>
+      {open && (
+        <>
+          <button type="button" className="more-shade" aria-label="Close the menu" onClick={close} />
+          <nav className="more" aria-label="More">
+            {MORE.map(({ page, href, label, note, icon: Icon }) => (
+              <a key={page} href={href} aria-current={here(at === page)} onClick={close}><Icon /><span><b>{label}</b><span className="quiet small">{note}</span></span></a>
+            ))}
+          </nav>
+        </>
+      )}
+      <nav className="tabbar" aria-label="Main, phone">
+        <a href="#/" aria-current={tab("market")} onClick={close}><ChartLineIcon />Market</a>
+        <a href="#/gnomes" aria-current={tab("gnomes")} onClick={close}><SparklesIcon />Gnomes</a>
+        <a href="#/wall" aria-current={tab("wall")} onClick={close}><MessageSquareTextIcon />Wall</a>
+        <a href="#/orders" aria-current={tab("orders")} onClick={close}><ListIcon />My orders{due > 0 && <span className="count" aria-label={`${due} waiting for you`}>{due}</span>}</a>
+        <button type="button" aria-expanded={open} aria-current={here(open || MORE.some((m) => m.page === at))} onClick={() => setOpen(!open)}><MenuIcon />More</button>
+      </nav>
+    </>
   )
 }

@@ -94,6 +94,8 @@ function sessionEntries(txs: Tx[]): LogEntry[] {
 /** What happened to the orders whose Bitcoin address is on the desk's list. */
 function orderEntries(txs: Tx[]): LogEntry[] {
   const posted = new Map<number, { ugnot: number; sats: number }>()
+  /** What the last buyer had to send: a little over the price, and what a filled order really paid. */
+  const asked = new Map<number, number>()
   const entries: LogEntry[] = []
   for (const tx of [...txs].sort((a, b) => a.block_height - b.block_height)) {
     ;(tx.response.events ?? []).forEach((event, i) => {
@@ -111,9 +113,10 @@ function orderEntries(txs: Tx[]): LogEntry[] {
       }
       const terms = posted.get(order)
       if (!terms) return
+      if (kind === "reserved") asked.set(order, Number(attr.sats))
       entries.push({
         key: `${tx.hash}-${i}`, kind, order, ...terms,
-        ...(kind === "reserved" ? { sats: Number(attr.sats) } : {}),
+        ...(kind === "reserved" || kind === "filled" ? { sats: asked.get(order) ?? terms.sats } : {}),
         buyer: attr.buyer, btcTx: attr.btc_tx, hash: tx.hash, height: tx.block_height, time: null,
       })
     })

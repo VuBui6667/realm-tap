@@ -23,6 +23,8 @@ const ok = (r?: AdenaResult) => !!r && (r.status === "success" || r.type === "AL
 
 export class WalletError extends Error {}
 export class WalletMissing extends WalletError {}
+/** The user closed Adena's window or pressed Reject: nothing was signed. */
+export class WalletClosed extends WalletError {}
 
 export async function connectAdena(): Promise<string> {
   const adena = window.adena
@@ -82,6 +84,7 @@ export async function callSwap(caller: string, func: string, args: (string | num
     },
     { isVisibleResult: false },
   )
+  if (result?.type === "TRANSACTION_REJECTED" || result?.code === 4000) throw new WalletClosed("Adena was closed")
   if (!ok(result)) throw new WalletError(result?.message || `${func} failed`)
   return result
 }
