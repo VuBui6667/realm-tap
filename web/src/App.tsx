@@ -8,6 +8,7 @@ import { BitcoinProvider, RealmsProvider } from "@/hooks/use-realms"
 import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
 import { BuildPage } from "@/pages/build"
+import { ChainsPage } from "@/pages/chains"
 import { DeskPage } from "@/pages/desk"
 import { GnomesPage } from "@/pages/gnomes"
 import { LearnPage } from "@/pages/learn"
@@ -30,6 +31,7 @@ function Page({ route }: { route: Route }) {
     case "orders": return <OrdersPage listed={route.listed} />
     case "desk": return <DeskPage />
     case "relay": return <RelayPage />
+    case "chains": return <ChainsPage />
     case "wall": return <WallPage />
     case "gnomes": return <GnomesPage />
     case "sponsored": return <SponsoredPage key={route.id} id={route.id} />
