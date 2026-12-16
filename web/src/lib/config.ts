@@ -71,12 +71,13 @@ function chosenNetwork(): NetworkId {
   )
 }
 
-/** Switch network and reload, so every reader and the wallet start again on the new chain. */
-export function switchNetwork(id: NetworkId) {
+/** Switch network and reload, so every reader and the wallet start again on the new chain. `path` opens another page there. */
+export function switchNetwork(id: NetworkId, path?: string) {
   window.localStorage.setItem(NETWORK_KEY, id)
   // Put the choice in the address too: it outranks the referrer, and a changed query always reloads.
   const url = new URL(window.location.href)
   url.searchParams.set("network", id)
+  if (path) url.hash = path
   window.location.replace(url.href)
 }
 
@@ -136,11 +137,13 @@ export const TEST_REALMS: Realms = {
   relay: CONFIG.relay, btcpay: CONFIG.btcpay, wall: CONFIG.wall, gnomes: CONFIG.gnomes,
 }
 const REAL_NS = params.get("bitcoin") ?? `gno.land/r/${NS}/bitcoin`
-/** Only Gno.land mainnet takes real bitcoin. Whether these are there yet is asked of the chain (use-realms). */
-export const BITCOIN_REALMS: Realms | null = NET.id === "mainnet" ? {
+/** The realms on Gno.land mainnet that take real bitcoin. Whether they are there yet is asked of the chain (use-realms). */
+export const MAINNET_BITCOIN_REALMS: Realms = {
   real: true, base: "/bitcoin", network: "bitcoin-mainnet",
   relay: `${REAL_NS}/btcrelay`, btcpay: `${REAL_NS}/btcpay`, wall: `${REAL_NS}/btcwall`, gnomes: `${REAL_NS}/btcgnomes`,
-} : null
+}
+/** The same, when the picked network is the one that has them. */
+export const BITCOIN_REALMS = NET.id === "mainnet" ? MAINNET_BITCOIN_REALMS : null
 
 const ESPLORA: Record<string, string> = {
   "bitcoin-testnet4": "https://mempool.space/testnet4/api",
