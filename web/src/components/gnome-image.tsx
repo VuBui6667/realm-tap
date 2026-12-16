@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react"
-import { CONFIG } from "@/lib/config"
+import { useRealms } from "@/hooks/use-realms"
+import { CONFIG, type Realms } from "@/lib/config"
 import { qevalString } from "@/lib/gno"
 import { gnomeTraits, traitWords, type GnomeTraits } from "@/lib/gnome-traits"
 import { cn } from "@/lib/utils"
@@ -10,18 +11,19 @@ const Gnome3D = lazy(() => import("@/components/gnome-3d"))
 /** Pictures drawn in this visit, and the queue that draws them one by one with a single renderer. */
 const drawn = new Map<string, string>()
 let queue: Promise<unknown> = Promise.resolve()
-function draw(id: string, paidTx?: string) {
+const nameOf = (realms: Realms, id: string) => `${realms.gnomes}/${id}`
+function draw(realms: Realms, id: string, paidTx?: string) {
   const job = queue.then(async () => {
-    const known = drawn.get(id)
+    const known = drawn.get(nameOf(realms, id))
     if (known) return known
     let url: string
     if (paidTx) {
       const { snapshot } = await import("@/lib/gnome-scene")
       url = snapshot(await gnomeTraits(paidTx, id), 360)
     } else {
-      url = `data:image/svg+xml;utf8,${encodeURIComponent(await qevalString(CONFIG.gnomes, `GnomeSVG("${id}")`))}`
+      url = `data:image/svg+xml;utf8,${encodeURIComponent(await qevalString(realms.gnomes, `GnomeSVG("${id}")`))}`
     }
-    drawn.set(id, url)
+    drawn.set(nameOf(realms, id), url)
     await new Promise((r) => setTimeout(r, 0)) // let the page breathe between renders
     return url
   })
@@ -33,17 +35,20 @@ function draw(id: string, paidTx?: string) {
  * A gnome's picture: the one rendered when the site was deployed (those are Onyx's gnomes), or one drawn
  * here when there is none. With its paying transaction it is drawn in 3D, otherwise as the realm's SVG.
  */
-export function GnomeImage({ id, paidTx, alt = "" }: { id: string; paidTx?: string; alt?: string }) {
-  const [missing, setMissing] = useState(CONFIG.network !== "onyx" || drawn.has(id))
-  const [url, setUrl] = useState(drawn.get(id))
+export function GnomeImage({ id, paidTx, alt = "", from }: { id: string; paidTx?: string; alt?: string; from?: Realms }) {
+  const here = useRealms()
+  const realms = from ?? here
+  const name = nameOf(realms, id)
+  const [missing, setMissing] = useState(CONFIG.network !== "onyx" || drawn.has(name))
+  const [url, setUrl] = useState(drawn.get(name))
   useEffect(() => {
     if (!missing || url) return
     let live = true
-    draw(id, paidTx).then((u) => live && setUrl(u), () => undefined)
+    draw(realms, id, paidTx).then((u) => live && setUrl(u), () => undefined)
     return () => {
       live = false
     }
-  }, [missing, url, id, paidTx])
+  }, [missing, url, realms, id, paidTx])
   if (!missing) return <img src={`gnomes/${id}-s.png`} alt={alt} onError={() => setMissing(true)} />
   return url ? <img src={url} alt={alt} /> : <i className="skeleton" style={{ width: "100%", height: "auto", aspectRatio: "1.25", borderRadius: 0 }} />
 }

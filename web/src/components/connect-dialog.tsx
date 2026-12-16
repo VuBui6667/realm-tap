@@ -1,12 +1,14 @@
 import { Dialog } from "radix-ui"
 import { CopyButton } from "@/components/copy-button"
 import { Ext } from "@/components/kit"
+import { useRealms } from "@/hooks/use-realms"
 import { useWallet } from "@/hooks/use-wallet"
 import { ADENA, GNOT_FAUCET } from "@/lib/config"
 
 /** Opens when someone asks for a wallet and this browser has no Adena: how to get it, or what still works. */
 export function ConnectDialog() {
   const { missing, closeMissing, connect } = useWallet()
+  const { real } = useRealms()
   // An extension installed a moment ago reaches this page only after a reload.
   const retry = () => (window.adena ? connect() : window.location.reload())
   return (
@@ -18,7 +20,7 @@ export function ConnectDialog() {
               <div className="stack" style={{ gap: 18 }}>
                 <div className="stack tight">
                   <Dialog.Title style={{ fontSize: 22 }}>Connect Adena to continue</Dialog.Title>
-                  <p className="quiet">Adena is a free wallet for Gno.land, as a browser extension. It holds your GNOT and gnomes. The bitcoin side needs a wallet that supports testnet4, such as Sparrow.</p>
+                  <p className="quiet">Adena is a free wallet for Gno.land, as a browser extension. It holds your GNOT and gnomes. {real ? "You pay the bitcoin from your own Bitcoin wallet." : "The bitcoin side needs a wallet that supports testnet4, such as Sparrow."}</p>
                 </div>
                 <ol className="numbered">
                   <li><span><b>Install Adena</b><br /><span className="quiet">From adena.app, then create an account there.</span></span></li>

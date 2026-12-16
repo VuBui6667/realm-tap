@@ -43,9 +43,10 @@ export type NetworkId = keyof typeof NETWORKS
 /**
  * Which network to read, first match wins:
  * 1. ?network=onyx|mainnet in the link (checkout links from the SDK carry it; invoice ids differ per chain);
- * 2. the gnoweb the visitor came from: the realms' own pages link here without saying which chain;
- * 3. the visitor's last choice, kept in this browser;
- * 4. mainnet.
+ * 2. mainnet for a link to a page for real bitcoin (#/bitcoin/…), which only it takes;
+ * 3. the gnoweb the visitor came from: the realms' own pages link here without saying which chain;
+ * 4. the visitor's last choice, kept in this browser;
+ * 5. mainnet.
  * Every source can only pick one of the two networks above.
  */
 const NETWORK_KEY = "realmtap.network"
@@ -63,6 +64,7 @@ function fromReferrer(): NetworkId | null {
 function chosenNetwork(): NetworkId {
   return (
     asNetwork(new URLSearchParams(window.location.search).get("network")) ??
+    (window.location.hash.startsWith("#/bitcoin/") ? "mainnet" : null) ??
     fromReferrer() ??
     asNetwork(window.localStorage.getItem(NETWORK_KEY)) ??
     "mainnet"
@@ -107,6 +109,31 @@ export const CONFIG = {
   reservationBlocks: NET.reservationBlocks,
   refreshMs: 30_000,
 }
+
+/**
+ * One set of realms that take bitcoin. The same pages serve both sets: the one paid in free testnet4
+ * coins, and the one paid in real bitcoin, whose pages live under #/bitcoin/.
+ */
+export type Realms = {
+  real: boolean
+  /** What its pages' hash routes start with. */
+  base: "" | "/bitcoin"
+  network: "bitcoin-testnet4" | "bitcoin-mainnet"
+  relay: string
+  btcpay: string
+  wall: string
+  gnomes: string
+}
+export const TEST_REALMS: Realms = {
+  real: false, base: "", network: "bitcoin-testnet4",
+  relay: CONFIG.relay, btcpay: CONFIG.btcpay, wall: CONFIG.wall, gnomes: CONFIG.gnomes,
+}
+const REAL_NS = params.get("bitcoin") ?? `gno.land/r/${NS}/bitcoin`
+/** Only Gno.land mainnet takes real bitcoin. Whether these are there yet is asked of the chain (use-realms). */
+export const BITCOIN_REALMS: Realms | null = NET.id === "mainnet" ? {
+  real: true, base: "/bitcoin", network: "bitcoin-mainnet",
+  relay: `${REAL_NS}/btcrelay`, btcpay: `${REAL_NS}/btcpay`, wall: `${REAL_NS}/btcwall`, gnomes: `${REAL_NS}/btcgnomes`,
+} : null
 
 const ESPLORA: Record<string, string> = {
   "bitcoin-testnet4": "https://mempool.space/testnet4/api",

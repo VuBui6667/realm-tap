@@ -1,8 +1,10 @@
 import { Toaster } from "@/components/ui/sonner"
 import { Chrome } from "@/components/chrome"
 import { ConnectDialog } from "@/components/connect-dialog"
+import { RealBitcoinGate } from "@/components/which-bitcoin"
 import { ActivityProvider } from "@/hooks/use-activity"
 import { ChainProvider } from "@/hooks/use-chain"
+import { BitcoinProvider, RealmsProvider } from "@/hooks/use-realms"
 import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
 import { BuildPage } from "@/pages/build"
@@ -50,13 +52,18 @@ function NotFound({ path }: { path: string }) {
 
 function Shell() {
   const route = useRoute()
+  const real = "real" in route && !!route.real
+  // Checkouts bring their own frame: which one depends on how far the payment is.
+  const page = route.page === "pay" ? <PayPage key={route.id} id={route.id} />
+    : route.page === "wallpost" ? <WallPostPage key={route.id} id={route.id} />
+    : <Chrome page={route.page}><Page route={route} /></Chrome>
   return (
     <div className="app">
-      {/* Checkouts bring their own frame: which one depends on how far the payment is. */}
-      {route.page === "pay" ? <PayPage key={route.id} id={route.id} />
-        : route.page === "wallpost" ? <WallPostPage key={route.id} id={route.id} />
-        : <Chrome page={route.page}><Page route={route} /></Chrome>}
-      <ConnectDialog />
+      {/* The key drops what was read from one set of realms before showing the other. */}
+      <RealmsProvider key={real ? "real" : "test"} real={real}>
+        {real ? <RealBitcoinGate page={route.page}>{page}</RealBitcoinGate> : page}
+        <ConnectDialog />
+      </RealmsProvider>
     </div>
   )
 }
@@ -64,12 +71,14 @@ function Shell() {
 export default function App() {
   return (
     <ChainProvider>
-      <WalletProvider>
-        <ActivityProvider>
-          <Shell />
-          <Toaster position="top-center" offset={{ top: 68 }} mobileOffset={{ top: 64 }} />
-        </ActivityProvider>
-      </WalletProvider>
+      <BitcoinProvider>
+        <WalletProvider>
+          <ActivityProvider>
+            <Shell />
+            <Toaster position="top-center" offset={{ top: 68 }} mobileOffset={{ top: 64 }} />
+          </ActivityProvider>
+        </WalletProvider>
+      </BitcoinProvider>
     </ChainProvider>
   )
 }

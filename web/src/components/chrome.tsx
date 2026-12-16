@@ -3,8 +3,9 @@ import { AppHeader, DueStrip, Logo, TabBar } from "@/components/app-header"
 import { Ext } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
 import { useNetworkHealth, type NetworkHealth } from "@/hooks/use-network-health"
+import { useBitcoin, useRealms } from "@/hooks/use-realms"
 import type { Route } from "@/hooks/use-route"
-import { CONFIG, gnowebUrl, switchNetwork } from "@/lib/config"
+import { CONFIG, gnowebUrl, switchNetwork, type Realms } from "@/lib/config"
 import { ago } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -27,16 +28,16 @@ const TITLES: Record<Route["page"], string> = {
 }
 
 /** The realm a page reads, named in the footer. */
-function footerRealm(page: Route["page"]) {
+function footerRealm(page: Route["page"], realms: Realms) {
   switch (page) {
     case "wall":
-    case "wallpost": return CONFIG.wall
+    case "wallpost": return realms.wall
     case "gnomes":
-    case "sponsored": return CONFIG.gnomes
+    case "sponsored": return realms.gnomes
     case "relay":
     case "replay": return CONFIG.relay
     case "pay":
-    case "build": return CONFIG.btcpay
+    case "build": return realms.btcpay
     default: return CONFIG.swap
   }
 }
@@ -88,7 +89,12 @@ export function Title({ children }: { children: string }) {
 
 /** Everything around a page: header, what waits for the visitor, footer and phone tabs. */
 export function Chrome({ page, children }: { page: Route["page"]; children: ReactNode }) {
-  const realm = footerRealm(page)
+  const realms = useRealms()
+  const { state: bitcoin } = useBitcoin()
+  const realm = footerRealm(page, realms)
+  const coins = realms.real ? "This page takes real bitcoin, and a payment can’t be undone."
+    : bitcoin === "open" ? "Unless it says real bitcoin, payments use Bitcoin testnet4, whose coins have no value."
+    : "Payments use Bitcoin testnet4, whose coins have no value."
   return (
     <>
       <Title>{TITLES[page]}</Title>
@@ -99,7 +105,7 @@ export function Chrome({ page, children }: { page: Route["page"]; children: Reac
       <footer className="footer">
         <div>
           <span>Realm Tap on <Ext className="link" href={gnowebUrl(realm)}>gnoweb</Ext>: <span className="mono">{realm.split("/").slice(-2).join("/")}</span></span>
-          <span>Hackathon build, unaudited. Payments use Bitcoin testnet4, whose coins have no value.</span>
+          <span>Hackathon build, unaudited. {coins}</span>
         </div>
       </footer>
       <TabBar page={page} />

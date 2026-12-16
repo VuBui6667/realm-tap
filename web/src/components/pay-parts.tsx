@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { useEffect, useState } from "react"
 import { CopyButton } from "@/components/copy-button"
 import { Action, Ext } from "@/components/kit"
+import { useRealms } from "@/hooks/use-realms"
 import { explorerFor } from "@/lib/config"
 import { blocksToTime, btc, num } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -57,16 +58,24 @@ export function NotSeen({ address, sats, network, checkedAt, checking, onCheck, 
 
 /** The payment half of a checkout, the same for an invoice and a wall post. */
 export function CheckoutPay({ address, sats, blocksLeft, sent, sentLabel, note }: { address: string; sats: number; blocksLeft: number; sent: () => void; sentLabel: string; note: string }) {
+  const { real } = useRealms()
   return (
     <div>
       <div className="between"><h2>Send the sats</h2><span className={cn("small", blocksLeft <= 3 ? "warn" : "quiet")}>About {blocksToTime(blocksLeft)} left</span></div>
       <div className="qr-row"><PayQR address={address} sats={sats} /><p className="quiet">Scan it with your Bitcoin wallet. The address and the amount are filled in.</p></div>
       <div className="stack" style={{ gap: 14 }}>
         <div className="between"><div><p className="quiet small">Exact amount</p><p className="large"><b>{num(sats)} sats</b></p></div><CopyButton text={String(sats)} what="the amount" className="line sm" /></div>
-        <div className="between"><div><p className="quiet small">Bitcoin testnet4 address</p><Address value={address} style={{ fontSize: 14 }} /></div><CopyButton text={address} what="the address" className="line sm" /></div>
+        <div className="between"><div><p className="quiet small">{real ? "Bitcoin address" : "Bitcoin testnet4 address"}</p><Address value={address} style={{ fontSize: 14 }} /></div><CopyButton text={address} what="the address" className="line sm" /></div>
       </div>
       <div className="stack tight"><a className="btn xl full" href={payUri(address, sats)}>Open in wallet</a><button type="button" className="btn line xl full" onClick={sent}>{sentLabel}</button></div>
       <div className="note warm"><span className="warn"><TriangleAlertIcon /></span><p><b>Send exactly this, once, and don’t wait.</b> <span className="warn">Another amount, or a payment that gets into a block too late, can’t be returned.</span></p></div>
+      {real && (
+        <ul className="bullets small">
+          <li>Send it on the Bitcoin network, not over Lightning.</li>
+          <li>Pick your wallet’s normal fee or a higher one, so it gets into a block in time.</li>
+          <li>Pay from your own wallet. Many exchanges take their fee out of the amount, and then it doesn’t match.</li>
+        </ul>
+      )}
       <p className="quiet small">{note}</p>
     </div>
   )

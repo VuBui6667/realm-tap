@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { CONFIG } from "@/lib/config"
+import { packageStatus } from "@/lib/gno"
 
 /**
  * Whether the chosen Gno.land network can serve Realm Tap right now:
@@ -25,21 +26,6 @@ async function rpcStatus(): Promise<{ time: number }> {
   const time = (await res.json())?.result?.sync_info?.latest_block_time
   if (!time) throw new Error("sent no block time")
   return { time: Date.parse(time) / 1000 }
-}
-
-/** Status of a package path: "live", "inert" (waiting for approval), "absent"; null when the chain can't say. */
-async function packageStatus(path: string): Promise<string | null> {
-  const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qpkgmeta_json", data: btoa(path) } }
-  const res = await fetch(CONFIG.rpc, {
-    method: "POST",
-    signal: AbortSignal.timeout(8000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
-  const r = (await res.json())?.result?.response?.ResponseBase
-  if (!r || r.Error || !r.Data) return null
-  const meta = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(r.Data), (c) => c.charCodeAt(0))))
-  return typeof meta?.status === "string" ? meta.status : null
 }
 
 export function useNetworkHealth(intervalMs = 30_000) {

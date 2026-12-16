@@ -4,9 +4,11 @@ import { UnknownGnome } from "@/components/gnome-image"
 import { GnomeDone, GnomeProgress } from "@/components/gnome-progress"
 import { Action, Ext, Lines } from "@/components/kit"
 import { CheckoutPay, NotSeen, useSent } from "@/components/pay-parts"
+import { RealBadge } from "@/components/which-bitcoin"
 import { gnomeBuyer, gnomeOf, readPayment, stageOf } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
 import { usePending } from "@/hooks/use-pending"
+import { useRealms, useRelay } from "@/hooks/use-realms"
 import { useWallet } from "@/hooks/use-wallet"
 import { claimProof } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
@@ -19,7 +21,10 @@ export const realmName = (pkg: string) => pkg.replace(/\/v\d+$/, "").split("/").
 
 /** The checkout of any btcpay invoice: apps link to #/pay/<id>. */
 export function PayPage({ id }: { id: number }) {
-  const { relay, updatedAt } = useChain()
+  const { updatedAt } = useChain()
+  const realms = useRealms()
+  const { real, base, network } = realms
+  const relay = useRelay()
   const { account, busy, call } = useWallet()
   const [invoice, setInvoice] = useState<Invoice | null | undefined>(undefined)
   const [payment, setPayment] = useState<Payment | null>(null)
@@ -27,25 +32,24 @@ export function PayPage({ id }: { id: number }) {
   const [gnome, setGnome] = useState("")
   const [buyer, setBuyer] = useState("")
   const [failed, setFailed] = useState(false)
-  const network = relay?.network ?? "bitcoin-testnet4"
-  const [sent, setSent] = useSent(`invoice-${id}`)
+  const [sent, setSent] = useSent(`${real ? "bitcoin-" : ""}invoice-${id}`)
 
   const load = useCallback(async () => {
     try {
-      const inv = await qevalJSON<Invoice | null>(CONFIG.btcpay, `InvoiceJSON(${id})`)
-      if (inv?.merchant_pkg === CONFIG.gnomes) {
-        setBuyer(await gnomeBuyer(id))
-        if (inv.status === "paid") setGnome(await gnomeOf(id))
+      const inv = await qevalJSON<Invoice | null>(realms.btcpay, `InvoiceJSON(${id})`)
+      if (inv?.merchant_pkg === realms.gnomes) {
+        setBuyer(await gnomeBuyer(realms, id))
+        if (inv.status === "paid") setGnome(await gnomeOf(realms, id))
       }
       setInvoice(inv)
       setFailed(false)
       if (inv?.status !== "open") return
-      setPayment(await readPayment(network, inv.address, inv))
+      setPayment(await readPayment(realms, inv.address, inv))
       setCheckedAt(Date.now())
     } catch {
       setFailed(true) // keeps what was read before
     }
-  }, [id, network])
+  }, [id, realms])
   useEffect(() => {
     load()
   }, [load, updatedAt])
@@ -53,7 +57,7 @@ export function PayPage({ id }: { id: number }) {
 
   const [finish, finishing] = usePending(async () => {
     const proof = await claimProof(network, payment!.txid)
-    if ((await call({ name: `Finish invoice ${id}`, func: "Pay", args: [id, proof.raw, payment!.height!, proof.proof, proof.index], pkg: CONFIG.btcpay })) === "done") await load()
+    if ((await call({ name: `Finish invoice ${id}`, func: "Pay", args: [id, proof.raw, payment!.height!, proof.proof, proof.index], pkg: realms.btcpay })) === "done") await load()
   })
 
   if (invoice === null) {
@@ -64,10 +68,10 @@ export function PayPage({ id }: { id: number }) {
     return <CheckoutChrome page="pay" cancel="#/"><main><Lines widths={["30%", "50%", "100%", "100%", "80%"]} label={`Reading invoice ${id}`} /></main></CheckoutChrome>
   }
 
-  const forGnome = invoice.merchant_pkg === CONFIG.gnomes
+  const forGnome = invoice.merchant_pkg === realms.gnomes
   const name = forGnome ? "Sats Gnomes" : invoice.merchant_pkg ? realmName(invoice.merchant_pkg) : shortAddress(invoice.merchant)
   const stage = invoice.status === "paid" ? "done" : invoice.status === "expired" ? "late" : stageOf(payment, invoice.blocks_left, invoice.confirmations)
-  const back = forGnome ? "#/gnomes" : "#/"
+  const back = forGnome ? `#${base}/gnomes` : "#/"
 
   if (stage === "late") {
     return (
@@ -83,7 +87,7 @@ export function PayPage({ id }: { id: number }) {
       <CheckoutChrome page="pay" cancel={back}>
         <div className="checkout">
           <div className="checkout-what">
-            <div className="stack tight"><p className="quiet">Pay {name}</p><h1 style={{ fontSize: 40 }}>{num(invoice.sats)} <span className="quiet" style={{ fontSize: 20, fontWeight: 500 }}>sats</span></h1></div>
+            <div className="stack tight"><RealBadge /><p className="quiet">Pay {name}</p><h1 style={{ fontSize: 40 }}>{num(invoice.sats)} <span className="quiet" style={{ fontSize: 20, fontWeight: 500 }}>sats</span></h1></div>
             {forGnome && <UnknownGnome>It’s drawn from your transaction, so nobody knows what it looks like yet.</UnknownGnome>}
             <dl className="facts">
               <dt>For</dt><dd>{forGnome ? "A Sats Gnome" : invoice.memo || `Invoice ${invoice.id}`}</dd>
@@ -125,7 +129,7 @@ export function PayPage({ id }: { id: number }) {
   const txid = invoice.paid_tx || payment!.txid
   return (
     <Chrome page="pay"><main>
-      <div className="page-head"><div><h1>{stage === "done" ? `${num(invoice.sats)} sats paid to ${name}` : "Your payment was found. Don’t send it again"}</h1><p className="quiet">{stage === "done" ? "Gno.land checked the bitcoin payment by itself. You can go back to the app that asked for it." : stage === "seen" ? "It isn’t in a Bitcoin block yet." : `It needs ${invoice.confirmations} ${invoice.confirmations === 1 ? "confirmation" : "confirmations"}. On testnet4 that can be slow.`}</p></div></div>
+      <div className="page-head"><div><h1>{stage === "done" ? `${num(invoice.sats)} sats paid to ${name}` : "Your payment was found. Don’t send it again"}</h1><p className="quiet">{stage === "done" ? "Gno.land checked the bitcoin payment by itself. You can go back to the app that asked for it." : stage === "seen" ? "It isn’t in a Bitcoin block yet." : `It needs ${invoice.confirmations} ${invoice.confirmations === 1 ? "confirmation" : "confirmations"}. ${real ? "Bitcoin makes a block about every 10 minutes." : "On testnet4 that can be slow."}`}</p></div></div>
       <section className="card pad stack" style={{ maxWidth: 620 }}>
         <dl className="facts"><dt>For</dt><dd>{invoice.memo || `Invoice ${invoice.id}`}</dd><dt>Amount</dt><dd><b>{num(invoice.sats)} sats</b></dd><dt>Bitcoin block</dt><dd>{invoice.paid_height || payment?.height ? num(invoice.paid_height || payment!.height!) : "Not in one yet"}</dd><dt>Transaction</dt><dd><Ext className="mono" href={`${explorerFor(network)}/tx/${txid}`}>{short(txid, 8)}</Ext></dd></dl>
         {self}

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useChain } from "@/hooks/use-chain"
+import { useBitcoin } from "@/hooks/use-realms"
 import { useWallet } from "@/hooks/use-wallet"
 import { findPaidTx, findPayment } from "@/lib/btc"
-import { CONFIG } from "@/lib/config"
+import { BITCOIN_REALMS, TEST_REALMS, type Realms } from "@/lib/config"
 import { qevalJSON, qevalString, qevalUint } from "@/lib/gno"
 import { rememberPurchase } from "@/lib/purchases"
 import type { Invoice, Order, Payment, RelayStatus, WallConfig, WallPost } from "@/lib/types"
@@ -14,15 +15,15 @@ import type { Invoice, Order, Payment, RelayStatus, WallConfig, WallPost } from 
 export type Stage = "pay" | "seen" | "confirming" | "ready" | "late" | "done"
 
 /** Asks the relay how much work sits on a payment that is in a block. */
-async function withConfirmations(found: Payment | null): Promise<Payment | null> {
+async function withConfirmations(relay: string, found: Payment | null): Promise<Payment | null> {
   if (found?.height && found.hash) {
-    found.confirmations = await qevalUint(CONFIG.relay, `Confirmations(${found.height},"${found.hash}")`).catch(() => 0)
+    found.confirmations = await qevalUint(relay, `Confirmations(${found.height},"${found.hash}")`).catch(() => 0)
   }
   return found
 }
-export const readOrderPayment = async (network: string, order: Order) => withConfirmations(await findPayment(network, order))
-export const readPayment = async (network: string, address: string, p: { sats: number; after: number; deadline: number }) =>
-  withConfirmations(await findPaidTx(network, address, p.sats, p.after, p.deadline))
+export const readOrderPayment = async (network: string, order: Order) => withConfirmations(TEST_REALMS.relay, await findPayment(network, order))
+export const readPayment = async ({ relay, network }: Realms, address: string, p: { sats: number; after: number; deadline: number }) =>
+  withConfirmations(relay, await findPaidTx(network, address, p.sats, p.after, p.deadline))
 
 export function stageOf(payment: Payment | null, blocksLeft: number, need: number): Stage {
   if (!payment) return blocksLeft > 0 ? "pay" : "late"
@@ -52,6 +53,8 @@ export type Item = {
   key: string
   kind: "gnome" | "post" | "invoice"
   id: number
+  /** The realms it was made in: paid in test coins or in real bitcoin. */
+  realms: Realms
   /** The gnome once minted. */
   gnome?: string
   text: string
@@ -78,43 +81,41 @@ type Activity = {
 const ActivityContext = createContext<Activity | null>(null)
 
 // Who an invoice's gnome is for never changes, and neither does a minted gnome's number.
-const buyers = new Map<number, string>()
-const minted = new Map<number, string>()
-async function once(cache: Map<number, string>, id: number, expr: string) {
-  const known = cache.get(id)
-  if (known) return known
-  const value = await qevalString(CONFIG.gnomes, expr).catch(() => "")
-  if (value) cache.set(id, value)
+const known = new Map<string, string>()
+async function once(gnomes: string, expr: string) {
+  const key = `${gnomes}.${expr}`
+  const value = known.get(key) ?? (await qevalString(gnomes, expr).catch(() => ""))
+  if (value) known.set(key, value)
   return value
 }
-export const gnomeBuyer = (invoice: number) => once(buyers, invoice, `OrderOf(${invoice}).Buyer.String()`)
-export const gnomeOf = (invoice: number) => once(minted, invoice, `OrderOf(${invoice}).Gnome`)
+export const gnomeBuyer = (r: Realms, invoice: number) => once(r.gnomes, `OrderOf(${invoice}).Buyer.String()`)
+export const gnomeOf = (r: Realms, invoice: number) => once(r.gnomes, `OrderOf(${invoice}).Gnome`)
 
-async function loadItems(account: string, network: string): Promise<Item[]> {
+async function loadItems(account: string, realms: Realms): Promise<Item[]> {
   const [invoices, posts, wall] = await Promise.all([
-    qevalJSON<Invoice[]>(CONFIG.btcpay, 'InvoicesJSON("", 100)'),
-    qevalJSON<WallPost[]>(CONFIG.wall, 'PostsJSON("", 100)'),
-    qevalJSON<WallConfig>(CONFIG.wall, "ConfigJSON()"),
+    qevalJSON<Invoice[]>(realms.btcpay, 'InvoicesJSON("", 100)'),
+    qevalJSON<WallPost[]>(realms.wall, 'PostsJSON("", 100)'),
+    qevalJSON<WallConfig>(realms.wall, "ConfigJSON()"),
   ])
-  const gnomeInvoices = invoices.filter((i) => i.merchant_pkg === CONFIG.gnomes).slice(0, 40)
-  const owners = await Promise.all(gnomeInvoices.map((i) => gnomeBuyer(i.id)))
+  const gnomeInvoices = invoices.filter((i) => i.merchant_pkg === realms.gnomes).slice(0, 40)
+  const owners = await Promise.all(gnomeInvoices.map((i) => gnomeBuyer(realms, i.id)))
   const mine = [
     ...gnomeInvoices.filter((_, n) => owners[n] === account).map((i) => ({ i, kind: "gnome" as const })),
     ...invoices.filter((i) => i.merchant === account && !i.merchant_pkg).map((i) => ({ i, kind: "invoice" as const })),
   ]
   const fromInvoices = mine.map(async ({ i, kind }): Promise<Item> => {
-    const payment = i.status === "open" ? await readPayment(network, i.address, i).catch(() => null) : null
-    const gnome = kind === "gnome" && i.status === "paid" ? await gnomeOf(i.id) : ""
+    const payment = i.status === "open" ? await readPayment(realms, i.address, i).catch(() => null) : null
+    const gnome = kind === "gnome" && i.status === "paid" ? await gnomeOf(realms, i.id) : ""
     const stage = i.status === "paid" ? (kind === "gnome" && !gnome ? "ready" : "done") : i.status === "expired" ? "late" : stageOf(payment, i.blocks_left, i.confirmations)
     return {
-      key: `${kind}-${i.id}`, kind, id: i.id, gnome: gnome || undefined, text: i.memo, sats: i.sats, stage,
+      key: `${realms.base}${kind}-${i.id}`, kind, id: i.id, realms, gnome: gnome || undefined, text: i.memo, sats: i.sats, stage,
       blocksLeft: i.blocks_left, payment, height: i.paid_height || i.after,
     }
   })
   const fromPosts = posts.filter((p) => p.author === account).map(async (p): Promise<Item> => {
-    const payment = p.status === "pending" ? await readPayment(wall.network, wall.address, p).catch(() => null) : null
+    const payment = p.status === "pending" ? await readPayment(realms, wall.address, p).catch(() => null) : null
     const stage = p.status === "paid" ? "done" : p.status === "expired" ? "late" : stageOf(payment, p.blocks_left, wall.confirmations)
-    return { key: `post-${p.id}`, kind: "post", id: p.id, text: p.message, sats: p.sats, stage, blocksLeft: p.blocks_left, payment, height: p.height || p.after }
+    return { key: `${realms.base}post-${p.id}`, kind: "post", id: p.id, realms, text: p.message, sats: p.sats, stage, blocksLeft: p.blocks_left, payment, height: p.height || p.after }
   })
   return (await Promise.all([...fromInvoices, ...fromPosts])).sort((a, b) => b.height - a.height)
 }
@@ -123,6 +124,7 @@ async function loadItems(account: string, network: string): Promise<Item[]> {
 export function ActivityProvider({ children }: { children: ReactNode }) {
   const { orders, relay, config, updatedAt } = useChain()
   const { account } = useWallet()
+  const { state: bitcoin } = useBitcoin()
   const [buying, setBuying] = useState<Swap[] | null>(null)
   const [items, setItems] = useState<Item[] | null>(null)
   const [unpaid, setUnpaid] = useState<Order[]>([])
@@ -151,11 +153,13 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
     Promise.all(lapsed).then((o) => live && setUnpaid(o.filter((x) => x !== null)), () => undefined)
     // When a site does not answer, what was read last stays.
     Promise.all(swaps).then((s) => live && setBuying(s), () => undefined)
-    loadItems(account, network).then((i) => live && setItems(i), () => undefined)
+    // Items paid in real bitcoin come first: the two sets count Bitcoin blocks of different networks.
+    const sets = bitcoin === "open" && BITCOIN_REALMS ? [BITCOIN_REALMS, TEST_REALMS] : [TEST_REALMS]
+    Promise.all(sets.map((r) => loadItems(account, r))).then((i) => live && setItems(i.flat()), () => undefined)
     return () => {
       live = false
     }
-  }, [account, network, orders, need, relay, updatedAt, turn])
+  }, [account, network, orders, need, relay, bitcoin, updatedAt, turn])
 
   const reload = useCallback(() => setTurn((n) => n + 1), [])
   const value = useMemo(() => {
