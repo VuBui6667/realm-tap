@@ -1,7 +1,8 @@
 # The agent desk (desk/): keeps GNOT for sale on btcswap with a Gno.land session key, on Gno.land
 # mainnet (for testnet bitcoin, or for BTC) and on Onyx. It trades only where the owner has opened a
 # session for its key, and the chain holds it to that session's limit and end date, so this job never
-# sees the owner's key.
+# sees the owner's key. Each mainnet market has a desk key of its own, with its own limit: DESK_KEY_* for
+# BTC (and Onyx), DESK_TESTNET_KEY_* for testnet bitcoin. Without the second, that market is left alone.
 #
 # Like relay.yml, each run loops for most of the 6-hour job limit and then starts the next one; the
 # cron is the backup. Without the DESK_KEY_* secrets (desk/to_github.sh sets them) it stops at once.
@@ -73,32 +74,41 @@ jobs:
           cd "$RUNNER_TEMP/gno"
           go build -o ~/gnokey-bin/gnokey ./gno.land/cmd/gnokey
 
-      - name: Import the desk key
+      - name: Import the desk keys
         if: steps.key.outputs.set == 'true'
         env:
           ARMOR: ${{ secrets.DESK_KEY_ARMOR }}
           PASSPHRASE: ${{ secrets.DESK_KEY_PASSPHRASE }}
+          TESTNET_ARMOR: ${{ secrets.DESK_TESTNET_KEY_ARMOR }}
+          TESTNET_PASSPHRASE: ${{ secrets.DESK_TESTNET_KEY_PASSPHRASE }}
         run: |
           umask 077
-          printf '%s\n' "$ARMOR" > "$RUNNER_TEMP/desk.armor"
-          # armor passphrase, then an empty password for the job's own keybase (twice)
-          printf '%s\n\n\n' "$PASSPHRASE" | ~/gnokey-bin/gnokey import -home "$RUNNER_TEMP/deskhome" \
-            -insecure-password-stdin -armor-path "$RUNNER_TEMP/desk.armor" -name desk > /dev/null
-          rm -f "$RUNNER_TEMP/desk.armor"
+          import() { # name armor passphrase
+            printf '%s\n' "$2" > "$RUNNER_TEMP/desk.armor"
+            # armor passphrase, then an empty password for the job's own keybase (twice)
+            printf '%s\n\n\n' "$3" | ~/gnokey-bin/gnokey import -home "$RUNNER_TEMP/deskhome" \
+              -insecure-password-stdin -armor-path "$RUNNER_TEMP/desk.armor" -name "$1" > /dev/null
+            rm -f "$RUNNER_TEMP/desk.armor"
+          }
+          import desk "$ARMOR" "$PASSPHRASE"
+          if [ -n "$TESTNET_ARMOR" ]; then import desk-testnet "$TESTNET_ARMOR" "$TESTNET_PASSPHRASE"
+          else echo "No DESK_TESTNET_KEY_ARMOR secret: nothing is sold for testnet bitcoin on Gno.land mainnet."; fi
 
-      - name: Trade in a loop (Gno.land mainnet, then its market paid in BTC, then Onyx)
+      - name: Trade in a loop (Gno.land mainnet for BTC, then for testnet bitcoin, then Onyx)
         if: steps.key.outputs.set == 'true'
         env:
           LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
+          TESTNET: ${{ secrets.DESK_TESTNET_KEY_ARMOR != '' }}
         run: |
+          round() { # key, then desk.py's options
+            python3 -I desk/desk.py run --once --key "$@" \
+              --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/deskhome" || true
+          }
           end=$(( SECONDS + LOOP_MINUTES * 60 ))
           while :; do
-            # The owner's session names one market, so the round for any other does nothing.
-            for market in "mainnet" "mainnet --btc" "onyx"; do
-              # shellcheck disable=SC2086
-              python3 -I desk/desk.py run --once --network $market \
-                --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/deskhome" || true
-            done
+            round desk --network mainnet --btc
+            if [ "$TESTNET" = true ]; then round desk-testnet --network mainnet; fi
+            round desk --network onyx
             [ $SECONDS -ge $end ] && break
             sleep 300
           done

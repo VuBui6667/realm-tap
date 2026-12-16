@@ -35,8 +35,9 @@ to an amount you could lose.
 On the first one, the GNOT sold on Gno.land mainnet is in effect given away, up to the limit. On the second
 the owner is paid in BTC, to addresses of a wallet the desk has no key for.
 
-A session names one swap realm, so **the owner's session decides which market the desk serves**. The same
-key can be moved from one to the other by revoking its session and opening a new one.
+**Each market has a desk of its own**: its own key, with a session that names that market's swap and nothing
+else, a limit and an end date. What one sells never eats into the other's limit, and the owner can stop either
+one alone. On Gno.land mainnet the key `desk` serves the BTC market, and `desk-testnet` the other.
 
 ## What it does
 
@@ -94,8 +95,17 @@ gas, and withdrawing the order does not give that back. 50 GNOT is about four or
 not. Keep a separate list for each market: one payment to an address used on two could settle an order on both.
 
 **Around the clock.** [`desk.yml`](../.github/workflows/desk.yml) runs it on GitHub Actions for
-both mainnet markets and Onyx; the rounds without a session do nothing. [`to_github.sh`](to_github.sh) gives the workflow the desk's key as a secret,
-never the owner's. Without that secret the workflow does nothing.
+both mainnet markets and Onyx; a round without a session does nothing. [`to_github.sh`](to_github.sh) gives the
+workflow a desk's key as a secret, never the owner's: `to_github.sh` the key `desk`, `to_github.sh testnet` the key
+`desk-testnet`. Without the first the workflow does nothing.
+
+**A desk for each market.** Give the second its own key:
+
+```bash
+python3 desk/desk.py keygen --key desk-testnet
+python3 desk/desk.py grant --key desk-testnet --limit 50 --owner-key mykey
+desk/to_github.sh testnet
+```
 
 ## Tests
 

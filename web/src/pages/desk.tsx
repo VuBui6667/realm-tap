@@ -60,7 +60,7 @@ function DeskOn({ desk }: { desk: Desk }) {
   const { choose } = usePaying()
   const { policy, realms: { real } } = desk
   const { value: session, failed } = useReread<DeskSession | null>(() => readSession(desk))
-  // One program serves both markets, and its owner picks which.
+  // Each market has a desk of its own, which its owner can stop: then this one may still be selling.
   const { value: elsewhere } = useReread<DeskSession | null>(() => readSession(real ? TEST_DESK : BTC_DESK))
   const allowed = !!session && !session.expired && session.used < session.limit
   return (
@@ -75,7 +75,7 @@ function DeskOn({ desk }: { desk: Desk }) {
       {session === undefined ? (
         failed ? <p className="note bad" role="alert">Gno.land isn’t answering this page. It tries again every 30 seconds.</p> : <section className="card pad"><Lines widths={["40%", "100%", "60%"]} label="Reading what the desk may do" /></section>
       ) : session && !session.expired ? <div className="two even level"><Limit session={session} /><Now session={session} /></div> : live(elsewhere) ? (
-        <div className="note"><p>The desk sells for {real ? "testnet bitcoin" : "BTC"} right now, so it can’t list or withdraw anything for {real ? "BTC" : "testnet bitcoin"}. <button type="button" className="plain-link" onClick={() => choose(!real)}>See it there</button></p></div>
+        <div className="note"><p>The owner allows no desk for {real ? "BTC" : "testnet bitcoin"} right now. The one for {real ? "testnet bitcoin" : "BTC"} is selling. <button type="button" className="plain-link" onClick={() => choose(!real)}>See it</button></p></div>
       ) : (
         <p className="note">The owner allows no desk{BTC_DESK ? ` for ${real ? "BTC" : "testnet bitcoin"}` : ""} on {CONFIG.place} right now, so it can’t list or withdraw anything there.</p>
       )}
