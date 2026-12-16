@@ -60,7 +60,8 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
   opened. An unpaid invoice expires about 36 blocks after that, and its amount is free again. Blocks
   are counted by proof-of-work, read from the relay: on testnet4 the minimum-difficulty blocks anyone
   can mine in minutes don't use a window up, and a stalled network doesn't either. `BlocksLeft(id)`
-  says how many remain. On Gno.land mainnet the relay keeps only 24 blocks, so an invoice can expire
+  says how many remain. If the relay was behind when the invoice opened, the window is longer by as
+  much (next version; `window` in `InvoiceJSON`). On Gno.land mainnet the relay keeps only 24 blocks, so an invoice can expire
   about 8 hours after it opened even if it was paid, when its confirmations are slow: ask for 1
   confirmation there.
 - **Real Bitcoin work.** `Pay` parses the raw transaction in Gno, checks the output to your
@@ -74,6 +75,9 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
 - **Trust only invoices you opened.** Anyone can open an invoice, so an id passed in by a user
   proves nothing by itself. Open invoices from your realm and store their ids, or check
   `btcpay.Get(id)`: `MerchantPkg` must be your realm, and `Address` and `AskedSats` must be yours.
+- **Stay under the cap with real bitcoin.** A btcpay whose relay follows Bitcoin mainnet (next version,
+  not deployed yet) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Test bitcoin
+  has no such cap.
 - **Pick confirmations for the value at stake.** 1 for a message or a name, 6 for real money on
   mainnet. A miner who can outpace the network for that many blocks could fake a payment.
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are

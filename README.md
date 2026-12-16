@@ -212,10 +212,11 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 68 tests (about 20 s);
+`gno test ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 69 tests (about 20 s);
 `scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
-testnet4 headers); `python3 -m unittest scripts/test_relay_bot.py` — 17 tests for the bot.
+testnet4 headers); `scripts/test_real_bitcoin.sh` — the deployment for real bitcoin: a real
+3,000-sat payment through relay, btcpay and Sats Gnomes, and windows that outlive pruning; `python3 -m unittest scripts/test_relay_bot.py` — 17 tests for the bot.
 
 ## Cost on Onyx
 
@@ -249,6 +250,7 @@ desk/                    agent desk: sells GNOT on the swap with a limited sessi
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
 scripts/mutants.sh       mutation testing of btcspv and the relay
+scripts/rehearse_real_bitcoin.py   deploys the real-bitcoin stack on a local chain and settles live payments
 scripts/*                fixture generators, batch relayer, local end-to-end run
 docs/                    engineering log, demo script
 ```
@@ -300,6 +302,23 @@ REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GNOWEB=https://gno.land \
 
 The eight `addpkg` transactions cost 1.2 GNOT in gas (2026-12-13); the storage deposit is taken
 when an approver enables each package.
+
+### Real bitcoin (not deployed yet)
+
+The same realms take real bitcoin when their relay follows Bitcoin mainnet. They are separate
+deployments at their own paths, so the test ones keep running. Each realm needs a `bc1…` address of
+its own; the script refuses test addresses, and one address for both.
+
+```bash
+REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GNOWEB=https://gno.land NETWORK=mainnet-gnoland \
+  GAS_WANTED=150000000 GAS_FEE=150000ugnot SPV=btcspv/v2 REALM=bitcoin/btcrelay PAY=bitcoin/btcpay \
+  WALL=bitcoin/btcwall WALL_PAY_TO=bc1… GNOMES=bitcoin/btcgnomes GNOMES_PAY_TO=bc1… \
+  scripts/deploy_onyx.sh mykey
+```
+
+`DRY_RUN=1` builds the packages without sending anything. Invoices and wall posts are limited to
+10,000 sats each (see [SECURITY.md](SECURITY.md)). `scripts/rehearse_real_bitcoin.py` runs all of it
+on a local chain against live Bitcoin, using payments other people made, so it spends nothing.
 
 ## Run the web app
 

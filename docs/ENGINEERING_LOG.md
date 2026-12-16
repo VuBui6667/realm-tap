@@ -260,3 +260,38 @@ blocks after 166598 were min-difficulty ones, so it stopped there instead of at 
 only wastes gas. On Gno.land mainnet the relay keeps as few as 24 blocks and refuses the lowest 10
 as parents, so 166598 was out of reach. The bot now reads the stored hash of each block and finds
 the exact fork point (unit test `test_one_block_reorg_under_a_run_of_easy_blocks`).
+
+## Realms for real bitcoin (2026-12-16)
+
+The realms can now be deployed with a relay that follows Bitcoin mainnet on Gno.land mainnet. Nothing
+of this is deployed. What changed, and why:
+
+- **Pruned windows.** `used` read a window as over once the relay had deleted the block it opened at.
+  With a relay of 24 blocks that expired invoices, posts and reservations that were paid in time. It
+  now counts heights there, as it already did for a block lost in a reorg. Heights run at least as
+  fast as work, so this cannot keep a window open for longer than its own length in blocks.
+- **A window that outlives everything measured against it.** `networks/mainnet-gnoland.gno.txt` keeps
+  72 blocks. The longest window is 12 blocks + 18 for the relay's lag + 36 of grace = 66. Counting
+  heights alone would not be enough: a payment whose own block was pruned can no longer be proven.
+- **The relay's lag.** btcpay and btcwall now do what btcswap did: no window opens while the relay is
+  more than 3 hours behind, and the lag is added to the window. Before, a payment made at once could
+  already be too late.
+- **A cap of 10,000 sats** per invoice and per post when the relay follows Bitcoin mainnet.
+- **Addresses at deploy time.** `WALL_PAY_TO` and `GNOMES_PAY_TO` set where the money goes. On real
+  bitcoin the script refuses test addresses, missing ones, and the same one twice (the wall and btcpay
+  keep amounts unique separately, so one payment could settle both).
+
+The expiry is tested the way it failed: `scripts/test_real_bitcoin.sh` runs btcpay on a relay cut down to
+24 blocks, and that test fails when the old line is put back.
+
+Rehearsed with `scripts/rehearse_real_bitcoin.py` on a local chain (gnoland at 83648210, storage at
+100 ugnot per byte as on gnoland-1), against live Bitcoin. Two payments strangers made in block 980384
+(3,000 and 9,900 sats) stood in for customers: the deploy script deployed the five packages, the relay
+took 607 headers, and one run of the relay bot proved both payments, published the post and minted the
+gnome. An invoice of 10,001 sats was refused. Cost:
+
+| | GNOT |
+|---|---|
+| Five packages (27.6 of it deposit; 3.9 less where btcspv/v2 is already on chain) | 29.1 |
+| 607 headers from the checkpoint, 79 blocks kept (mostly deposit) | 28.3 |
+| In all, less what the bot got back when it pruned | 56.7 |

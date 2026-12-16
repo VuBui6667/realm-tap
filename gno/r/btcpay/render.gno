@@ -7,7 +7,16 @@ import (
 	"gno.land/r/realmtap/btcrelay"
 )
 
-const payPage = "https://vubui6667.github.io/realm-tap/#/pay/"
+const webApp = "https://vubui6667.github.io/realm-tap/#"
+
+// payPage is where payers go: real bitcoin has pages of its own, so its invoice numbers are never
+// read as test ones.
+func payPage() string {
+	if realBitcoin() {
+		return webApp + "/bitcoin/pay/"
+	}
+	return webApp + "/pay/"
+}
 
 // Render shows btcpay's overview at "" and one invoice at "<id>".
 func Render(path string) string {
@@ -30,7 +39,7 @@ func Render(path string) string {
 		"\t// your realm becomes the invoice's merchant; 1 = confirmations wanted\n" +
 		"\tid := btcpay.Open(cross(cur), \"<your tb1/bc1 address>\", 5_000, \"item \"+item, 1)\n" +
 		"\torders[id] = item // remember what the invoice is for\n" +
-		"\treturn id // send the payer to " + payPage + "<id>\n" +
+		"\treturn id // send the payer to " + payPage() + "<id>\n" +
 		"}\n\n" +
 		"func Deliver(cur realm, id uint64) {\n" +
 		"\tif !btcpay.IsPaid(id) { panic(\"not paid yet\") }\n" +
@@ -40,6 +49,11 @@ func Render(path string) string {
 	b.WriteString("> - Each open invoice to an address has an exact amount of its own (the asked amount, or up to " +
 		commas(MaxBump) + " sats more), so one payment settles one invoice.\n")
 	b.WriteString("> - The payment must be one transaction, mined within " + commas(PayWindow) + " blocks after the invoice opened.\n")
+	if realBitcoin() {
+		b.WriteString("> - This is real bitcoin. An invoice may ask for at most " + commas(MaxInvoiceSats) + " sats.\n")
+		b.WriteString("> - Bitcoin payments can't be undone: a wrong amount, or one mined too late, reaches the merchant's " +
+			"address and settles nothing here.\n")
+	}
 	b.WriteString("> - Confirmations (1 to 6) are counted by work on testnet4, so free minimum-difficulty blocks barely count.\n")
 	b.WriteString("> - Anyone may submit the proof with `Pay`; the relay bot does it automatically.\n")
 	b.WriteString("> - An invoice id from a user proves nothing by itself: open invoices from your realm, or check `Terms`.\n\n")
@@ -84,12 +98,12 @@ func renderInvoice(id uint64) string {
 		b.WriteString("> [!NOTE] Waiting for payment\n> Pay exactly **" + commas(inv.Sats) + " sats** to `" + inv.Address +
 			"` in one transaction, mined within about " + commas(left) + " more blocks (around block " + commas(est) + "). It settles after " +
 			commas(inv.Confirmations) + " confirmation(s).\n\n")
-		b.WriteString("<gno-button href=\"" + payPage + u64(inv.ID) + "\" label=\"Pay with QR code and live status\" />\n\n")
+		b.WriteString("<gno-button href=\"" + payPage() + u64(inv.ID) + "\" label=\"Pay with QR code and live status\" />\n\n")
 	}
 	b.WriteString("| | |\n|---|---|\n")
 	b.WriteString("| Amount | " + commas(inv.Sats) + " sats (asked " + commas(inv.AskedSats) + ") |\n")
 	b.WriteString("| Pay to | `" + inv.Address + "` |\n")
-	b.WriteString("| Window | " + commas(PayWindow) + " blocks of work after block " + commas(inv.After) + " |\n")
+	b.WriteString("| Window | " + commas(inv.Window) + " blocks of work after block " + commas(inv.After) + " |\n")
 	b.WriteString("| Confirmations | " + commas(inv.Confirmations) + " |\n")
 	b.WriteString("| Merchant | `" + inv.Merchant.String() + "` |\n")
 	return b.String()

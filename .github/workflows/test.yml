@@ -60,6 +60,9 @@ jobs:
             ./p/btcspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap \
             ./r/btcpay ./r/btcnames ./r/btcgnomes
 
+      - name: Real-bitcoin deployment on real headers
+        run: GNOROOT=~/gno-src GNO=~/gno-src/bin/gno bash scripts/test_real_bitcoin.sh
+
       - name: Mutation testing (every mutant must be killed)
         run: GNOROOT=~/gno-src JOBS=4 bash scripts/mutants.sh
 

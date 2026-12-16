@@ -1,0 +1,74 @@
+package btcgnomes
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nt/uassert/v0"
+	"gno.land/r/realmtap/btcpay"
+	"gno.land/r/realmtap/btcrelay"
+)
+
+// Run with scripts/test_real_bitcoin.sh, which builds the realms the way scripts/deploy_onyx.sh
+// deploys them for real bitcoin: the relay's mainnet-gnoland config, and realPayTo as the address.
+
+// relayTo submits the real headers up to height, with Gno's clock just after that block.
+func relayTo(cur realm, height uint64) {
+	tip, _ := btcrelay.Tip()
+	testing.SetContext(testing.Context{Time: time.Unix(realTimes[height-realCheckpoint-1]+30, 0)})
+	btcrelay.SubmitHeaders(cross(cur), tip, strings.Join(realHeaders[tip-realCheckpoint:height-realCheckpoint], ""))
+}
+
+func TestGnomeForRealBitcoin(cur realm, t *testing.T) {
+	uassert.Equal(t, "bitcoin-mainnet", btcrelay.Network())
+	uassert.Equal(t, realPayTo, PayTo)
+	m, _ := Minted()
+	uassert.Equal(t, uint64(0), m) // the gnome paid for in test coins is not carried over
+
+	relayTo(cur, realHeight-1)
+	alice := testutils.TestAddress("alice")
+	testing.SetRealm(testing.NewUserRealm(alice))
+	inv := Mint(cross(cur))
+	uassert.Equal(t, uint64(realSats), btcpay.Get(inv).Sats)
+
+	// Another shop's invoice for the same payment, and one nobody pays.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop"))
+	slow := btcpay.Open(cross(cur), realPayTo, realSats, "proof comes late", 1)
+	unpaid := btcpay.Open(cross(cur), realPayTo, 5_000, "never paid", 1)
+
+	relayTo(cur, realHeight)
+	btcpay.Pay(cross(cur), inv, realRaw, realHeight, realProof, realPos)
+	uassert.Equal(t, 1, ClaimPaid(cross(cur)))
+	uassert.Equal(t, alice, OwnerOf("1"))
+	page := Render("1")
+	for _, want := range []string{"3,000 sats in Bitcoin block 979,800", "https://mempool.space/tx/", "gnomes/bitcoin/1.png"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("gnome page lacks %q:\n%s", want, page)
+		}
+	}
+	uassert.True(t, strings.Contains(Render(""), "[!WARNING] Real bitcoin"))
+
+	// The payment stays provable until the last block of the grace, and only then does the unpaid
+	// invoice expire: the relay keeps its blocks for longer than that.
+	end := uint64(realHeight - 1 + btcpay.PayWindow + btcpay.ClaimGrace)
+	relayTo(cur, end)
+	uassert.Equal(t, "open", btcpay.Status(slow))
+	uassert.Equal(t, "open", btcpay.Status(unpaid))
+	btcpay.Pay(cross(cur), slow, realRaw, realHeight, realProof, realPos)
+	uassert.True(t, btcpay.IsPaid(slow))
+	relayTo(cur, end+1)
+	uassert.Equal(t, "expired", btcpay.Status(unpaid))
+
+	// Pruning never cuts into the longest window there is.
+	longest := uint64(btcpay.PayWindow + btcpay.MaxRelayLag/btcpay.BlockSpacing + btcpay.ClaimGrace)
+	pruned := false
+	for h := end + 2; h <= realCheckpoint+uint64(len(realHeaders)); h++ {
+		relayTo(cur, h)
+		lowest, tip := btcrelay.Window()
+		uassert.True(t, tip-lowest > longest || lowest == realCheckpoint)
+		pruned = pruned || lowest > realCheckpoint
+	}
+	uassert.True(t, pruned)
+}

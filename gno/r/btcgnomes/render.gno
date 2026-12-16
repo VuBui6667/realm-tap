@@ -9,13 +9,23 @@ import (
 	"gno.land/r/realmtap/btcpay"
 )
 
-const (
-	payPage = "https://vubui6667.github.io/realm-tap/#/pay/"
-	appPage = "https://vubui6667.github.io/realm-tap/#/gnomes"
-	// 3D renders of each gnome, made from its traits by the web app's own three.js scene and
-	// published with the app (web/scripts/gnome-snapshots.mjs): <id>.png and <id>-s.png.
-	renders = "https://vubui6667.github.io/realm-tap/gnomes/"
-)
+const webApp = "https://vubui6667.github.io/realm-tap/"
+
+// The web app keeps the gnomes sold for real bitcoin apart from the ones sold for test coins: both
+// collections count from 1.
+func bitcoinPath() string {
+	if realBitcoin(payTo) {
+		return "bitcoin/"
+	}
+	return ""
+}
+
+func payPage() string { return webApp + "#/" + bitcoinPath() + "pay/" }
+func appPage() string { return webApp + "#/" + bitcoinPath() + "gnomes" }
+
+// renders is where the 3D renders of each gnome are, made from its traits by the web app's own
+// three.js scene and published with the app (web/scripts/gnome-snapshots.mjs): <id>.png and <id>-s.png.
+func renders() string { return webApp + "gnomes/" + bitcoinPath() }
 
 func Render(path string) string {
 	if path != "" {
@@ -31,6 +41,10 @@ func Render(path string) string {
 	b.WriteString("> [!NOTE] How\n> 1. Mint below. It returns a btcpay invoice.\n" +
 		"> 2. Open the invoice's **pay** link and send the exact amount within about 12 Bitcoin blocks.\n" +
 		"> 3. Once it confirms, the relay bot mints your gnome (or call `Claim` with the invoice id).\n\n")
+	if realBitcoin(payTo) {
+		b.WriteString("> [!WARNING] Real bitcoin\n> Payments can't be undone. A wrong amount, or one mined too late, still " +
+			"reaches the collection's address but mints nothing.\n\n")
+	}
 	b.WriteString("<gno-form exec=\"Mint\">\n</gno-form>\n\n")
 
 	if waiting.Size() > 0 {
@@ -39,7 +53,7 @@ func Render(path string) string {
 			o := orders.Get(k).(*Order)
 			inv := strconv.FormatUint(o.Invoice, 10)
 			b.WriteString("| [#" + inv + "](" + link("gno.land/r/realmtap/btcpay") + ":" + inv + ") | `" + short(o.Buyer.String()) +
-				"` | [pay](" + payPage + inv + ") |\n")
+				"` | [pay](" + payPage() + inv + ") |\n")
 			return false
 		})
 		b.WriteString("\n")
@@ -53,7 +67,7 @@ func Render(path string) string {
 	shown := 0
 	gnomes.ReverseIterate("", "", func(tid string, _ any) bool {
 		owner, _ := teller.OwnerOf(grc721.TokenID(tid))
-		b.WriteString("[![Sats Gnome #" + tid + " in 3D](" + renders + tid + "-s.png)](:" + tid + ")\n" +
+		b.WriteString("[![Sats Gnome #" + tid + " in 3D](" + renders() + tid + "-s.png)](:" + tid + ")\n" +
 			"**#" + tid + "** · `" + short(owner.String()) + "`\n\n")
 		shown++
 		return shown >= 24
@@ -76,8 +90,8 @@ func renderGnome(tid string) string {
 		paid = commas(in.Sats) + " sats in Bitcoin block " + commas(in.PaidHeight) + ", transaction " + tx
 	}
 	var b strings.Builder
-	b.WriteString("# Sats Gnome #" + tid + "\n\n![Sats Gnome #" + tid + " in 3D](" + renders + tid + ".png)\n\n")
-	b.WriteString("_Rendered in 3D from the traits below by the [Realm Tap web app](" + appPage + "), where you can turn it._\n\n")
+	b.WriteString("# Sats Gnome #" + tid + "\n\n![Sats Gnome #" + tid + " in 3D](" + renders() + tid + ".png)\n\n")
+	b.WriteString("_Rendered in 3D from the traits below by the [Realm Tap web app](" + appPage() + "), where you can turn it._\n\n")
 	b.WriteString("- **Owner:** `" + owner.String() + "`\n")
 	b.WriteString("- **Paid with:** " + paid + "\n")
 	b.WriteString("- **Invoice:** [btcpay #" + inv + "](" + link("gno.land/r/realmtap/btcpay") + ":" + inv + ")\n")
@@ -105,7 +119,7 @@ func isCarried(invoice uint64) bool {
 
 // explorer follows the network of the collection's address.
 func explorer() string {
-	if strings.HasPrefix(payTo, "bc1") {
+	if realBitcoin(payTo) {
 		return "https://mempool.space"
 	}
 	return "https://mempool.space/testnet4"

@@ -1,5 +1,9 @@
-"""Write btcswap test fixtures: 80 real headers after the relay checkpoint and two real
-transactions from block 977780 (data/txs_977780.json)."""
+"""Write the realms' test fixtures: 80 real headers after the relay checkpoint and two real
+transactions from block 977780. btcswap and btcinvoice use data/txs_977780.json; btcpay and the
+realms built like it cap what they take in real bitcoin, so they use the small payments in
+data/small_txs_977780.json.
+
+Usage: python3 gen_swap_fixtures.py HEADERS_JSON TXS_JSON OUT_GNO [PACKAGE]"""
 import json, sys
 headers_json, txs_json, out = sys.argv[1:4]
 pkg = sys.argv[4] if len(sys.argv) > 4 else "btcswap"

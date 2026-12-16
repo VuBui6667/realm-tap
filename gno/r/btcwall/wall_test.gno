@@ -11,7 +11,7 @@ import (
 )
 
 func TestWallPaidByRealBitcoinTx(cur realm, t *testing.T) {
-	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795763900, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:15], "")) // up to 977775
 
 	// The deploy-time PayTo is a testnet4 address; the test relay follows mainnet, so the wall starts closed.
@@ -30,9 +30,11 @@ func TestWallPaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.AbortsContains(t, cur, "1 to 280", func() { Post(cross(cur), " \n ", 5_000) })
 	uassert.AbortsContains(t, cur, "1 to 280", func() { Post(cross(cur), strings.Repeat("a", 281), 5_000) })
 	uassert.AbortsContains(t, cur, "at least 1,000", func() { Post(cross(cur), "cheap", 999) })
+	uassert.AbortsContains(t, cur, "at most 10,000 in real bitcoin", func() { Post(cross(cur), "dear", MaxPostSats+1) })
+	uassert.True(t, strings.Contains(ConfigJSON(), `"max_sats":10000`))
 	uassert.True(t, strings.Contains(PostsJSON("pending", 10), `"message":"gm from *bitcoin* [link](x)"`))
 
-	testing.SetContext(testing.Context{Time: time.Unix(1795780000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795769000, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780: 1 confirmation
 
 	uassert.AbortsContains(t, cur, "exact amount to the wall", func() {
@@ -73,8 +75,16 @@ func TestWallPaidByRealBitcoinTx(cur realm, t *testing.T) {
 
 	// A post nobody pays expires after its window and grace, and frees its amount.
 	id3 := Post(cross(cur), "never paid", 5_000)
-	testing.SetContext(testing.Context{Time: time.Unix(1796000000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795808700, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977780, strings.Join(fixtureHeaders[20:80], "")) // up to 977840
 	uassert.True(t, strings.Contains(PostsJSON("expired", 10), `"id":`+u64(id3)+`,`))
 	Post(cross(cur), "reuses the amount", 5_000)
+
+	// Posts made while the relay is behind get longer; far behind, none is taken.
+	tipTime := int64(btcrelay.TipTime())
+	testing.SetContext(testing.Context{Time: time.Unix(tipTime+2*BlockSpacing, 0)})
+	late := Post(cross(cur), "the relay is two blocks behind", 6_000)
+	uassert.Equal(t, uint64(PayWindow+2), BlocksLeft(late))
+	testing.SetContext(testing.Context{Time: time.Unix(tipTime+MaxRelayLag+1, 0)})
+	uassert.AbortsContains(t, cur, "relay is behind", func() { Post(cross(cur), "too late", 7_000) })
 }

@@ -12,7 +12,7 @@ import (
 )
 
 func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
-	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795763900, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:15], "")) // up to 977775
 	pay := fixtureP2WPKH
 	payTo, price = pay.address, pay.sats // the test relay follows mainnet: use the real payment's terms
@@ -28,7 +28,7 @@ func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
 	uassert.Equal(t, uint64(1), w)
 
 	// The payment confirms; anyone submits it to btcpay, then anyone mints: the gnome is alice's.
-	testing.SetContext(testing.Context{Time: time.Unix(1795780000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795769000, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780
 	btcpay.Pay(cross(cur), inv, pay.raw, pay.height, pay.proof, pay.pos)
 	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("bot")))
@@ -64,13 +64,13 @@ func TestGnomePaidInBitcoin(cur realm, t *testing.T) {
 	uassert.NotEqual(t, inv, inv2)
 
 	page := Render("")
-	for _, want := range []string{"**2** of 210 minted", `<gno-form exec="Mint">`, "(" + renders + "2-s.png)](:2)", "[pay](" + payPage, commas(price) + " sats** each"} {
+	for _, want := range []string{"**2** of 210 minted", `<gno-form exec="Mint">`, "(" + renders() + "2-s.png)](:2)", "[pay](" + payPage(), commas(price) + " sats** each"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page lacks %q:\n%s", want, page)
 		}
 	}
 	one := Render("2")
-	for _, want := range []string{paidTx, bob.String(), "- **Paid with:** ", "(" + renders + "2.png)", "data:image/svg+xml;base64,", " sats in Bitcoin block ", "https://mempool.space/tx/" + paidTx, "SATGNOME #2"} {
+	for _, want := range []string{paidTx, bob.String(), "- **Paid with:** ", "(" + renders() + "2.png)", "data:image/svg+xml;base64,", " sats in Bitcoin block ", "https://mempool.space/tx/" + paidTx, "SATGNOME #2"} {
 		if !strings.Contains(one, want) {
 			t.Fatalf("gnome page lacks %q:\n%s", want, one)
 		}
