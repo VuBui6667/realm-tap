@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { useChain } from "@/hooks/use-chain"
-import { useBitcoin } from "@/hooks/use-realms"
+import { useBitcoin, useMarkets } from "@/hooks/use-realms"
 import { useWallet } from "@/hooks/use-wallet"
 import { findPaidTx, findPayment } from "@/lib/btc"
 import { BITCOIN_REALMS, TEST_REALMS, type Realms } from "@/lib/config"
@@ -21,7 +20,7 @@ async function withConfirmations(relay: string, found: Payment | null): Promise<
   }
   return found
 }
-export const readOrderPayment = async (network: string, order: Order) => withConfirmations(TEST_REALMS.relay, await findPayment(network, order))
+export const readOrderPayment = async ({ relay, network }: Realms, order: Order) => withConfirmations(relay, await findPayment(network, order))
 export const readPayment = async ({ relay, network }: Realms, address: string, p: { sats: number; after: number; deadline: number }) =>
   withConfirmations(relay, await findPaidTx(network, address, p.sats, p.after, p.deadline))
 
@@ -47,7 +46,7 @@ export function orderStage(order: Order, payment: Payment | null, need: number, 
   return stageOf(payment, r.blocks_left, need)
 }
 
-export type Swap = { order: Order; payment: Payment | null; stage: Stage }
+export type Swap = { realms: Realms; order: Order; payment: Payment | null; stage: Stage }
 /** A gnome, a wall post or an invoice of this account. */
 export type Item = {
   key: string
@@ -70,7 +69,7 @@ type Activity = {
   /** Orders this account reserved and has not received yet; null until their payments were looked for. */
   buying: Swap[] | null
   /** This account's orders whose buyer didn't pay in time: their deposit can be taken. */
-  unpaid: Order[]
+  unpaid: { realms: Realms; order: Order }[]
   /** Gnomes, posts and invoices; null until read. */
   items: Item[] | null
   /** How many things wait for this account to do something. */
@@ -122,15 +121,15 @@ async function loadItems(account: string, realms: Realms): Promise<Item[]> {
 
 /** What the connected account has going, shared by the header, the strip under it, My orders and the wall. */
 export function ActivityProvider({ children }: { children: ReactNode }) {
-  const { orders, relay, config, updatedAt } = useChain()
+  const markets = useMarkets()
   const { account } = useWallet()
   const { state: bitcoin } = useBitcoin()
   const [buying, setBuying] = useState<Swap[] | null>(null)
   const [items, setItems] = useState<Item[] | null>(null)
-  const [unpaid, setUnpaid] = useState<Order[]>([])
+  const [unpaid, setUnpaid] = useState<Activity["unpaid"]>([])
   const [turn, setTurn] = useState(0)
-  const network = relay?.network
-  const need = config?.min_confirmations ?? 2
+  // Without its relay a market can't say how far a payment is.
+  const ready = markets.every((m) => m.relay || (!m.loading && m.updatedAt === null && m.realms.real))
 
   useEffect(() => {
     setBuying(null)
@@ -139,17 +138,18 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
   }, [account])
 
   useEffect(() => {
-    if (!account || !network) return
+    if (!account || !ready) return
     let live = true
-    const mine = orders.filter((o) => o.status === "reserved" && o.reservation?.buyer === account)
-    mine.forEach(rememberPurchase)
-    const swaps = mine.map(async (order) => {
-      const payment = await readOrderPayment(network, order)
-      return { order, payment, stage: orderStage(order, payment, need, relay) }
+    const all = markets.flatMap(({ realms, relay, config, orders }) => orders.map((order) => ({ realms, relay, order, need: config?.min_confirmations ?? 2 })))
+    const mine = all.filter(({ order: o }) => o.status === "reserved" && o.reservation?.buyer === account)
+    mine.forEach(({ realms, order }) => rememberPurchase(order, realms.real))
+    const swaps = mine.map(async ({ realms, relay, order, need }): Promise<Swap> => {
+      const payment = await readOrderPayment(realms, order)
+      return { realms, order, payment, stage: orderStage(order, payment, need, relay) }
     })
     // The swap calls a reservation over without knowing of a payment, so look for one before saying nobody paid.
-    const lapsed = orders.filter((o) => o.seller === account && o.reservation?.expirable).map(async (order) =>
-      orderStage(order, await readOrderPayment(network, order), need, relay) === "late" ? order : null)
+    const lapsed = all.filter(({ order: o }) => o.seller === account && o.reservation?.expirable).map(async ({ realms, relay, order, need }) =>
+      orderStage(order, await readOrderPayment(realms, order), need, relay) === "late" ? { realms, order } : null)
     Promise.all(lapsed).then((o) => live && setUnpaid(o.filter((x) => x !== null)), () => undefined)
     // When a site does not answer, what was read last stays.
     Promise.all(swaps).then((s) => live && setBuying(s), () => undefined)
@@ -159,7 +159,7 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false
     }
-  }, [account, network, orders, need, relay, bitcoin, updatedAt, turn])
+  }, [account, ready, markets, bitcoin, turn])
 
   const reload = useCallback(() => setTurn((n) => n + 1), [])
   const value = useMemo(() => {

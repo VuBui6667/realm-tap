@@ -108,7 +108,7 @@ function MainnetRelay({ pkg, paying }: { pkg: string; paying: boolean }) {
         title={paying ? (ok ? "Real bitcoin can be checked right now" : "Real bitcoin can’t be checked right now") : "Real Bitcoin, checked the same way"}
         figures={[["Newest block here", num(status.tip)], ["Bitcoin is at", tip === null ? "Unknown" : num(tip)]]}
       >
-        {paying ? "Gnomes and wall posts paid for in real bitcoin are proven against these blocks. When they fall more than 3 hours behind, new ones are paused."
+        {paying ? "Everything paid for in real bitcoin is proven against these blocks. When they fall more than 3 hours behind, new payments are paused."
           : "Nothing is paid with this one yet. It shows that the same checks work on Bitcoin’s main network. Payments here use testnet4."}
       </Verdict>
       <div className="two">

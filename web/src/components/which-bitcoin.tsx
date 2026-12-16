@@ -6,13 +6,14 @@ import { go, type Route } from "@/hooks/use-route"
 import { switchNetwork } from "@/lib/config"
 
 /** Switches a page between test coins and real bitcoin, once real bitcoin can be paid. */
-export function WhichBitcoin({ page }: { page: "gnomes" | "wall" }) {
-  const { state, relay } = useBitcoin()
+export function WhichBitcoin({ page }: { page: "market" | "gnomes" | "wall" }) {
+  const { state, swap, relay } = useBitcoin()
   const { real } = useRealms()
-  if (state !== "open" || !relay) return null
+  if ((page === "market" ? swap : state) !== "open" || !relay) return null
+  const path = page === "market" ? "" : page
   return (
     <div className="tabs-line">
-      <Tabs label="Pay with" value={real ? "real" : "test"} onChange={(v) => go(v === "real" ? `/bitcoin/${page}` : `/${page}`)} options={[{ value: "test", label: "Test bitcoin, free" }, { value: "real", label: "Real bitcoin" }]} />
+      <Tabs label="Pay with" value={real ? "real" : "test"} onChange={(v) => go(v === "real" ? `/bitcoin/${path}` : `/${path}`)} options={[{ value: "test", label: "Test bitcoin, free" }, { value: "real", label: "Real bitcoin" }]} />
     </div>
   )
 }
@@ -27,9 +28,11 @@ export function RealBadge() {
  * Until then nothing on it could be paid for, so what stands in for it is framed as a test page.
  */
 export function RealBitcoinGate({ page, children }: { page: Route["page"]; children: ReactNode }) {
-  const { state, relay } = useBitcoin()
+  const { state: core, swap, relay } = useBitcoin()
+  const trading = page === "market" || page === "sell" || page === "order"
+  const state = trading ? swap : core
   if (state === "open" && relay) return children
-  const test = page === "wall" || page === "wallpost" ? { href: "#/wall", label: "Use the test wall" } : { href: "#/gnomes", label: "See the test gnomes" }
+  const test = trading ? { href: "#/", label: "See the test market" } : page === "wall" || page === "wallpost" ? { href: "#/wall", label: "Use the test wall" } : { href: "#/gnomes", label: "See the test gnomes" }
   return (
     <RealmsProvider real={false}>
       <Chrome page={page}>
@@ -42,8 +45,8 @@ export function RealBitcoinGate({ page, children }: { page: Route["page"]; child
               </>
             ) : (
               <>
-                <div className="page-head"><div><h1>Real bitcoin isn’t open yet</h1><p className="quiet">Don’t send any for now, as nothing here could count it. The same page works with free test coins.</p></div></div>
-                <div className="row"><a className="btn" href={test.href}>{test.label}</a></div>
+                <div className="page-head"><div><h1>{trading && core === "open" ? "The market doesn’t take real bitcoin yet" : "Real bitcoin isn’t open yet"}</h1><p className="quiet">Don’t send any for now, as nothing here could count it. The same page works with free test coins.</p></div></div>
+                <div className="row"><a className="btn" href={test.href}>{test.label}</a>{trading && core === "open" && <a className="btn line" href="#/bitcoin/gnomes">Get a gnome with real bitcoin</a>}</div>
               </>
             )}
         </main>

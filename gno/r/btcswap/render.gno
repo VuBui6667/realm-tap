@@ -22,14 +22,17 @@ func Render(path string) string {
 
 func renderBook() string {
 	tip, _ := btcrelay.Tip()
-	minConf, _ := rules()
 	var b strings.Builder
 	b.WriteString("# Realm Tap — GNOT for bitcoin, no middleman\n\n")
 	b.WriteString("Sellers lock GNOT here. Buyers pay bitcoin straight to the seller's address. ")
 	b.WriteString("This realm checks the Bitcoin payment itself, against Bitcoin headers verified on Gno.land, ")
 	b.WriteString("and releases the GNOT. No custodian, no bridge, no oracle.\n\n")
 	b.WriteString(ufmt.Sprintf("Network: **%s**. Bitcoin tip seen by the relay: **%d**. Payments need **%d** confirmations.\n\n",
-		btcrelay.Network(), tip, minConf))
+		btcrelay.Network(), tip, rules().minConf))
+	if realBitcoin() {
+		b.WriteString("> [!WARNING] Real bitcoin\n")
+		b.WriteString(ufmt.Sprintf("> A payment can't be undone or refunded, and this code has had no outside audit. An order may ask for at most %d sats.\n\n", uint64(MaxPriceSats)))
+	}
 	b.WriteString("| Order | GNOT | Price (sats) | Status |\n|---|---|---|---|\n")
 	n := 0
 	orders.ReverseIterate("", "", func(_ string, v any) bool {
@@ -63,8 +66,8 @@ func renderOrder(id uint64) string {
 		b.WriteString(ufmt.Sprintf("\n**Reserved by** %s\n\n", r.Buyer.String()))
 		b.WriteString(ufmt.Sprintf("Pay **exactly %d sats** to `%s`, ", r.Sats, o.BTCAddress))
 		b.WriteString(ufmt.Sprintf("mined after block **%d** and within about **%d** more blocks. ", r.After, blocksLeft(r.After, r.afterHash, r.Window)))
-		minConf, _ := rules()
-		b.WriteString(ufmt.Sprintf("After %d confirmations, submit the transaction with Claim.\n", minConf))
+		b.WriteString("Any other amount, two payments, or a later block releases nothing. ")
+		b.WriteString(ufmt.Sprintf("After %d confirmations, submit the transaction with Claim.\n", rules().minConf))
 	case "filled":
 		b.WriteString(ufmt.Sprintf("\n**Paid by Bitcoin transaction** `%s`\n", o.FilledTx))
 	}

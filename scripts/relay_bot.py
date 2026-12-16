@@ -245,7 +245,7 @@ def find_fork_point(lowest, tip, relay_has, btc_hash_at_fn):
     return None
 
 
-def sync_once(relay, a):
+def sync_once(relay, a, after_batch=None):
     lowest, rtip = relay.window()
     btip = btc_tip_height()
     # Common case: the relay's tip is still on Bitcoin's chain.
@@ -280,6 +280,8 @@ def sync_once(relay, a):
         log(f"submitted {parent + 1}-{end} ({len(headers)} headers, {gas / 1e6:.1f}M gas)")
         sent += len(headers)
         parent = end
+        if after_batch and parent < btip:
+            after_batch()
     return sent
 
 
@@ -290,12 +292,30 @@ def below_reserve(relay, a):
     bal = relay.balance_ugnot(a.address)
     if bal is not None and bal >= a.reserve * 1e6:
         return False
+    if owes_payers(relay, a):
+        log(f"{a.pkgpath}: low on GNOT, but somebody may have paid: going on")
+        return False
     log(f"{a.pkgpath}: paused, the key has {'an unknown balance' if bal is None else f'{bal / 1e6:.2f} GNOT'} and {a.reserve:g} are kept for the other relays")
     return True
 
 
+def owes_payers(relay, a):
+    """Whether anything waits for a bitcoin payment here. Pausing then could cost whoever paid: without
+    new headers their payment can't be proven, and a reservation can be ended once they come."""
+    waiting = ([(a.swap, 'OrdersJSON("reserved", 1)')] if a.swap else []) + ([(a.wall, 'PostsJSON("pending", 1)')] if a.wall else []) \
+        + [(p, 'InvoicesJSON("open", 1)') for p in a.btcpay or []]
+    for pkg, expr in waiting:
+        try:
+            if json.loads(relay.qeval_string(pkg, expr)):
+                return True
+        except Exception as e:
+            log(f"{pkg}: {e}")
+    return False
+
+
 # ---------- swap settlement and wall posts ----------
 
+PAGE = 100  # most orders OrdersJSON returns at once
 MAX_PAGES = 8  # 25 confirmed transactions per Esplora page
 
 
@@ -324,7 +344,7 @@ def find_paid_txs(addr, sats, after, deadline):
         h = st.get("block_height")
         if not isinstance(h, int) or not (after < h <= deadline):
             continue
-        paid = sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == addr)
+        paid = sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == addr.lower())
         if paid != sats:
             continue
         txid, block_hash = tx.get("txid", ""), st.get("block_hash", "")
@@ -375,13 +395,35 @@ def proof_args(txid):
     return raw, "".join(proof["merkle"]), proof["pos"]
 
 
+def reserved_orders(relay, swap):
+    """Every reserved order. One page is enough unless somebody floods the market, perhaps to hide a paid one."""
+    orders = json.loads(relay.qeval_string(swap, f'OrdersJSON("reserved", {PAGE})'))
+    page = orders
+    while len(page) == PAGE:
+        try:
+            page = json.loads(relay.qeval_string(swap, f'OrdersBeforeJSON("reserved", {int(page[-1]["id"])}, {PAGE})'))
+        except Exception as e:  # testnet4/btcswap/v6 and older have no pages
+            log(f"more than {PAGE} reserved orders, and no way to read the rest: {e}")
+            break
+        orders += page
+    return orders
+
+
+def payments(what, *args):
+    """find_paid_txs for one order among many: when it can't be looked up, the others still are."""
+    try:
+        return find_paid_txs(*args)
+    except Exception as e:
+        log(f"{what}: {e}")
+        return []
+
+
 def settle_once(relay, a, tried):
     cfg = json.loads(relay.qeval_string(a.swap, "ConfigJSON()"))
-    orders = json.loads(relay.qeval_string(a.swap, 'OrdersJSON("reserved", 100)'))
     settled = 0
-    for o in orders:
+    for o in reserved_orders(relay, a.swap):
         res = o["reservation"]
-        candidates = find_paid_txs(o["btc_address"], res["sats"], res["after"], res["deadline"])
+        candidates = payments(f"order #{o['id']}", o["btc_address"], res["sats"], res["after"], res["deadline"])
         settled += settle_first(
             relay, o["id"], candidates, cfg["min_confirmations"], tried,
             lambda raw, h, proof, pos, i=o["id"]: relay.call(a.swap, "Claim", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
@@ -395,12 +437,24 @@ def settle_wall_once(relay, a, tried):
     posts = json.loads(relay.qeval_string(a.wall, 'PostsJSON("pending", 100)'))
     published = 0
     for p in posts:
-        candidates = find_paid_txs(cfg["address"], p["sats"], p["after"], p["deadline"])
+        candidates = payments(f"wall post #{p['id']}", cfg["address"], p["sats"], p["after"], p["deadline"])
         published += settle_first(
             relay, ("wall", p["id"]), candidates, cfg["confirmations"], tried,
             lambda raw, h, proof, pos, i=p["id"]: relay.call(a.wall, "Confirm", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
             f"published wall post #{p['id']}")
     return published
+
+
+def settle_all(relay, a, tried):
+    """Settle every realm given. One that fails (not approved yet, say) must not hold up the others."""
+    jobs = [("swap", a.swap, settle_once), ("wall", a.wall, settle_wall_once), ("btcpay", a.btcpay, settle_btcpay_once),
+            ("gnomes", a.gnomes and a.btcpay, lambda r, args, _: mint_gnomes_once(r, args))]
+    for name, wanted, settle in jobs:
+        if wanted:
+            try:
+                settle(relay, a, tried)
+            except Exception as e:
+                log(f"{name}: {e}")
 
 
 def settle_btcpay_once(relay, a, tried):
@@ -414,7 +468,7 @@ def settle_btcpay_realm(relay, path, tried):
     invoices = json.loads(relay.qeval_string(path, 'InvoicesJSON("open", 100)'))
     settled = 0
     for inv in invoices:
-        candidates = find_paid_txs(inv["address"], inv["sats"], inv["after"], inv["deadline"])
+        candidates = payments(f"invoice #{inv['id']}", inv["address"], inv["sats"], inv["after"], inv["deadline"])
         settled += settle_first(
             relay, (path, inv["id"]), candidates, inv["confirmations"], tried,
             lambda raw, h, proof, pos, i=inv["id"]: relay.call(path, "Pay", [i, raw, h, proof, pos], 300_000_000, 1_000_000),
@@ -495,15 +549,9 @@ def main():
                     break
                 time.sleep(a.interval)
                 continue
-            n = sync_once(relay, a)
-            if a.swap:
-                settle_once(relay, a, tried)
-            if a.wall:
-                settle_wall_once(relay, a, tried)
-            if a.btcpay:
-                settle_btcpay_once(relay, a, tried)
-            if a.gnomes and a.btcpay:
-                mint_gnomes_once(relay, a)
+            # Far behind, settle between batches: the relay keeps few blocks, and a payment must be claimed before its own is dropped.
+            n = sync_once(relay, a, lambda: settle_all(relay, a, tried))
+            settle_all(relay, a, tried)
             lowest, tip = relay.window()
             msg = f"relay tip {tip} (window from {lowest})" + (f", +{n} headers" if n else ", up to date")
             if a.address:

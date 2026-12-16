@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Ext } from "@/components/kit"
+import { useBitcoinOnMainnet } from "@/hooks/use-realms"
 import { BCH_RELAY, REPO } from "@/lib/config"
 import { ago, num } from "@/lib/format"
 import { qevalJSON } from "@/lib/gno"
@@ -12,7 +13,8 @@ type Chain = { name: string; status: "Live" | "On testnet" | "Planned" | "Explor
 const CHAINS: Chain[] = [
   {
     name: "Bitcoin", status: "Live",
-    text: "Buy GNOT, get a gnome or write on the wall. The market takes free test coins for now. On mainnet, gnomes and the wall take real bitcoin too.",
+    text: "Buy GNOT, get a gnome or write on the wall.",
+    extra: <WhereRealBitcoin />,
     action: <a className="btn line sm" href="#/">Buy GNOT</a>,
   },
   {
@@ -34,6 +36,12 @@ const CHAINS: Chain[] = [
     text: "Validators vote on each block there. We’re looking for a way to check those votes on Gno.land that doesn’t cost too much. No promise yet.",
   },
 ]
+
+/** Asked of mainnet, as the market for real bitcoin opens after the rest. */
+function WhereRealBitcoin() {
+  const { swap } = useBitcoinOnMainnet()
+  return <p className="quiet">{swap === "open" ? "On mainnet, all three take real bitcoin as well as free test coins." : "The market takes free test coins for now. On mainnet, gnomes and the wall take real bitcoin too."}</p>
+}
 
 /** Read from the relay itself, so the page never claims more than what is on chain. */
 function NewestBchBlock() {

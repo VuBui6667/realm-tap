@@ -39,7 +39,7 @@ function footerRealm(page: Route["page"], realms: Realms) {
     case "replay": return CONFIG.relay
     case "pay":
     case "build": return realms.btcpay
-    default: return CONFIG.swap
+    default: return realms.swap
   }
 }
 

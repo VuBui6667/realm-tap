@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 
 export type Route =
-  | { page: "market" }
-  | { page: "sell" }
-  | { page: "order"; id: number }
-  | { page: "orders"; listed: boolean }
+  | { page: "market"; real?: boolean }
+  | { page: "sell"; real?: boolean }
+  | { page: "order"; id: number; real?: boolean }
+  /** `listed` names the market an order was just put on, to point at it. */
+  | { page: "orders"; listed: "test" | "real" | null }
   | { page: "desk" }
   | { page: "relay" }
   | { page: "chains" }
@@ -20,18 +21,19 @@ export type Route =
 
 // Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/orders, #/desk,
 // #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try.
-// #/bitcoin/gnomes, #/bitcoin/wall, #/bitcoin/wall/5 and #/bitcoin/pay/7 are the same pages for real bitcoin.
+// The market, #/sell, orders, gnomes, the wall and #/pay have the same page for real bitcoin under #/bitcoin/:
+// #/bitcoin/ is the market, #/bitcoin/order/12 an order there. #/orders lists both.
+const BOTH = new Set<Route["page"]>(["market", "sell", "order", "wall", "wallpost", "pay", "gnomes"])
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "")
-  if (path.startsWith("bitcoin/")) {
+  if (path === "bitcoin" || path.startsWith("bitcoin/")) {
     const route = parseRoute(path.slice("bitcoin/".length))
-    const both = route.page === "wall" || route.page === "wallpost" || route.page === "pay" || route.page === "gnomes"
-    return both ? { ...route, real: true } : { page: "notfound", path }
+    return BOTH.has(route.page) && !("real" in route) ? ({ ...route, real: true } as Route) : { page: "notfound", path }
   }
   const [head, arg] = path.split("/")
   if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
   if (head === "pay" && arg && /^\d+$/.test(arg)) return { page: "pay", id: Number(arg) }
-  if (head === "orders") return { page: "orders", listed: arg === "listed" }
+  if (head === "orders") return { page: "orders", listed: arg === "listed" ? "test" : arg === "listed-bitcoin" ? "real" : null }
   if (head === "desk") return { page: "desk" }
   if (head === "relay") return { page: "relay" }
   if (head === "chains") return { page: "chains" }

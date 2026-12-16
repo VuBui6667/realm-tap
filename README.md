@@ -232,7 +232,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/bchrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 87 tests (about 20 s);
+`gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/bchrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 93 tests (about 20 s);
 `scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `scripts/test_real_bitcoin.sh` — the deployment for real bitcoin: a real
@@ -394,7 +394,7 @@ btcnames, the SDK, the MCP server and the web app.
 
 **Q2 2027: Harden.**
 - An external security audit of `btcspv`, `btcrelay`, `btcpay` and `btcswap`, after which the caps
-  go up and the market can sell GNOT for real bitcoin. So far the code has had two internal reviews.
+  on real bitcoin go up. So far the code has had two internal reviews.
 - Close the limits still open in [SECURITY.md](SECURITY.md): reservations that fill the swap's
   global cap, and invoice spam against realms that let anyone open invoices (a refundable deposit
   becomes the default in the integration guide).
