@@ -20,7 +20,12 @@ PLENTY = 1000 * G
 
 def order(oid, gnot, sats, status="open", address="tb1qx", seller="owner", expirable=False):
     return {"id": oid, "ugnot": int(gnot * G), "price_sats": sats, "status": status, "btc_address": address,
-            "seller": seller, "reservation": {"expirable": expirable} if status == "reserved" else None}
+            "seller": seller, "reservation": {"expirable": expirable, "sats": sats + 1, "after": 100, "window": 12} if status == "reserved" else None}
+
+
+def payment(sats, height=None, address="p1", txid="tx"):
+    status = {"confirmed": True, "block_height": height} if height else {"confirmed": False}
+    return {"txid": txid, "status": status, "vout": [{"scriptpubkey_address": address, "value": sats}, {"value": 5}]}
 
 
 def plan(mine=(), market=100, budget=PLENTY, owner=PLENTY, free=("a", "b", "c"), policy=POLICY, floor=1000):
@@ -157,10 +162,10 @@ class SessionTest(unittest.TestCase):
 
 class FakeChain:
     class a:
-        owner, allow = "owner", "vm/exec:swap"
+        owner, allow, network = "owner", "vm/exec:swap", "mainnet"
 
-    def __init__(self, session, orders=(), tip_time=1000):
-        self._session, self._orders, self.tip_time, self.calls = session, list(orders), tip_time, []
+    def __init__(self, session, orders=(), tip_time=1000, tip=125):
+        self._session, self._orders, self.tip_time, self.tip, self.calls = session, list(orders), tip_time, tip, []
 
     def session(self):
         return self._session
@@ -169,7 +174,7 @@ class FakeChain:
         return self._orders
 
     def config(self):
-        return {"min_price_sats": 1000, "relay_tip_time": self.tip_time}
+        return {"min_price_sats": 1000, "relay_tip_time": self.tip_time, "relay_tip": self.tip}
 
     def balance(self):
         return PLENTY
@@ -187,10 +192,36 @@ def fetch(url):
             "tick": {"bid": [float(usd)], "ask": [float(usd)]}}
 
 
+class PaidInTimeTest(unittest.TestCase):
+    """Reserved after block 100 for 12 blocks, 1,112 sats to p1; the relay keeps at most 32 blocks."""
+
+    def paid(self, *txs, tip=125):
+        return desk.paid_in_time(order(1, 11, 1111, "reserved", "p1", expirable=True), tip, 32, lambda url: list(txs))
+
+    def test_first_and_last_block_of_the_window_count(self):
+        self.assertEqual([self.paid(payment(1112, h)) for h in (100, 101, 112, 113)], [None, "tx", "tx", None])
+
+    def test_only_the_exact_amount_to_the_address(self):
+        self.assertIsNone(self.paid(payment(1111, 105), payment(1112, 105, "p2")))
+        self.assertEqual(self.paid(payment(9, 104, txid="dust"), payment(1112, 105)), "tx")
+
+    def test_unconfirmed_counts_only_while_the_next_block_is_in_the_window(self):
+        self.assertEqual([self.paid(payment(1112), tip=t) for t in (111, 112)], ["tx", None])
+
+    def test_not_after_the_relay_dropped_its_block(self):
+        self.assertEqual([self.paid(payment(1112, 105), tip=t) for t in (136, 137)], ["tx", None])
+
+
 class RoundTest(unittest.TestCase):
-    def go(self, chain, now=1000):
+    def go(self, chain, now=1000, txs=()):
+        def get(url):
+            if "/address/" not in url:
+                return fetch(url)
+            if txs is None:
+                raise OSError("mempool.space is down")
+            return list(txs)
         with contextlib.redirect_stdout(io.StringIO()):
-            desk.run_round(chain, POLICY, ["p1", "p2", "p3"], now=lambda: now, fetch=fetch)
+            desk.run_round(chain, POLICY, ["p1", "p2", "p3"], now=lambda: now, fetch=get)
         return chain.calls
 
     def test_posts_to_unused_approved_addresses(self):
@@ -209,6 +240,14 @@ class RoundTest(unittest.TestCase):
     def test_ends_lapsed_reservations(self):
         chain = FakeChain(session(limit=1), [order(1, 11, 1111, "reserved", "p1", expirable=True), order(2, 11, 1111, "reserved", "p2")])
         self.assertEqual(self.go(chain), [("Expire", [1], 0)])
+
+    def test_never_ends_a_reservation_that_was_paid_in_time(self):
+        lapsed = [order(1, 11, 1111, "reserved", "p1", expirable=True)]
+        self.assertEqual(self.go(FakeChain(session(limit=1), lapsed), txs=[payment(1112, 105)]), [])
+        self.assertEqual(self.go(FakeChain(session(limit=1), lapsed), txs=[payment(1112, 120)]), [("Expire", [1], 0)])
+
+    def test_keeps_the_reservation_when_the_payment_cannot_be_looked_up(self):
+        self.assertEqual(self.go(FakeChain(session(limit=1), [order(1, 11, 1111, "reserved", "p1", expirable=True)]), txs=None), [])
 
     def test_posts_nothing_while_the_relay_is_behind_but_still_withdraws(self):
         chain = FakeChain(session(), [order(1, 11, 100, "open", "p1")], tip_time=1000 - desk.MAX_RELAY_LAG - 1)

@@ -14,7 +14,8 @@ would let one bitcoin payment settle an order on each.) The spend limit is what 
 Each round:
   1. reads the session: live, and how much of its limit is left;
   2. reads GNOT and BTC prices from several exchanges, and holds if they disagree;
-  3. ends expired reservations of its orders, and withdraws orders that fell under the market;
+  3. ends expired reservations of its orders, unless the buyer paid in time and the swap can still
+     release the GNOT, and withdraws orders that fell under the market;
   4. fills the empty rungs of the policy's ladder while the limit and the owner's balance allow.
 
 Nothing is stored between rounds: the order book is the desk's memory. Standard library only.
@@ -46,6 +47,9 @@ MAX_DEPOSIT = 1_000_000       # ugnot of storage deposit one call may lock (an o
 CALL_RESERVE = 1_000_000      # ugnot of the session's limit kept back, to withdraw orders and end reservations
 SIMULATED_GAS = 60_000_000    # ceiling for dry runs, which cost nothing
 MAX_RELAY_LAG = 3 * 60 * 60   # btcswap refuses reservations past this, so posting would be pointless
+ESPLORA = "https://mempool.space/testnet4/api"
+# Most blocks each network's relay ever stores (keepWindow + pruneSlack): an older payment can't be claimed.
+RELAY_KEEPS = {"mainnet": 32, "onyx": 176, "local": 176}
 OPEN, RESERVED = "open", "reserved"
 
 
@@ -139,6 +143,26 @@ def market_rate(policy, fetch=get_json):
     gnot = agreed("GNOT/USD", quotes(GNOT_USD, fetch), policy["max_price_gap_pct"])
     btc = agreed("BTC/USD", quotes(BTC_USD, fetch), policy["max_price_gap_pct"])
     return gnot / btc * 1e8, gnot, btc
+
+
+# ---------- bitcoin ----------
+
+def paid_in_time(order, tip, keeps, fetch=get_json):
+    """The payment that can still release an order whose reservation the swap calls expired, or None.
+
+    The swap ends a reservation early once the relay has pruned the block it started at, even when the
+    buyer paid in time and only the confirmations are missing. Until somebody calls Expire the payment
+    still counts, so the desk must not. The rule is the swap's own for that case: mined within the
+    window, counted in heights. A payment not in a block yet could make the next one at best.
+    """
+    r = order["reservation"]
+    for tx in fetch(f"{ESPLORA}/address/{order['btc_address']}/txs"):
+        if sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == order["btc_address"]) != r["sats"]:
+            continue
+        height = tx["status"]["block_height"] if tx["status"]["confirmed"] else tip + 1
+        if r["after"] < height <= r["after"] + r["window"] and tip - height < keeps:
+            return tx["txid"]
+    return None
 
 
 # ---------- decisions (pure) ----------
@@ -314,15 +338,23 @@ def run_round(chain, policy, payouts, now=time.time, fetch=get_json):
     log(f"GNOT ${gnot:.5f}, BTC ${btc:,.0f}: market {market:.1f} sats/GNOT; {budget / GNOT:g} GNOT of the session left; "
         f"orders open {sum(o['status'] == OPEN for o in mine)}, reserved {sum(o['status'] == RESERVED for o in mine)}")
 
+    cfg = chain.config()
     for o in mine:
         if o["status"] == RESERVED and o["reservation"]["expirable"]:
             try:
+                paid = paid_in_time(o, cfg["relay_tip"], RELAY_KEEPS[chain.a.network], fetch)
+            except Exception as e:  # not knowing is no reason to take a deposit; the next round asks again
+                log(f"order {o['id']}: could not look for its payment, so the reservation stays: {e}")
+                continue
+            if paid:
+                log(f"order {o['id']}: paid in time by {paid}, waiting for confirmations; the reservation stays")
+                continue
+            try:
                 _, tx, _ = chain.call("Expire", [o["id"]])
-                log(f"order {o['id']}: the buyer never paid; reservation ended, deposit kept {tx}")
+                log(f"order {o['id']}: not paid in time; reservation ended, deposit kept {tx}")
             except Refused as e:
                 log(f"order {o['id']}: could not end the reservation: {e}")
 
-    cfg = chain.config()
     taken = {o["btc_address"] for o in orders}
     free = [p for p in payouts if p not in taken]
     if now() - cfg["relay_tip_time"] > MAX_RELAY_LAG:

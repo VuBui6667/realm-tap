@@ -30,7 +30,10 @@ Every five minutes it:
 2. takes the median GNOT price of KuCoin, Kraken, MEXC and HTX, and the median BTC price of
    mempool.space, Coinbase and Kraken. It does nothing if fewer than two answer or they disagree
    by more than `max_price_gap_pct`;
-3. ends lapsed reservations of its own orders, and withdraws orders that fell under the market;
+3. ends lapsed reservations of its own orders, and withdraws orders that fell under the market.
+   It first looks for the payment on mempool.space: a reservation that was paid in time stays until
+   the GNOT is released, even when the swap already lets anyone end it
+   ([why that can happen](../SECURITY.md#known-limits));
 4. posts one order per spread in the policy, while the limit and the owner's balance allow.
 
 It never touches orders the owner posted by hand. Its own are the owner's orders that pay an address
