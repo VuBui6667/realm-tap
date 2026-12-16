@@ -2359,6 +2359,10 @@ tr.on .tag {
   .app .between {
     gap: 8px;
   }
+  /* Three tabs fill the row here, so the sort menu sits under them. */
+  .app .market .between>.tabs+* {
+    margin-bottom: 12px;
+  }
   .app .item:has(.act) {
     grid-template-columns: 44px minmax(0, 1fr) auto;
   }
