@@ -283,6 +283,17 @@ def sync_once(relay, a):
     return sent
 
 
+def below_reserve(relay, a):
+    """True when the key has less GNOT than --reserve keeps for the other relays it feeds."""
+    if not a.reserve:
+        return False
+    bal = relay.balance_ugnot(a.address)
+    if bal is not None and bal >= a.reserve * 1e6:
+        return False
+    log(f"{a.pkgpath}: paused, the key has {'an unknown balance' if bal is None else f'{bal / 1e6:.2f} GNOT'} and {a.reserve:g} are kept for the other relays")
+    return True
+
+
 # ---------- swap settlement and wall posts ----------
 
 MAX_PAGES = 8  # 25 confirmed transactions per Esplora page
@@ -452,6 +463,8 @@ def main():
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--standby", type=int, default=0, metavar="MINUTES",
                     help="act as a backup: relay only blocks that have waited this long for the primary bot")
+    ap.add_argument("--reserve", type=float, default=0, metavar="GNOT",
+                    help="send nothing while the key has less than this, so the other relays it feeds keep going (needs --address)")
     ap.add_argument("--network", choices=sorted(ESPLORA_BY_NETWORK) + ["bitcoin-cash"], default="mainnet",
                     help="chain the relay follows: a Bitcoin network, or bitcoin-cash for a bchrelay realm")
     ap.add_argument("--swap", default=None, help="btcswap realm whose reservations the bot settles")
@@ -460,6 +473,8 @@ def main():
                     help="btcpay realm whose paid invoices the bot settles (repeat for several versions)")
     ap.add_argument("--gnomes", default=None, help="btcgnomes realm whose paid mints the bot mints (uses the first --btcpay)")
     a = ap.parse_args()
+    if a.reserve and not a.address:
+        ap.error("--reserve needs --address")
     global ESPLORA, btc_tip_height, btc_hash_at, btc_header, btc_headers
     if a.network == "bitcoin-cash":
         if a.swap or a.wall or a.btcpay or a.gnomes:
@@ -475,6 +490,11 @@ def main():
     tried = set()
     while True:
         try:
+            if below_reserve(relay, a):
+                if a.once:
+                    break
+                time.sleep(a.interval)
+                continue
             n = sync_once(relay, a)
             if a.swap:
                 settle_once(relay, a, tried)

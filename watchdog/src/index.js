@@ -9,14 +9,17 @@
 const NS = "g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma";
 // Gno.land mainnet first: it is what the web app shows by default. lowGnot: the relay key's alarm level.
 const CHAINS = {
-  mainnet: { label: "Gno.land mainnet", rpc: "https://rpc.gno.land:443", gnoweb: "https://gno.land", lowGnot: 10 },
+  mainnet: { label: "Gno.land mainnet", rpc: "https://rpc.gno.land:443", gnoweb: "https://gno.land", lowGnot: 5 },
   onyx: { label: "Onyx testnet", rpc: "https://rpc.onyx.testnets.gno.land:443", gnoweb: "https://onyx.testnets.gno.land", lowGnot: 20 },
 };
+const MAINNET = ["https://mempool.space/api", "https://blockstream.info/api"];
 const TESTNET4 = ["https://mempool.space/testnet4/api", "https://blockstream.info/testnet4/api"];
 const RELAYS = [
   { name: "testnet4 on mainnet", chain: "mainnet", bitcoin: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: TESTNET4 },
   { name: "testnet4 on Onyx", chain: "onyx", bitcoin: "testnet4", path: `gno.land/r/${NS}/testnet4/btcrelay/v2`, esplora: TESTNET4 },
-  { name: "mainnet on Onyx", chain: "onyx", bitcoin: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: ["https://mempool.space/api", "https://blockstream.info/api"] },
+  { name: "mainnet on Onyx", chain: "onyx", bitcoin: "mainnet", path: `gno.land/r/${NS}/btcrelay/v2`, esplora: MAINNET },
+  // Relayed about every half hour to save GNOT, so it may be behind for longer before that is a problem.
+  { name: "Real bitcoin on mainnet", chain: "mainnet", bitcoin: "mainnet", path: `gno.land/r/${NS}/bitcoin/btcrelay`, esplora: MAINNET, stale: 120 },
   { name: "Bitcoin Cash on Onyx", chain: "onyx", bitcoin: "bitcoin-cash", path: `gno.land/r/${NS}/bchrelay`, haskoin: "https://api.haskoin.com/bch" },
 ];
 const REPO = "VuBui6667/realm-tap";
@@ -68,7 +71,7 @@ async function minedAt(relay, height) {
 }
 
 async function relayStatus(relay, now) {
-  const base = { name: relay.name, chain: relay.chain, bitcoin: relay.bitcoin, path: relay.path };
+  const base = { name: relay.name, chain: relay.chain, bitcoin: relay.bitcoin, path: relay.path, ...(relay.stale && { staleMinutes: relay.stale }) };
   if ((await packageStatus(relay.chain, relay.path)) === "inert") return { ...base, pending: true };
   const tip = Number((await abci(relay.chain, "vm/qeval", `${relay.path}.Tip()`)).match(/\((\d+) uint64\)/)[1]);
   const bitcoinTip = await chainTip(relay);
@@ -102,7 +105,7 @@ async function check(env) {
   for (const r of relays) {
     if (r.pending) continue; // waiting for approval is not an outage
     if (r.error) problems.push(`${r.name} relay: cannot read (${r.error})`);
-    else if (r.waitingMinutes >= stale) problems.push(`${r.name} relay is ${r.behind} block(s) behind; the oldest has waited ${r.waitingMinutes} min`);
+    else if (r.waitingMinutes >= (r.staleMinutes ?? stale)) problems.push(`${r.name} relay is ${r.behind} block(s) behind; the oldest has waited ${r.waitingMinutes} min`);
   }
   for (const [chain, gnot] of Object.entries(relayKeyGnot)) {
     if (gnot !== null && gnot < CHAINS[chain].lowGnot) problems.push(`relay key has ${gnot} GNOT left on ${CHAINS[chain].label} (below ${CHAINS[chain].lowGnot})`);
@@ -162,7 +165,7 @@ const num = (n) => Number(n).toLocaleString("en-US");
 function page(status) {
   const rows = status.relays
     .map((r) => {
-      const state = r.pending ? ["awaiting GPAS approval", "warn"] : r.error ? ["unreachable", "bad"] : r.waitingMinutes >= status.staleMinutes ? ["stale", "bad"] : r.behind === 0 ? ["at the tip", "good"] : ["catching up", "warn"];
+      const state = r.pending ? ["awaiting GPAS approval", "warn"] : r.error ? ["unreachable", "bad"] : r.waitingMinutes >= (r.staleMinutes ?? status.staleMinutes) ? ["stale", "bad"] : r.behind === 0 ? ["at the tip", "good"] : ["catching up", "warn"];
       const gnoweb = `${CHAINS[r.chain].gnoweb}/r/${r.path.replace(/^gno\.land\/r\//, "")}`;
       const explorer = { mainnet: "https://mempool.space", "bitcoin-cash": "https://blockchair.com/bitcoin-cash" }[r.bitcoin] ?? "https://mempool.space/testnet4";
       const missing = r.error || r.pending;

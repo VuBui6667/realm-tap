@@ -76,7 +76,7 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
   proves nothing by itself. Open invoices from your realm and store their ids, or check
   `btcpay.Get(id)`: `MerchantPkg` must be your realm, and `Address` and `AskedSats` must be yours.
 - **Stay under the cap with real bitcoin.** A btcpay whose relay follows Bitcoin mainnet (next version,
-  not deployed yet) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Test bitcoin
+  deployed on 2026-12-16, waiting for approval) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Test bitcoin
   has no such cap.
 - **Pick confirmations for the value at stake.** 1 for a message or a name, 6 for real money on
   mainnet. A miner who can outpace the network for that many blocks could fake a payment.
