@@ -1,187 +1,161 @@
-import { PlusIcon } from "lucide-react"
-import { StatusBadge } from "@/components/status-badge"
-import { Button } from "@/components/ui/button"
-import { ButtonLink } from "@/components/ui/button-link"
-import { Card } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ArrowLeftRightIcon, CheckIcon, ClockIcon, ListIcon, MessageSquareTextIcon, ReceiptTextIcon, SparklesIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { GnomeImage } from "@/components/gnome-image"
+import { Action, Ext, Lines, Pager, Tabs, usePages } from "@/components/kit"
+import { useActivity, type Item, type Stage } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
-import { usePayments, type PaymentItem } from "@/hooks/use-payments"
 import { useWallet } from "@/hooks/use-wallet"
-import { blocksToTime, gnot, num, shortAddress } from "@/lib/format"
+import { explorerFor } from "@/lib/config"
+import { blocksToTime, gnot, num } from "@/lib/format"
+import { lastSats, purchases, settledBy } from "@/lib/purchases"
+import { mySponsored } from "@/lib/sponsor"
 import type { Order } from "@/lib/types"
 
-export function OrdersPage() {
-  const { orders } = useChain()
+type Tab = "all" | "buying" | "selling" | "rest"
+const TABS: { value: Tab; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "buying", label: "Buying" },
+  { value: "selling", label: "Selling" },
+  { value: "rest", label: "Gnomes and posts" },
+]
+/** One line of a list. `kind` says under which tab it belongs. */
+type Row = { key: string; kind: Exclude<Tab, "all">; icon: React.ReactNode; title: string; note: string; href?: string; link?: string }
+
+const ICONS = { gnome: <SparklesIcon />, post: <MessageSquareTextIcon />, invoice: <ReceiptTextIcon /> }
+const quote = (s: string) => `“${[...s].length > 56 ? `${[...s].slice(0, 54).join("")}…` : s}”`
+const itemName = (i: Item) => (i.kind === "gnome" ? (i.gnome ? `Sats Gnome ${i.gnome}` : "A new Sats Gnome") : i.kind === "post" ? quote(i.text) : i.text || `Invoice ${i.id}`)
+const itemHref = (i: Item) => (i.kind === "post" ? `#/wall/${i.id}` : `#/pay/${i.id}`)
+const progress = (stage: Stage, confirmations: string) => (stage === "seen" ? "Paid. Waiting for a Bitcoin block" : stage === "ready" ? "Confirmed. Our bot finishes it within minutes" : `Paid. ${confirmations}`)
+
+export function OrdersPage({ listed }: { listed: boolean }) {
+  const { orders, relay, config, loading } = useChain()
   const { account, restoring, connecting, connect, busy, call } = useWallet()
-  const payments = usePayments(account)
+  const { buying, unpaid, items } = useActivity()
+  const [tab, setTab] = useState<Tab>("all")
+  const need = config?.min_confirmations ?? 2
 
-  if (!account && restoring) {
-    return (
-      <div className="mx-auto flex max-w-[1120px] flex-col gap-6" aria-busy="true" aria-label="Reconnecting your wallet">
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-5 w-80" />
-        <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-40" />
-      </div>
-    )
-  }
-  if (!account) {
-    return (
-      <div className="mx-auto flex max-w-[560px] flex-col items-center gap-3 py-16 text-center">
-        <h1 className="text-[28px] font-semibold tracking-tight">My activity</h1>
-        <p className="text-muted-foreground">Connect Adena to see your swap orders and the bitcoin payments you started: gnomes, wall posts and invoices.</p>
-        <Button onClick={connect} loading={connecting}>{connecting ? "Connecting…" : "Connect wallet"}</Button>
-      </div>
-    )
-  }
-
-  // After a claim the realm forgets the buyer, so "buying" covers live reservations only.
-  const buying = orders.filter((o) => o.reservation?.buyer === account)
   const selling = orders.filter((o) => o.seller === account)
-  const due = buying.find((o) => o.status === "reserved")
-  const waitingPayments = payments?.filter((p) => p.state === "waiting").length ?? 0
+  const past = finished(orders, account, buying?.filter((s) => s.stage === "late").map((s) => s.order) ?? [], items ?? [], relay?.network).filter((r) => tab === "all" || r.kind === tab)
+  const pages = usePages(past, 5)
+  const pick = (t: Tab) => {
+    setTab(t)
+    pages.setPage(null)
+  }
+  // The banner about a new order belongs to the visit that made it.
+  const [fresh] = useState(listed)
+  useEffect(() => {
+    if (listed) window.history.replaceState(null, "", "#/orders")
+  }, [listed])
+
+  if (!account) {
+    const free = mySponsored()
+    return (
+      <main>
+        <div className="page-head"><div><h1>My orders</h1></div></div>
+        {restoring ? <Lines widths={["40%", "100%", "100%"]} label="Reconnecting your wallet" /> : (
+          <section className="card empty"><span className="icon"><ListIcon /></span><div className="stack tight"><h2 className="lead">Connect your wallet to see your orders</h2><p className="quiet">They belong to the Gno.land account that made them.{free && " A free gnome needs no wallet, so it’s kept in this browser."}</p></div><div className="row"><Action busy={connecting} onClick={connect}>Connect wallet</Action>{free && <a className="btn line" href={`#/gnomes/watch/${free}`}>Open my free gnome</a>}</div></section>
+        )}
+      </main>
+    )
+  }
+  if (loading || !buying || !items) {
+    return <main><div className="page-head"><div><h1>My orders</h1></div></div><Lines widths={["40%", "100%", "100%", "60%"]} label="Reading your orders" /></main>
+  }
+
+  const on = (t: Tab) => tab === "all" || tab === t
+  const toPay = on("buying") ? buying.filter((s) => s.stage === "pay") : []
+  const itemsToPay = on("rest") ? items.filter((i) => i.stage === "pay" && i.kind !== "invoice") : []
+  const toTake = on("selling") ? unpaid : []
+  const going: Row[] = [
+    ...buying.filter((s) => s.stage === "seen" || s.stage === "confirming" || s.stage === "ready").map(({ order: o, payment, stage }): Row => ({
+      key: `o${o.id}`, kind: "buying", icon: <ArrowLeftRightIcon />, title: `Buying ${gnot(o.ugnot)} GNOT for ${num(o.reservation!.sats)} sats`,
+      note: progress(stage, `${Math.min(need, payment?.confirmations ?? 0)} of ${need} confirmations`), href: `#/order/${o.id}`,
+    })),
+    ...items.filter((i) => ["seen", "confirming", "ready"].includes(i.stage) || (i.kind === "invoice" && i.stage === "pay")).map((i): Row => ({
+      key: i.key, kind: "rest", icon: ICONS[i.kind], title: itemName(i),
+      note: i.stage === "pay" ? `Waiting for someone to pay you ${num(i.sats)} sats` : progress(i.stage, "Waiting for its confirmation"), href: itemHref(i),
+    })),
+  ].filter((r) => on(r.kind))
+  const sale = on("selling") ? selling.filter((o) => o.status === "open" || (o.status === "reserved" && !o.reservation?.expirable)) : []
+  const waiting = toPay.length + itemsToPay.length + toTake.length > 0
+  const nothing = !buying.length && !items.length && !selling.length && !finished(orders, account, [], items).length
+  const newest = fresh ? selling.filter((o) => o.status === "open").sort((a, b) => b.id - a.id)[0] : undefined
 
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">My activity</h1>
-          <p className="text-muted-foreground">
-            Swap orders and bitcoin payments for <span className="font-mono text-[13px]">{shortAddress(account)}</span>.
-          </p>
-        </div>
-        <ButtonLink href="#/market" variant="outline">Back to market</ButtonLink>
-      </div>
-
-      {due?.reservation && (
-        <a href={`#/order/${due.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-brand-wash px-5 py-4">
-          <span className="size-2 shrink-0 rounded-full bg-brand ring-4 ring-card" aria-hidden="true" />
-          <span className="flex min-w-[280px] flex-1 flex-col">
-            <span className="font-semibold">Order {due.id} is waiting for your payment</span>
-            <span className="text-[13px] text-brand-ink">
-              Send exactly {num(due.reservation.sats)} sats within about {num(due.reservation.blocks_left)} blocks ({blocksToTime(due.reservation.blocks_left)}).
-            </span>
-          </span>
-          <span className="font-medium whitespace-nowrap">Pay now →</span>
-        </a>
+    <main>
+      <div className="page-head with-tabs"><div><h1>My orders</h1></div>{!nothing && <Tabs label="Show" value={tab} onChange={pick} options={TABS} />}</div>
+      {newest && <div className="note listed" role="status"><span className="good"><CheckIcon /></span><p><b>Order {newest.id} is for sale.</b> Your {gnot(newest.ugnot)} GNOT is locked on Gno.land until someone pays for it or you cancel. This page shows when a buyer reserves it.</p></div>}
+      {nothing && (
+        <section className="card empty"><span className="icon"><ListIcon /></span><div className="stack tight"><h2 className="lead">Nothing here yet</h2><p className="quiet">Orders, gnomes and posts show up here once you make one, with what you have to do next.</p></div><div className="row"><a className="btn" href="#/">Buy GNOT</a><a className="btn line" href="#/gnomes">Get a gnome</a></div></section>
       )}
+      {waiting && (
+        <Group title="Waiting for you">
+          {toPay.map(({ order: o }) => (
+            <div key={o.id} className="item urgent"><span className="icon"><ArrowLeftRightIcon /></span><div><b className="large">Buying {gnot(o.ugnot)} GNOT for {num(o.reservation!.sats)} sats</b><p className="warn">About {blocksToTime(o.reservation!.blocks_left)} left to pay</p></div><a className="btn" href={`#/order/${o.id}`}>Pay now</a></div>
+          ))}
+          {itemsToPay.map((i) => (
+            <div key={i.key} className="item urgent"><span className="icon">{ICONS[i.kind]}</span><div><b className="large">{i.kind === "gnome" ? "A Sats Gnome" : `Your post ${quote(i.text)}`} for {num(i.sats)} sats</b><p className="warn">About {blocksToTime(i.blocksLeft)} left to pay</p></div><a className="btn" href={itemHref(i)}>Pay now</a></div>
+          ))}
+          {toTake.map((o) => {
+            const name = `Expire order ${o.id}`
+            return <div key={o.id} className="item urgent"><span className="icon"><ClockIcon /></span><div><b className="large">The buyer of order {o.id} didn’t pay</b><p className="warn">Their {gnot(o.reservation!.deposit_ugnot)} GNOT deposit is yours, and the order goes back on sale</p></div><Action busy={busy === name} disabled={!!busy} onClick={() => call({ name, func: "Expire", args: [o.id], done: "The deposit is in your wallet, and the order is for sale again." })}>Take the deposit</Action></div>
+          })}
+        </Group>
+      )}
+      {going.length > 0 && <Group title="In progress">{going.map((r) => <Line key={r.key} row={{ ...r, link: "Follow it" }} />)}</Group>}
+      {sale.length > 0 ? (
+        <Group title="For sale">
+          {sale.map((o) => {
+            const name = `Cancel order ${o.id}`
+            return (
+              <div key={o.id} className="item"><span className="icon"><ArrowLeftRightIcon /></span><div><b>{gnot(o.ugnot)} GNOT for {num(o.price_sats)} sats</b><p className="quiet"><a href={`#/order/${o.id}`}>Order {o.id}</a>, {o.reservation ? (o.reservation.blocks_left > 0 ? `reserved. The buyer has about ${blocksToTime(o.reservation.blocks_left)} left to pay` : "reserved. The time to pay is over") : "nobody has reserved it yet"}</p></div>{!o.reservation && <Action className="line sm act" busy={busy === name} disabled={!!busy} onClick={() => call({ name, func: "CancelOrder", args: [o.id], done: `Order ${o.id} is cancelled. Your GNOT is back.` })}>Cancel</Action>}</div>
+            )
+          })}
+        </Group>
+      ) : tab === "selling" && !toTake.length && (
+        <section className="group"><div><h2>For sale</h2></div><div className="stack tight" style={{ alignItems: "flex-start" }}><p className="quiet" style={{ maxWidth: 440 }}>You aren’t selling any GNOT. Set a price and a Bitcoin address, and the sats go straight to you.</p><a className="btn" href="#/sell">Sell GNOT</a></div></section>
+      )}
+      {past.length > 0 && (
+        <section className="group"><div><h2>Finished</h2></div><div className="card"><div className={pages.pages > 1 ? "rows-5" : undefined}>{pages.rows.map((r) => <Line key={r.key} row={r} />)}</div><Pager of={pages} unit="finished" label="Pages of finished orders" /></div></section>
+      )}
+      {tab === "buying" && <section className="group"><div><h2>Earlier purchases</h2></div><p className="quiet" style={{ maxWidth: 560 }}>Purchases are kept in this browser. For ones you made elsewhere, look in Adena’s history.</p></section>}
+      {tab === "rest" && !going.length && !itemsToPay.length && !past.length && <p className="quiet">No gnomes or posts yet. <a href="#/gnomes">Get a gnome</a> or <a href="#/wall">write on the wall</a>.</p>}
+    </main>
+  )
+}
 
-      <Tabs defaultValue={buying.length ? "buying" : selling.length ? "selling" : "payments"} className="gap-4">
-        <TabsList>
-          <TabsTrigger value="buying">Buying <span className="text-muted-foreground tabular-nums">{buying.length}</span></TabsTrigger>
-          <TabsTrigger value="selling">Selling <span className="text-muted-foreground tabular-nums">{selling.length}</span></TabsTrigger>
-          <TabsTrigger value="payments">
-            Payments <span className="text-muted-foreground tabular-nums">{payments ? payments.length : "…"}</span>
-            {waitingPayments > 0 && <span className="size-1.5 rounded-full bg-brand" aria-label={`${waitingPayments} waiting`} />}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="buying">
-          {buying.length === 0 ? (
-            <EmptyCard title="No reservations waiting" text="Reserve an order on the market to buy GNOT with bitcoin. Once a purchase settles the market forgets the buyer, so completed ones show in your wallet’s history, not here." href="#/market" action="Go to the market" />
-          ) : (
-            <OrderTable orders={buying} />
-          )}
-        </TabsContent>
-        <TabsContent value="selling">
-          {selling.length === 0 ? (
-            <EmptyCard title="You haven’t listed any GNOT" text="Set a price in sats and a Bitcoin address. Buyers pay you directly; the realm releases your GNOT only after it proves the payment." href="#/sell" action="List GNOT for sale" />
-          ) : (
-            <OrderTable orders={selling} onCancel={(o) => call(`Cancel order ${o.id}`, "CancelOrder", [o.id])} busy={busy} />
-          )}
-        </TabsContent>
-        <TabsContent value="payments">
-          {payments === null ? (
-            <Skeleton className="h-40" />
-          ) : payments.length === 0 ? (
-            <EmptyCard title="No payments yet" text="Mint a Sats Gnome or post on the Bitcoin wall: what you pay for in bitcoin shows up here." href="#/gnomes" action="See the gnomes" />
-          ) : (
-            <PaymentList items={payments} />
-          )}
-        </TabsContent>
-      </Tabs>
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="group"><div><h2>{title}</h2></div><div className="card" style={{ overflow: "hidden" }}>{children}</div></section>
+}
 
-      <p className="text-[13px] text-muted-foreground">
-        Orders and payments made on earlier versions of the realms (before the 2 December updates) aren’t listed here; they stay on gnoweb.
-      </p>
+function Line({ row: r }: { row: Row }) {
+  return (
+    <div className="item">
+      <span className="icon">{r.icon}</span>
+      <div style={{ minWidth: 0 }}><b style={{ overflowWrap: "anywhere" }}>{r.title}</b><p className="quiet">{r.note}</p></div>
+      {r.href && (r.href.startsWith("#") ? <a className="btn line sm act" href={r.href}>{r.link}</a> : <Ext className="btn line sm act" href={r.href}>{r.link}</Ext>)}
     </div>
   )
 }
 
-function PaymentList({ items }: { items: PaymentItem[] }) {
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <ul className="divide-y">
-        {items.map((p) => (
-          <li key={p.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
-            <span className="flex min-w-0 flex-[1_1_240px] flex-col">
-              <span className="text-xs text-muted-foreground">{p.kind}</span>
-              <span className="truncate font-medium">{p.title}</span>
-            </span>
-            <span className="text-right tabular-nums">{num(p.sats)} sats</span>
-            <StatusBadge
-              status={p.state === "waiting" ? "reserved" : p.state === "done" ? "filled" : "cancelled"}
-              label={p.state === "waiting" ? "Waiting for payment" : p.state === "done" ? "Done" : "Expired"}
-            />
-            <span className="min-w-0 flex-[1_1_180px] text-[13px] text-muted-foreground">{p.detail}</span>
-            <ButtonLink href={p.href} size="sm" variant={p.state === "waiting" ? "default" : "outline"}>
-              {p.state === "waiting" ? "Pay" : "Open"}
-            </ButtonLink>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-function OrderTable({ orders, onCancel, busy }: { orders: Order[]; onCancel?: (o: Order) => void; busy?: string | null }) {
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <Table className="tabular-nums">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="h-10 pl-5 text-muted-foreground">Order</TableHead>
-            <TableHead className="h-10 text-muted-foreground">Status</TableHead>
-            <TableHead className="h-10 text-right text-muted-foreground">GNOT</TableHead>
-            <TableHead className="h-10 text-right text-muted-foreground">Sats</TableHead>
-            <TableHead className="h-10 text-muted-foreground">Detail</TableHead>
-            <TableHead className="h-10 pr-5 text-right"><span className="sr-only">Action</span></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {orders.map((o) => (
-            <TableRow key={o.id}>
-              <TableCell className="py-4 pl-5 font-mono text-xs text-muted-foreground">#{o.id}</TableCell>
-              <TableCell className="py-4"><StatusBadge status={o.status} label={o.status === "reserved" ? "Waiting for payment" : undefined} /></TableCell>
-              <TableCell className="py-4 text-right font-medium">{gnot(o.ugnot)}</TableCell>
-              <TableCell className="py-4 text-right">{num(o.reservation?.sats ?? o.price_sats)}</TableCell>
-              <TableCell className="py-4 text-muted-foreground">
-                {o.reservation ? `About ${num(o.reservation.blocks_left)} blocks left to pay` : o.status === "open" ? `Pays to ${shortAddress(o.btc_address)}` : o.status === "filled" ? "Released to the buyer" : "Cancelled"}
-              </TableCell>
-              <TableCell className="py-4 pr-5 text-right">
-                <span className="inline-flex gap-2">
-                  {onCancel && o.status === "open" && <Button variant="ghost" size="sm" disabled={!!busy} loading={busy === `Cancel order ${o.id}`} onClick={() => onCancel(o)}>Cancel</Button>}
-                  <ButtonLink href={`#/order/${o.id}`} size="sm" variant={o.status === "reserved" && !onCancel ? "default" : "outline"}>
-                    {o.status === "reserved" && !onCancel ? "Pay" : "Open"}
-                  </ButtonLink>
-                </span>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Card>
-  )
-}
-
-function EmptyCard({ title, text, href, action }: { title: string; text: string; href: string; action: string }) {
-  return (
-    <Card className="items-center gap-3 py-12 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-muted"><PlusIcon className="size-[18px]" aria-hidden="true" /></span>
-      <span className="font-semibold">{title}</span>
-      <span className="max-w-[44ch] px-6 text-muted-foreground">{text}</span>
-      <ButtonLink href={href} className="mt-2">{action}</ButtonLink>
-    </Card>
-  )
+/** What is over: sales, purchases this browser remembers, gnomes, posts and invoices. Newest first within each. */
+function finished(orders: Order[], account: string | null, late: Order[], items: Item[], network?: string): Row[] {
+  const tx = (id: string) => `${explorerFor(network)}/tx/${id}`
+  const swaps: (Row & { id: number })[] = [
+    ...orders.filter((o) => o.seller === account && o.status === "filled").map((o) => ({ id: o.id, key: `s${o.id}`, kind: "selling" as const, icon: <ArrowLeftRightIcon />, title: `Sold ${gnot(o.ugnot)} GNOT from order ${o.id}`, note: `${num(lastSats(o))} sats sent to you`, href: tx(o.filled_tx), link: "See payment" })),
+    ...purchases(account).flatMap((p) => {
+      const o = orders.find((x) => x.id === p.order)
+      const missed = { id: p.order, key: `b${p.order}-${p.sats}`, kind: "buying" as const, icon: <ClockIcon />, title: `Didn’t pay for order ${p.order} in time`, note: `${num(p.sats)} sats, and the ${gnot(p.deposit)} GNOT deposit went to the seller` }
+      if (!o) return [{ ...missed, icon: <ArrowLeftRightIcon />, title: `Reserved ${gnot(p.ugnot)} GNOT, order ${p.order}`, note: `For ${num(p.sats)} sats`, href: `#/order/${p.order}`, link: "See it" }]
+      if (settledBy(o, p)) return [{ ...missed, icon: <ArrowLeftRightIcon />, title: `Bought ${gnot(p.ugnot)} GNOT from order ${p.order}`, note: `${num(p.sats)} sats, released to you`, href: `#/order/${p.order}`, link: "See it" }]
+      if (o.reservation?.sats === p.sats) return late.includes(o) ? [{ ...missed, href: `#/order/${o.id}`, link: "See it" }] : []
+      return [missed]
+    }),
+  ].sort((a, b) => b.id - a.id)
+  const rest = items.filter((i) => i.stage === "done" || i.stage === "late").map((i): Row => {
+    const row = { key: i.key, kind: "rest" as const, icon: i.gnome ? <GnomeImage id={i.gnome} /> : ICONS[i.kind], title: itemName(i) }
+    if (i.stage === "late") return { ...row, title: i.kind === "gnome" ? `Gnome for ${num(i.sats)} sats` : i.kind === "post" ? `Post for ${num(i.sats)} sats` : itemName(i), note: i.kind === "gnome" ? "You didn’t pay in time, so it wasn’t minted" : i.kind === "post" ? "You didn’t pay in time, so it wasn’t posted" : "Nobody paid it in time" }
+    return { ...row, note: i.kind === "gnome" ? `${num(i.sats)} sats, minted to you` : i.kind === "post" ? `${num(i.sats)} sats, on the wall` : `${num(i.sats)} sats paid to you`, href: itemHref(i), link: "See it" }
+  })
+  return [...swaps, ...rest]
 }

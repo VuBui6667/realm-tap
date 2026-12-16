@@ -111,6 +111,11 @@ const EXPLORER: Record<string, string> = {
 
 export const esploraFor = (network?: string) => ESPLORA[network ?? ""] ?? ESPLORA["bitcoin-testnet4"]
 export const explorerFor = (network?: string) => EXPLORER[network ?? ""] ?? EXPLORER["bitcoin-testnet4"]
+/** Where test coins come from. Real GNOT has no faucet. */
+export const GNOT_FAUCET = NET.id === "onyx" ? "https://faucet.gno.land" : null
+export const SATS_FAUCET = "https://mempool.space/testnet4/faucet"
+export const ADENA = "https://adena.app"
+export const REPO = "https://github.com/VuBui6667/realm-tap"
 /** gnoweb page of a realm path such as gno.land/r/g1.../testnet4/btcswap/v3 */
 export const gnowebUrl = (pkgPath: string) => `${CONFIG.gnoweb}/${pkgPath.replace(/^gno\.land\//, "")}`
 /** GnoScan page of a Gno.land transaction, by its base64 hash. */

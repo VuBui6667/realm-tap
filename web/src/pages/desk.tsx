@@ -1,316 +1,169 @@
-import { useEffect, useState } from "react"
-import { Dot, StatusBadge } from "@/components/status-badge"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useEffect, useState, type ReactNode } from "react"
+import { Ext, Lines, Pager, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
-import { go } from "@/hooks/use-route"
-import { CONFIG, explorerFor, gnoTxUrl } from "@/lib/config"
-import { deskSessions, isDeskOrder, POLICY, type DeskSession } from "@/lib/desk"
+import { CONFIG, gnoTxUrl, REPO } from "@/lib/config"
+import { deskSessions, POLICY, type DeskSession } from "@/lib/desk"
 import { deskLog, type LogEntry } from "@/lib/desk-log"
-import { gnot, num, rate, short, shortAddress } from "@/lib/format"
+import { clock, day, gnot, num, shortAddress } from "@/lib/format"
 
-const SOURCE = "https://github.com/VuBui6667/realm-tap/tree/main/desk"
-
-/** The desk's session, read again whenever the order book is. undefined while loading, null when there is none. */
-function useDeskSession() {
+/** Reads something again whenever the order book is. undefined while loading; `failed` only until it worked once. */
+function useReread<T>(read: () => Promise<T>) {
   const { updatedAt } = useChain()
-  const [session, setSession] = useState<DeskSession | null | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
+  const [value, setValue] = useState<T | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
-    let stop = false
-    deskSessions().then(
-      (found) => {
-        if (stop) return
-        setSession(found[0] ?? null)
-        setError(null)
+    let live = true
+    read().then(
+      (v) => {
+        if (!live) return
+        setValue(v)
+        setFailed(false)
       },
-      (e: Error) => !stop && setError(e.message),
+      () => live && setFailed(true),
     )
     return () => {
-      stop = true
+      live = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [updatedAt])
-  return { session, error }
+  return { value, failed: failed && value === undefined }
 }
+
+const readSession = async () => (await deskSessions())[0] ?? null
+const readLog = () => deskLog(100)
 
 export function DeskPage() {
-  const { orders, loading, updatedAt, relay } = useChain()
-  const { session, error } = useDeskSession()
-  const live = !!session && !session.expired && session.used < session.limit
-  const desk = orders.filter(isDeskOrder)
-
+  const { value: session, failed } = useReread<DeskSession | null>(readSession)
+  const allowed = !!session && !session.expired && session.used < session.limit
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex max-w-[720px] flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Agent desk</h1>
-          {session !== undefined && (
-            <Badge className={live ? "bg-good-wash text-good" : "bg-muted text-muted-foreground"}>
-              <Dot className={live ? "bg-good" : "bg-muted-foreground"} />
-              {live ? "Allowed to trade" : "Not allowed to trade"}
-            </Badge>
-          )}
+    <main>
+      <div className="page-head">
+        <div>
+          <div className="title-row"><h1>Agent desk</h1>{session !== undefined && <span className={allowed ? "badge" : "badge plain"}><span className={allowed ? "dot" : "dot idle"} />{allowed ? "Allowed to trade" : "Not allowed to trade"}</span>}</div>
+          <p className="quiet">A program that keeps GNOT for sale at the going price. Realm Tap runs this one. It has its own key, never its owner’s, and Gno.land enforces the limits on it.</p>
         </div>
-        <p className="text-muted-foreground">
-          A program that keeps GNOT for sale on this market at the going price, without holding its owner’s key. It signs with a Gno.land
-          session key: the chain lets that key call the swap and nothing else, up to a limit, until a date, or until the owner ends it.
-        </p>
+        <div className="row"><Ext className="btn line" href={`${REPO}/tree/main/desk`}>Run your own desk</Ext></div>
       </div>
-
-      <div className="flex flex-wrap items-stretch gap-6">
-        <Card className="min-w-0 flex-[1_1_360px]">
-          <CardHeader>
-            <CardTitle>What the chain allows it</CardTitle>
-            <CardDescription>Read from {CONFIG.chainId} just now, not from the desk.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {error ? (
-              <p className="text-sm text-muted-foreground">Can’t read the session: {error}</p>
-            ) : session === undefined ? (
-              <Skeleton className="h-40" />
-            ) : session === null ? (
-              <p className="text-sm text-muted-foreground">
-                The owner has no session open for a desk on {CONFIG.place}, so no desk can post or withdraw anything there.
-              </p>
-            ) : (
-              <SessionFacts session={session} />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="min-w-0 flex-[1_1_360px]">
-          <CardHeader>
-            <CardTitle>How it prices</CardTitle>
-            <CardDescription>Its own rules, set by the owner in a file. The chain does not check these.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
-              <dt className="text-muted-foreground">Asks</dt>
-              <dd>{POLICY.spreads_pct.map((s) => `${s}%`).join(" and ")} over the market, one order each</dd>
-              <dt className="text-muted-foreground">Market price</dt>
-              <dd>The median of up to four exchanges. It holds when fewer than two answer, or when they differ by more than {POLICY.max_price_gap_pct}%.</dd>
-              <dt className="text-muted-foreground">Floor</dt>
-              <dd>Never under {num(POLICY.min_sats_per_gnot)} sats per GNOT</dd>
-              <dt className="text-muted-foreground">Order size</dt>
-              <dd>{POLICY.order_gnot} to {POLICY.max_order_gnot} GNOT</dd>
-              <dt className="text-muted-foreground">Withdraws</dt>
-              <dd>An order that falls {POLICY.reprice_below_pct}% under the market</dd>
-              <dt className="text-muted-foreground">Keeps back</dt>
-              <dd>{POLICY.keep_owner_gnot} GNOT in the owner’s account</dd>
-            </dl>
-          </CardContent>
-        </Card>
+      {session === undefined ? (
+        failed ? <p className="note bad" role="alert">Gno.land isn’t answering this page. It tries again every 30 seconds.</p> : <section className="card pad"><Lines widths={["40%", "100%", "60%"]} label="Reading what the desk may do" /></section>
+      ) : session && !session.expired ? <Limit session={session} /> : (
+        <p className="note">The owner allows no desk on {CONFIG.place} right now, so it can’t list or withdraw anything there.</p>
+      )}
+      <div className="two desk">
+        <Powers session={session ?? null} />
+        <section className="stack" aria-labelledby="desk-log">
+          <h2 id="desk-log">What it did</h2>
+          {CONFIG.indexer ? <Log /> : <p className="quiet">Its history comes from Gno.land’s indexer, which this network doesn’t have.</p>}
+          <div className="about-desk">
+            <details>
+              <summary>How it sets a price</summary>
+              <div>
+                <dl className="facts left">
+                  <dt>Market price</dt><dd>The middle of up to four exchanges</dd>
+                  <dt>Asks</dt><dd>{POLICY.spreads_pct.map((s) => `${s}%`).join(" and ")} over it</dd>
+                  <dt>Buyers send</dt><dd>At least 1 sat more, so no two payments look the same</dd>
+                  <dt>Takes back</dt><dd>An order {POLICY.reprice_below_pct}% under the market</dd>
+                  <dt>Waits when</dt><dd>Fewer than two exchanges answer, or they differ by more than {POLICY.max_price_gap_pct}%</dd>
+                </dl>
+              </div>
+            </details>
+            <details>
+              <summary>Its key and its owner</summary>
+              <div>
+                <dl className="facts left">
+                  <dt>Its key</dt><dd className="mono" title={session?.address}>{session ? shortAddress(session.address) : "None right now"}</dd>
+                  <dt>Sells for</dt><dd className="mono" title={CONFIG.namespace}>{shortAddress(CONFIG.namespace)}</dd>
+                  <dt>Payment addresses</dt><dd><Ext href={`${REPO}/blob/main/desk/payouts.${CONFIG.network}.txt`}>The published list</Ext></dd>
+                </dl>
+              </div>
+            </details>
+          </div>
+        </section>
       </div>
-
-      <Card className="gap-0 overflow-hidden py-0">
-        <div className="border-b px-4 py-3.5">
-          <h2 className="text-lg font-semibold tracking-tight">Its orders</h2>
-          <p className="text-[13px] text-muted-foreground">
-            The owner’s orders that pay a Bitcoin address on the desk’s{" "}
-            <a href={`${SOURCE}/payouts.${CONFIG.network}.txt`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">published list</a>.
-          </p>
-        </div>
-        {loading && updatedAt === null ? (
-          <div className="p-4"><Skeleton className="h-20" /></div>
-        ) : desk.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">The desk has posted nothing on {CONFIG.place} yet.</p>
-        ) : (
-          <Table className="tabular-nums">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="h-9 pl-4">Order</TableHead>
-                <TableHead className="h-9 text-right text-muted-foreground">Amount</TableHead>
-                <TableHead className="h-9 text-right text-muted-foreground">Sats per GNOT</TableHead>
-                <TableHead className="h-9 text-muted-foreground">Status</TableHead>
-                <TableHead className="hidden h-9 pr-4 text-muted-foreground sm:table-cell">Pays to</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {desk.map((o) => (
-                <TableRow key={o.id} className="cursor-pointer" tabIndex={0} onClick={() => go(`/order/${o.id}`)} onKeyDown={(e) => e.key === "Enter" && go(`/order/${o.id}`)}>
-                  <TableCell className="py-3 pl-4 font-mono text-xs">#{o.id}</TableCell>
-                  <TableCell className="py-3 text-right font-medium">{gnot(o.ugnot)} GNOT</TableCell>
-                  <TableCell className="py-3 text-right">{num(rate(o.price_sats, o.ugnot))}</TableCell>
-                  <TableCell className="py-3"><StatusBadge status={o.status} /></TableCell>
-                  <TableCell className="hidden py-3 pr-4 font-mono text-xs sm:table-cell">
-                    <a href={`${explorerFor(relay?.network)}/address/${o.btc_address}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                      className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{short(o.btc_address, 7)}</a>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
-
-      {CONFIG.indexer && <DeskLog />}
-
-      <section aria-labelledby="stolen-h" className="flex flex-col gap-4">
-        <div className="flex max-w-[720px] flex-col gap-1">
-          <h2 id="stolen-h" className="text-lg font-semibold tracking-tight">If someone stole the desk’s key</h2>
-          <p className="text-sm text-muted-foreground">
-            A session limits which realm is called and how much is spent. It cannot check a price or an address, so a thief could still
-            sell cheaply to themselves. The limit is the most the owner can lose.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-stretch gap-6">
-          <Outcomes title="Gno.land refuses" tone="bg-good" items={[
-            "Sending the owner’s GNOT anywhere",
-            "Calling any other realm, or running its own code",
-            "Deploying a package, or opening another session",
-            "Spending past the limit, storage deposits and fees included",
-            "Anything at all after the end date, or once the owner ends the session",
-          ]} />
-          <Outcomes title="Only the desk’s own code prevents" tone="bg-brand" items={[
-            "Asking less than the floor",
-            "Taking payment at an address off the published list",
-            "Withdrawing the owner’s other orders (their GNOT goes back to the owner)",
-          ]} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          <a href={SOURCE} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">Read the code and run your own desk</a>.
-          {" "}One command, <code className="font-mono text-foreground">desk.py guardrails</code>, tries these refusals against the chain without spending anything.
-        </p>
-      </section>
-    </div>
+    </main>
   )
 }
 
-function SessionFacts({ session }: { session: DeskSession }) {
+function Limit({ session }: { session: DeskSession }) {
   const left = Math.max(0, session.limit - session.used)
-  const end = session.expires ? new Date(session.expires * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : null
+  const shown = gnot(Math.floor(left / 1e4) * 1e4)
+  const per = session.period ? ` every ${num(Math.round(session.period / 3600))} hours` : ""
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm tabular-nums">
-          <span><span className="text-2xl font-semibold tracking-tight">{gnot(Math.round(left / 1e4) * 1e4)}</span> GNOT left to spend</span>
-          <span className="text-muted-foreground">of {gnot(session.limit)}{session.period ? ` every ${num(Math.round(session.period / 3600))} h` : " in all"}</span>
-        </div>
-        <Progress value={session.limit ? (left / session.limit) * 100 : 0} aria-label="Share of the limit left" />
-        <p className="text-xs text-muted-foreground">Posting an order uses the limit up for good, even when its GNOT comes back.</p>
+    <section className="card pad stack" aria-label="Limit" style={{ gap: 12 }}>
+      <div className="between" style={{ flexWrap: "wrap" }}>
+        <p><span className="big">{shown} <small>GNOT left to sell</small></span></p>
+        <p className="quiet">of {gnot(session.limit)}{per}{session.expires ? `, until ${day(session.expires)}` : ""}</p>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
-        <dt className="text-muted-foreground">{session.expired ? "Ended" : "Ends"}</dt><dd>{end ?? "When the owner ends it"}</dd>
-        <dt className="text-muted-foreground">May call</dt><dd className="font-mono text-xs break-all">{CONFIG.swap}</dd>
-        <dt className="text-muted-foreground">Its key</dt><dd className="font-mono text-xs" title={session.address}>{shortAddress(session.address)}</dd>
-        <dt className="text-muted-foreground">Sells for</dt><dd className="font-mono text-xs" title={CONFIG.namespace}>{shortAddress(CONFIG.namespace)}</dd>
-        <dt className="text-muted-foreground">Signed</dt><dd className="tabular-nums">{num(session.transactions)} transaction{session.transactions === 1 ? "" : "s"}</dd>
-      </dl>
-    </div>
+      <div className="meter" role="img" aria-label={`${shown} of ${gnot(session.limit)} GNOT left`}><i style={{ width: `${session.limit ? (left / session.limit) * 100 : 0}%` }} /></div>
+      <p className="quiet small">This is also the most the owner can lose if someone steals the desk’s key.</p>
+    </section>
   )
 }
 
-const KIND: Record<LogEntry["kind"], { label: string; dot: string }> = {
-  posted: { label: "Posted", dot: "bg-foreground" },
-  withdrawn: { label: "Withdrawn", dot: "bg-muted-foreground" },
-  reserved: { label: "Reserved", dot: "bg-brand" },
-  filled: { label: "Sold", dot: "bg-good" },
-  expired: { label: "Reservation ended", dot: "bg-muted-foreground" },
-  granted: { label: "Session opened", dot: "bg-good" },
-  revoked: { label: "Session ended", dot: "bg-muted-foreground" },
+function Powers({ session }: { session: DeskSession | null }) {
+  const end = session?.expires ? new Date(session.expires * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "its end date"
+  const refused = [
+    "Send the owner’s GNOT anywhere",
+    "Call any other realm, or run its own code",
+    "Deploy a package, or allow another key",
+    "Spend past the limit, fees included",
+    `Do anything after ${end}`,
+  ]
+  const trusted = [
+    `Ask less than ${num(POLICY.min_sats_per_gnot)} sats for 1 GNOT`,
+    "Take payment at an unlisted address",
+    "Withdraw the owner’s other orders",
+  ]
+  return (
+    <section className="card" aria-labelledby="desk-powers">
+      <div style={{ padding: "16px 16px 10px" }}><h2 id="desk-powers">What its key can do</h2></div>
+      <table className="powers">
+        <thead><tr><th scope="col">If the desk tries to</th><th scope="col">What happens</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Sell GNOT on this market, up to the limit</th><td className="good">Allowed</td></tr>
+          {refused.map((what) => <tr key={what}><th scope="row">{what}</th><td>Gno.land refuses</td></tr>)}
+          {trusted.map((what) => <tr key={what}><th scope="row">{what}</th><td className="warn">Only its own code stops it</td></tr>)}
+        </tbody>
+      </table>
+    </section>
+  )
 }
 
-function Details({ entry: e }: { entry: LogEntry }) {
-  const { relay } = useChain()
-  if (e.kind === "revoked") return <>By the owner</>
-  if (e.kind === "granted") {
-    const until = e.expires ? `, until ${new Date(e.expires * 1000).toLocaleDateString([], { day: "numeric", month: "short" })}` : ""
-    return <>By the owner: up to {gnot(e.ugnot ?? 0)} GNOT{until}</>
-  }
-  const order = <a href={`#/order/${e.order}`} className="font-medium underline-offset-4 hover:underline">Order #{e.order}</a>
-  const amount = `${gnot(e.ugnot ?? 0)} GNOT`
+const Order = ({ id, of }: { id?: number; of: string }) => <a href={`#/order/${id}`}>{of} {id}</a>
+
+function describe(e: LogEntry): { dot?: "now" | "done"; title: ReactNode; detail?: ReactNode } {
+  const sats = num(e.sats ?? 0)
   switch (e.kind) {
-    case "reserved":
-      return <>{order}: {shortAddress(e.buyer ?? "")} has to pay {num(e.sats ?? 0)} sats</>
-    case "filled":
-      return (
-        <>
-          {order}: {amount} to {shortAddress(e.buyer ?? "")}, paid in{" "}
-          <a href={`${explorerFor(relay?.network)}/tx/${e.btcTx}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">bitcoin</a>
-        </>
-      )
-    case "expired":
-      return <>{order}: not paid in time, for sale again</>
-    case "withdrawn":
-      return <>{order}: {amount} back to the owner</>
-    default:
-      return <>{order}: {amount} for {num(e.sats ?? 0)} sats</>
+    case "posted": return { title: `Listed ${gnot(e.ugnot ?? 0)} GNOT for ${sats} sats`, detail: <Order id={e.order} of="Order" /> }
+    case "withdrawn": return { title: `Withdrew order ${e.order}`, detail: "Its GNOT went back to the owner" }
+    case "reserved": return { dot: "now", title: <>Someone reserved <Order id={e.order} of="order" /></>, detail: `They have to pay ${sats} sats` }
+    case "filled": return { dot: "done", title: <><Order id={e.order} of="Order" /> was paid</>, detail: `${sats} sats to the owner` }
+    case "expired": return { title: `Order ${e.order} wasn’t paid in time`, detail: "The buyer’s deposit went to the owner" }
+    case "granted": return { dot: "done", title: `The owner allowed it ${gnot(e.ugnot ?? 0)} GNOT` }
+    case "revoked": return { title: "The owner ended its permission" }
   }
 }
 
 /** Everything the desk and its owner did, from Gno.land's transaction indexer. */
-function DeskLog() {
-  const { updatedAt } = useChain()
-  const [log, setLog] = useState<LogEntry[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let stop = false
-    deskLog().then(
-      (entries) => {
-        if (stop) return
-        setLog(entries)
-        setFailed(false)
-      },
-      () => !stop && setFailed(true),
-    )
-    return () => {
-      stop = true
-    }
-  }, [updatedAt])
-
+function Log() {
+  const { value: log, failed } = useReread(readLog)
+  const pages = usePages(log ?? [], 6)
+  if (!log) return failed ? <p className="quiet" role="alert">Gno.land’s indexer isn’t answering. It tries again every 30 seconds.</p> : <Lines widths={["90%", "60%", "80%", "60%"]} label="Reading what the desk did" />
+  if (log.length === 0) return <p className="quiet">Nothing yet on {CONFIG.place}.</p>
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="border-b px-4 py-3.5">
-        <h2 className="text-lg font-semibold tracking-tight">What happened</h2>
-        <p className="text-[13px] text-muted-foreground">
-          Every step is a Gno.land transaction, newest first. Calls the chain refuses never get into a block, so none show here.
-        </p>
-      </div>
-      {!log ? (
-        failed ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">Can’t reach Gno.land’s transaction indexer. Trying again every 30 seconds.</p>
-        ) : (
-          <div className="p-4"><Skeleton className="h-32" /></div>
-        )
-      ) : log.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-muted-foreground">Nothing yet on {CONFIG.place}.</p>
-      ) : (
-        <ol className="divide-y">
-          {log.map((e) => (
-            <li key={e.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[170px_minmax(0,1fr)_auto]">
-              <span className="flex items-baseline gap-2.5 font-medium"><Dot className={`${KIND[e.kind].dot} relative -top-px`} />{KIND[e.kind].label}</span>
-              <span className="order-last col-span-2 text-muted-foreground tabular-nums sm:order-none sm:col-span-1"><Details entry={e} /></span>
-              <a href={gnoTxUrl(e.hash)} target="_blank" rel="noopener noreferrer" title={`Transaction ${e.hash}`}
-                className="text-right text-xs text-muted-foreground tabular-nums underline-offset-4 hover:text-foreground hover:underline">
-                {e.time ? (
-                  <time dateTime={new Date(e.time * 1000).toISOString()}>
-                    {new Date(e.time * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                  </time>
-                ) : `block ${num(e.height)}`}
-                <span className="ml-4 hidden font-mono sm:inline">{short(e.hash.replace(/=$/, ""), 4)}</span>
-              </a>
+    <>
+      <ol className={pages.pages > 1 ? "timeline rows-6" : "timeline"}>
+        {pages.rows.map((e) => {
+          const { dot, title, detail } = describe(e)
+          return (
+            <li key={e.key} className={dot}>
+              <b>{title}</b>
+              <p className="quiet small">{detail}{detail && ", "}<Ext href={gnoTxUrl(e.hash)} title="The transaction on GnoScan">{e.time ? clock(e.time) : `block ${num(e.height)}`}</Ext></p>
             </li>
-          ))}
-        </ol>
-      )}
-    </Card>
-  )
-}
-
-function Outcomes({ title, tone, items }: { title: string; tone: string; items: string[] }) {
-  return (
-    <Card className="min-w-0 flex-[1_1_360px]">
-      <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
-      <CardContent>
-        <ul className="flex flex-col gap-2.5 text-sm">
-          {items.map((item) => (
-            <li key={item} className="flex items-baseline gap-2.5"><Dot className={`${tone} relative -top-px`} />{item}</li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+          )
+        })}
+      </ol>
+      <Pager of={pages} unit="steps" label="Pages of steps" bare />
+    </>
   )
 }

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
 
 export type Route =
-  | { page: "market"; sell: boolean }
+  | { page: "market" }
+  | { page: "sell" }
   | { page: "order"; id: number }
-  | { page: "orders" }
+  | { page: "orders"; listed: boolean }
   | { page: "desk" }
   | { page: "relay" }
   | { page: "how"; section?: string }
   | { page: "wall" }
+  | { page: "wallpost"; id: number }
   | { page: "pay"; id: number }
   | { page: "build"; section?: string }
   | { page: "gnomes" }
@@ -15,23 +17,25 @@ export type Route =
   | { page: "sponsored"; id: number }
   | { page: "notfound"; path: string }
 
-// Hash routes keep the build a plain static site: #/ (start here: the replay), #/market, #/sell, #/order/12,
-// #/orders, #/desk, #/wall, #/relay, #/how, #/build, #/gnomes
+// Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/orders, #/desk,
+// #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "")
   const [head, arg] = path.split("/")
   if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
   if (head === "pay" && arg && /^\d+$/.test(arg)) return { page: "pay", id: Number(arg) }
-  if (head === "orders") return { page: "orders" }
+  if (head === "orders") return { page: "orders", listed: arg === "listed" }
   if (head === "desk") return { page: "desk" }
   if (head === "relay") return { page: "relay" }
+  if (head === "wall" && arg && /^\d+$/.test(arg)) return { page: "wallpost", id: Number(arg) }
   if (head === "wall") return { page: "wall" }
   if (head === "how") return { page: "how", section: arg }
   if (head === "build") return { page: "build", section: arg }
   if (head === "gnomes" && arg === "watch") return { page: "sponsored", id: Number(path.split("/")[2]) || 0 }
   if (head === "gnomes") return { page: "gnomes" }
-  if (head === "" || head === "replay" || head === "try") return { page: "replay" }
-  if (head === "market" || head === "sell") return { page: "market", sell: head === "sell" }
+  if (head === "try" || head === "replay") return { page: "replay" }
+  if (head === "sell") return { page: "sell" }
+  if (head === "" || head === "market") return { page: "market" }
   return { page: "notfound", path }
 }
 

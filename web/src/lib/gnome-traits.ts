@@ -64,3 +64,15 @@ export async function gnomeTraits(paidTx: string, id: string): Promise<GnomeTrai
 export async function sampleTraits(seed: string): Promise<GnomeTraits> {
   return gnomeTraits(seed, "?")
 }
+
+const HAT_NAMES = ["Red", "Orange", "Blue", "Teal", "Purple", "Yellow", "Pink", "Green"]
+const COAT_NAMES = ["blue", "green", "brown", "purple", "red", "dark green"]
+const PATTERN_NAMES = { plain: "", band: "banded", dots: "spotted", star: "starred" } as const
+
+/** A gnome's look in words. */
+export function traitWords(t: GnomeTraits) {
+  const hat = HAT_NAMES[PALETTES.hats.findIndex((h) => h[0] === t.hat[0])]
+  const coat = COAT_NAMES[PALETTES.coats.findIndex((c) => c[0] === t.coat[0])]
+  const pattern = PATTERN_NAMES[t.hatPattern]
+  return { hat, pattern, coat, item: t.item, line: `${hat} ${pattern ? `${pattern} ` : ""}hat, ${coat} coat, ${t.item}${t.moon ? ", moon" : ""}` }
+}

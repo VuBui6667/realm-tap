@@ -1,198 +1,135 @@
-import { CheckIcon, ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react"
-import { QRCodeSVG } from "qrcode.react"
 import { useCallback, useEffect, useState } from "react"
-import { copy, CopyIconButton } from "@/components/copy-button"
-import { PaymentHint } from "@/components/payment-hint"
-import { Dot, StatusBadge } from "@/components/status-badge"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { ButtonLink } from "@/components/ui/button-link"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CheckoutChrome, Chrome } from "@/components/chrome"
+import { UnknownGnome } from "@/components/gnome-image"
+import { GnomeDone, GnomeProgress } from "@/components/gnome-progress"
+import { Action, Ext, Lines } from "@/components/kit"
+import { CheckoutPay, NotSeen, useSent } from "@/components/pay-parts"
+import { gnomeBuyer, gnomeOf, readPayment, stageOf } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
 import { usePending } from "@/hooks/use-pending"
 import { useWallet } from "@/hooks/use-wallet"
-import { claimProof, findPaidTx } from "@/lib/btc"
+import { claimProof } from "@/lib/btc"
 import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
-import { btc, num, short, shortAddress } from "@/lib/format"
-import { qevalJSON, qevalUint } from "@/lib/gno"
+import { num, short, shortAddress } from "@/lib/format"
+import { qevalJSON } from "@/lib/gno"
 import type { Invoice, Payment } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
-/** A shared checkout page for any btcpay invoice: integrators link to #/pay/<id>. */
+/** "btcnames" for gno.land/r/g1.../testnet4/btcnames/v4. */
+export const realmName = (pkg: string) => pkg.replace(/\/v\d+$/, "").split("/").pop() ?? pkg
+
+/** The checkout of any btcpay invoice: apps link to #/pay/<id>. */
 export function PayPage({ id }: { id: number }) {
   const { relay, updatedAt } = useChain()
-  const { busy, call } = useWallet()
+  const { account, busy, call } = useWallet()
   const [invoice, setInvoice] = useState<Invoice | null | undefined>(undefined)
   const [payment, setPayment] = useState<Payment | null>(null)
-  const [checked, setChecked] = useState(false)
+  const [checkedAt, setCheckedAt] = useState<number | null>(null)
+  const [gnome, setGnome] = useState("")
+  const [buyer, setBuyer] = useState("")
+  const [failed, setFailed] = useState(false)
   const network = relay?.network ?? "bitcoin-testnet4"
+  const [sent, setSent] = useSent(`invoice-${id}`)
 
   const load = useCallback(async () => {
     try {
       const inv = await qevalJSON<Invoice | null>(CONFIG.btcpay, `InvoiceJSON(${id})`)
-      setInvoice(inv)
-      if (inv && inv.status === "open") {
-        const found = await findPaidTx(network, inv.address, inv.sats, inv.after, inv.deadline).catch(() => null)
-        if (found?.height && found.hash) {
-          found.confirmations = await qevalUint(CONFIG.relay, `Confirmations(${found.height},"${found.hash}")`).catch(() => 0)
-        }
-        setPayment(found)
+      if (inv?.merchant_pkg === CONFIG.gnomes) {
+        setBuyer(await gnomeBuyer(id))
+        if (inv.status === "paid") setGnome(await gnomeOf(id))
       }
+      setInvoice(inv)
+      setFailed(false)
+      if (inv?.status !== "open") return
+      setPayment(await readPayment(network, inv.address, inv))
+      setCheckedAt(Date.now())
     } catch {
-      setInvoice((v) => (v === undefined ? null : v))
-    } finally {
-      setChecked(true)
+      setFailed(true) // keeps what was read before
     }
   }, [id, network])
-
   useEffect(() => {
     load()
   }, [load, updatedAt])
+  const [checkNow, checking] = usePending(load)
 
-  const [checkAgain, checking] = usePending(load)
-  const [settle, settling] = usePending(async () => {
-    if (!invoice || !payment?.height) return
-    const proof = await claimProof(network, payment.txid)
-    const ok = await call(`Settle invoice ${invoice.id}`, "Pay", [invoice.id, proof.raw, payment.height, proof.proof, proof.index], 0, CONFIG.btcpay)
-    if (ok) await load()
+  const [finish, finishing] = usePending(async () => {
+    const proof = await claimProof(network, payment!.txid)
+    if ((await call({ name: `Finish invoice ${id}`, func: "Pay", args: [id, proof.raw, payment!.height!, proof.proof, proof.index], pkg: CONFIG.btcpay })) === "done") await load()
   })
 
-  if (invoice === undefined) {
-    return <div className="mx-auto flex max-w-[960px] flex-col gap-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-80" /></div>
-  }
   if (invoice === null) {
+    return <Chrome page="pay"><main><div className="page-head"><div><h1>There is no invoice {id}</h1><p className="quiet">Check the link you were given, and that you’re on the right network. This is {CONFIG.place}.</p></div></div></main></Chrome>
+  }
+  if (!invoice || (invoice.status === "open" && checkedAt === null && !failed)) {
+    if (failed) return <Chrome page="pay"><main role="alert"><div className="page-head"><div><h1>This invoice can’t be read right now</h1><p className="quiet">Gno.land isn’t answering this page. Don’t pay until you see the amount and the address here. This page tries again every 30 seconds.</p></div></div></main></Chrome>
+    return <CheckoutChrome page="pay" cancel="#/"><main><Lines widths={["30%", "50%", "100%", "100%", "80%"]} label={`Reading invoice ${id}`} /></main></CheckoutChrome>
+  }
+
+  const forGnome = invoice.merchant_pkg === CONFIG.gnomes
+  const name = forGnome ? "Sats Gnomes" : invoice.merchant_pkg ? realmName(invoice.merchant_pkg) : shortAddress(invoice.merchant)
+  const stage = invoice.status === "paid" ? "done" : invoice.status === "expired" ? "late" : stageOf(payment, invoice.blocks_left, invoice.confirmations)
+  const back = forGnome ? "#/gnomes" : "#/"
+
+  if (stage === "late") {
     return (
-      <div className="mx-auto flex max-w-[640px] flex-col items-start gap-3 py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">There is no invoice {id}</h1>
-        <p className="text-muted-foreground">btcpay has no invoice with that number. Check the link you were given.</p>
-      </div>
+      <Chrome page="pay"><main>
+        <div className="page-head"><div><h1>Time ran out. Don’t pay this now</h1><p className="quiet">No payment of {num(invoice.sats)} sats got into a block in time, so one sent now wouldn’t count. {forGnome ? "Mint again for a new amount." : `Ask ${name} for a new invoice.`}</p></div></div>
+        <div className="row"><a className="btn" href={back}>{forGnome ? "Back to the gnomes" : "Go to the market"}</a><Ext className="btn line" href={`${explorerFor(network)}/address/${invoice.address}`}>See payments to that address</Ext></div>
+      </main></Chrome>
     )
   }
 
-  const uri = `bitcoin:${invoice.address}?amount=${btc(invoice.sats)}`
-  // btcpay marks an invoice expired lazily; once its window has run out with no payment seen, treat it as expired here.
-  const closed = invoice.status === "open" && checked && !payment && invoice.blocks_left <= 0
-  const state = invoice.status === "paid" ? "paid" : invoice.status === "expired" || closed ? "expired" : "open"
-  const ready = !!payment?.height && (payment.confirmations ?? 0) >= invoice.confirmations
-  const merchant = invoice.merchant_pkg
-    ? <a href={gnowebUrl(invoice.merchant_pkg)} target="_blank" rel="noopener noreferrer" className="font-mono break-all underline-offset-4 hover:underline">{invoice.merchant_pkg.replace(/^gno\.land/, "")}</a>
-    : <span className="font-mono">{shortAddress(invoice.merchant)}</span>
+  if (stage === "pay" && !sent) {
+    return (
+      <CheckoutChrome page="pay" cancel={back}>
+        <div className="checkout">
+          <div className="checkout-what">
+            <div className="stack tight"><p className="quiet">Pay {name}</p><h1 style={{ fontSize: 40 }}>{num(invoice.sats)} <span className="quiet" style={{ fontSize: 20, fontWeight: 500 }}>sats</span></h1></div>
+            {forGnome && <UnknownGnome>It’s drawn from your transaction, so nobody knows what it looks like yet.</UnknownGnome>}
+            <dl className="facts">
+              <dt>For</dt><dd>{forGnome ? "A Sats Gnome" : invoice.memo || `Invoice ${invoice.id}`}</dd>
+              {forGnome ? buyer && <><dt>Minted to</dt><dd className="mono" title={buyer}>{shortAddress(buyer)}</dd></>
+                : <><dt>Asked by</dt><dd className="mono">{invoice.merchant_pkg ? <Ext href={gnowebUrl(invoice.merchant_pkg)}>{name}</Ext> : name}</dd></>}
+              {invoice.sats > invoice.asked_sats && <><dt>Price</dt><dd>{num(invoice.asked_sats)} sats, and {invoice.sats - invoice.asked_sats} more so it can’t be mixed up</dd></>}
+            </dl>
+          </div>
+          <CheckoutPay address={invoice.address} sats={invoice.sats} blocksLeft={invoice.blocks_left} sent={() => setSent(true)} sentLabel="I’ve sent it" note="This page notices your payment by itself." />
+        </div>
+      </CheckoutChrome>
+    )
+  }
+  if (stage === "pay") {
+    return (
+      <Chrome page="pay"><main>
+        <div className="page-head"><div><h1>Looking for your {num(invoice.sats)} sats</h1><p className="quiet">You can close this page and come back to this link.</p></div></div>
+        <NotSeen address={invoice.address} sats={invoice.sats} network={network} checkedAt={checkedAt ?? Date.now()} checking={checking} onCheck={checkNow} onBack={() => setSent(false)} goesTo="can’t be taken back" />
+      </main></Chrome>
+    )
+  }
 
-  const status = !checked
-    ? "Looking for the payment…"
-    : !payment
-      ? `Waiting for ${num(invoice.sats)} sats to ${shortAddress(invoice.address)}.`
-      : !payment.height
-        ? `Payment ${short(payment.txid, 6)} is in the mempool, not mined yet.`
-        : ready
-          ? "Confirmed. Settle it now, or the relay bot will within a few minutes."
-          : `Mined in block ${num(payment.height)}: ${payment.confirmations ?? 0} of ${invoice.confirmations} confirmation(s), counted by work.`
-
+  const self = stage === "ready" && (
+    <div className="between" style={{ flexWrap: "wrap" }}><p className="quiet" style={{ maxWidth: 560 }}>Confirmed. Our bot finishes it within about 10 minutes. Don’t want to wait? Any Adena account can, for a little gas.</p><Action className="line" busy={finishing} disabled={!!busy} onClick={finish}>Finish it now</Action></div>
+  )
+  if (forGnome) {
+    const txid = invoice.paid_tx || payment?.txid || null
+    const height = invoice.paid_height || payment?.height || null
+    return (
+      <Chrome page="pay">
+        {gnome && txid ? (
+          <GnomeDone gnome={gnome} txid={txid} sats={invoice.sats} owner={buyer} title={buyer === account ? `Gnome ${gnome} is yours` : `Gnome ${gnome} is minted`} text={buyer === account ? "It’s in your Adena account. Nobody could know its look before you paid, not even us." : `It’s in the account of ${shortAddress(buyer)}. Nobody could know its look before it was paid for.`} />
+        ) : (
+          <GnomeProgress sats={invoice.sats} by="you" txid={txid} height={height} relayed={!!height && (relay?.tip ?? 0) >= height} paid={stage === "done"}>{self}</GnomeProgress>
+        )}
+      </Chrome>
+    )
+  }
+  const txid = invoice.paid_tx || payment!.txid
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-[13px] text-muted-foreground">Bitcoin payment · invoice <span className="font-mono">#{invoice.id}</span></span>
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{invoice.memo || "Pay in bitcoin"}</h1>
-          <span className="text-[13px] text-muted-foreground">Requested by {merchant}</span>
-        </div>
-        <StatusBadge
-          status={state === "paid" ? "filled" : state === "open" ? "reserved" : "cancelled"}
-          label={state === "paid" ? "Paid" : state === "open" ? (payment?.height ? "Payment found" : "Waiting for payment") : "Expired"}
-          className="h-7 px-3 text-[13px]"
-        />
-      </div>
-
-      {state === "paid" ? (
-        <Card className="gap-4">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg"><CheckIcon className="size-5 text-good" />Paid in bitcoin</CardTitle>
-            <CardDescription>btcpay proved this payment against Bitcoin headers verified on Gno. The merchant’s realm can now act on it.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-sm tabular-nums">
-              <dt className="text-muted-foreground">Amount</dt><dd>{num(invoice.sats)} sats</dd>
-              <dt className="text-muted-foreground">Mined in</dt><dd>block {num(invoice.paid_height)}</dd>
-              <dt className="text-muted-foreground">Transaction</dt>
-              <dd className="font-mono text-xs break-all"><a href={`${explorerFor(network)}/tx/${invoice.paid_tx}`} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{invoice.paid_tx}</a></dd>
-            </dl>
-          </CardContent>
-        </Card>
-      ) : state === "expired" ? (
-        <Alert variant="destructive">
-          <TriangleAlertIcon />
-          <AlertTitle>This invoice expired. Don’t pay it.</AlertTitle>
-          <AlertDescription>Its payment window closed with no payment, so a payment now would not count. Ask the merchant for a new invoice.</AlertDescription>
-        </Alert>
-      ) : (
-        <div className="flex flex-wrap items-start gap-6">
-          <Card className="min-w-0 flex-[999_1_480px] gap-0 py-0">
-            <div className="flex flex-wrap items-center gap-6 p-6">
-              <figure className="shrink-0 rounded-[10px] border bg-white p-3"><QRCodeSVG value={uri} size={152} title="QR code for the payment" /></figure>
-              <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-                <span className="text-[13px] text-muted-foreground">Send exactly</span>
-                <span className="flex items-center gap-2 text-[44px] leading-none font-semibold tracking-tight tabular-nums">
-                  {num(invoice.sats)} <span className="text-lg font-medium tracking-normal text-muted-foreground">sats</span>
-                  <CopyIconButton text={String(invoice.sats)} what="Amount" />
-                </span>
-                {invoice.sats !== invoice.asked_sats && (
-                  <span className="text-[13px] text-muted-foreground">{num(invoice.asked_sats)} asked, plus {invoice.sats - invoice.asked_sats} that make this payment yours alone</span>
-                )}
-              </div>
-            </div>
-            <Separator />
-            <div className="flex flex-col gap-2 px-6 pt-5 pb-6">
-              <span id="pay-addr-label" className="text-sm text-muted-foreground">To this Bitcoin address</span>
-              <div className="flex flex-wrap gap-2">
-                <code aria-labelledby="pay-addr-label" className="min-w-60 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-[13px] leading-5 break-all select-all">{invoice.address}</code>
-                <Button variant="outline" onClick={() => copy(invoice.address, "Address")}>Copy</Button>
-                <ButtonLink href={uri}>Open in wallet</ButtonLink>
-              </div>
-            </div>
-          </Card>
-          <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-4 md:max-w-[320px]">
-            <Card className="gap-3">
-              <CardHeader><CardTitle className="text-base">Payment status</CardTitle></CardHeader>
-              <CardContent className="flex flex-col gap-3 text-[13px]" aria-live="polite">
-                <div className="flex items-start gap-2.5">
-                  <Dot className={cn("mt-1.5 size-2", ready ? "bg-good" : "bg-brand")} />
-                  <span>{status}</span>
-                </div>
-                {checked && !payment && <PaymentHint network={network} blocksLeft={invoice.blocks_left} />}
-              </CardContent>
-              <CardFooter className="flex-col items-stretch gap-2">
-                {ready && <Button disabled={!!busy} loading={settling} onClick={settle}>Settle the invoice</Button>}
-                <Button variant="ghost" size="sm" loading={checking} onClick={checkAgain}>{checking ? "Checking…" : "Check again now"}</Button>
-              </CardFooter>
-            </Card>
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 px-1 text-[13px] tabular-nums">
-              <dt className="text-muted-foreground">Blocks left to pay</dt><dd className="text-right">about {num(invoice.blocks_left)}</dd>
-              <dt className="text-muted-foreground">Confirmations</dt><dd className="text-right">{invoice.confirmations}, counted by work</dd>
-              <dt className="text-muted-foreground">One transaction</dt><dd className="text-right">exact amount</dd>
-            </dl>
-          </aside>
-        </div>
-      )}
-
-      {invoice.merchant_pkg === CONFIG.gnomes && (
-        <Alert className="border-transparent bg-muted">
-          <InfoIcon />
-          <AlertTitle>This pays for a Sats Gnome</AlertTitle>
-          <AlertDescription>
-            Once the payment confirms, the relay bot mints the gnome to the account that asked for it. Its look comes from your Bitcoin transaction.{" "}
-            <a href="#/gnomes" className="font-medium underline underline-offset-4">See the gnomes</a>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
-        Checkout by btcpay, part of Realm Tap: no bridge, no custodian.
-        <a href={gnowebUrl(CONFIG.btcpay) + ":" + invoice.id} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground">
-          This invoice on gnoweb <ExternalLinkIcon className="size-3" />
-        </a>
-      </p>
-    </div>
+    <Chrome page="pay"><main>
+      <div className="page-head"><div><h1>{stage === "done" ? `${num(invoice.sats)} sats paid to ${name}` : "Your payment was found. Don’t send it again"}</h1><p className="quiet">{stage === "done" ? "Gno.land checked the bitcoin payment by itself. You can go back to the app that asked for it." : stage === "seen" ? "It isn’t in a Bitcoin block yet." : `It needs ${invoice.confirmations} ${invoice.confirmations === 1 ? "confirmation" : "confirmations"}. On testnet4 that can be slow.`}</p></div></div>
+      <section className="card pad stack" style={{ maxWidth: 620 }}>
+        <dl className="facts"><dt>For</dt><dd>{invoice.memo || `Invoice ${invoice.id}`}</dd><dt>Amount</dt><dd><b>{num(invoice.sats)} sats</b></dd><dt>Bitcoin block</dt><dd>{invoice.paid_height || payment?.height ? num(invoice.paid_height || payment!.height!) : "Not in one yet"}</dd><dt>Transaction</dt><dd><Ext className="mono" href={`${explorerFor(network)}/tx/${txid}`}>{short(txid, 8)}</Ext></dd></dl>
+        {self}
+      </section>
+    </main></Chrome>
   )
 }

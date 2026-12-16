@@ -1,257 +1,349 @@
-import { ChevronRightIcon, PlusIcon } from "lucide-react"
-import { useMemo, useState } from "react"
-import { BlockStrip } from "@/components/block-strip"
-import { BuyPanel } from "@/components/buy-panel"
-import { SellSheet } from "@/components/sell-sheet"
-import { ButtonLink } from "@/components/ui/button-link"
-import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BitcoinIcon, ChevronRightIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Action, Ext, Pager, Tabs, useDismiss, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
+import { GAS_UGNOT, useReserve } from "@/hooks/use-reserve"
 import { go } from "@/hooks/use-route"
-import { btcUnit, explorerFor, networkLabel } from "@/lib/config"
+import { useWallet } from "@/hooks/use-wallet"
+import { CONFIG, explorerFor, GNOT_FAUCET, SATS_FAUCET } from "@/lib/config"
 import { isDeskOrder } from "@/lib/desk"
-import { btc, gnot, num, rate, short, shortAddress } from "@/lib/format"
+import { blocksToTime, gnot, num, rateText, short, shortAddress } from "@/lib/format"
+import { relayFresh } from "@/lib/relay"
 import type { Order } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-const byRate = (a: Order, b: Order) => rate(a.price_sats, a.ugnot) - rate(b.price_sats, b.ugnot) || a.id - b.id
+const PER_PAGE = 10
+const rateOf = (o: Order) => o.price_sats / o.ugnot
+/** What the next buyer of an order has to send: the price, plus one sat for each reservation so far. */
+export const nextSats = (o: Order) => o.price_sats + o.reservations + 1
 
-export function MarketPage({ sell }: { sell: boolean }) {
-  const { orders, relay, loading, updatedAt } = useChain()
-  // Nothing read yet: show placeholders, not "0" and empty-state copy.
-  const initial = loading && updatedAt === null
-  const count = (n: number) => (initial ? <Skeleton className="inline-block h-3.5 w-3 align-middle" /> : n)
-  const rows = <div className="flex flex-col gap-2 p-4" aria-busy="true" aria-label="Loading orders">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
-  const [filter, setFilter] = useState("")
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+const SORTS = {
+  rate: { label: "Cheapest first", by: (a: Order, b: Order) => rateOf(a) - rateOf(b) || a.id - b.id },
+  sats: { label: "Fewest sats first", by: (a: Order, b: Order) => nextSats(a) - nextSats(b) },
+  gnot: { label: "Most GNOT first", by: (a: Order, b: Order) => b.ugnot - a.ugnot || rateOf(a) - rateOf(b) },
+}
+type Sort = keyof typeof SORTS
 
-  const match = (o: Order) => !filter.trim() || o.seller.toLowerCase().includes(filter.trim().toLowerCase())
-  const open = useMemo(() => orders.filter((o) => o.status === "open").sort(byRate), [orders])
-  const reserved = useMemo(() => orders.filter((o) => o.status === "reserved"), [orders])
-  const filled = useMemo(() => orders.filter((o) => o.status === "filled"), [orders])
-  const selected = open.find((o) => o.id === selectedId) ?? open[0] ?? null
-  const largest = Math.max(1, ...open.map((o) => o.ugnot))
-  const shownOpen = open.filter(match)
+/** An order's price next to the cheapest one, in words. */
+function compare(o: Order, lowest: number) {
+  const times = rateOf(o) / lowest
+  if (times === 1) return { text: "Cheapest", tone: "good" }
+  if (times < 1.005) return { text: "About the same", tone: "quiet" }
+  if (times < 1.95) return { text: `${Math.round((times - 1) * 100)}% more`, tone: "quiet" }
+  return { text: `${num(Math.round(times))} times the cheapest`, tone: "quiet" }
+}
+
+export function MarketPage() {
+  const { orders, relay, loading, updatedAt, refresh } = useChain()
+  const { account } = useWallet()
+  const [tab, setTab] = useState<"sale" | "sold">("sale")
+  const [sort, setSort] = useState<Sort>("rate")
+  const [picked, setPicked] = useState<number | null>(null)
+  const [sheet, setSheet] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+
+  const open = orders.filter((o) => o.status === "open").sort(SORTS[sort].by)
+  const sold = orders.filter((o) => o.status === "filled")
+  const lowest = Math.min(...open.map(rateOf))
+  // Nobody can buy their own order, so the one picked for them is somebody else's.
+  const cheapest = [...open].sort(SORTS.rate.by)
+  const current = open.find((o) => o.id === picked) ?? cheapest.find((o) => o.seller !== account) ?? cheapest[0]
+  const pages = usePages(open, PER_PAGE)
+
+  const state = updatedAt === null ? (loading ? "loading" : "error") : open.length === 0 ? "empty" : "open"
+  const behind = !!relay && !relayFresh(relay.time)
+  const pick = (id: number, onPhone = false) => {
+    setPicked(id)
+    if (onPhone) setSheet(true)
+  }
+  const retry = async () => {
+    setRetrying(true)
+    await refresh()
+    setRetrying(false)
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="max-w-[820px] text-[15px] text-muted-foreground">
-        <span className="font-medium text-foreground">Realm Tap checks Bitcoin’s proof-of-work on Gno.land</span>, so a realm can take real
-        bitcoin with no bridge and no custodian. Trade GNOT for bitcoin here, mint a{" "}
-        <a href="#/gnomes" className="font-medium text-foreground underline underline-offset-4">Sats Gnome</a>, post on the{" "}
-        <a href="#/wall" className="font-medium text-foreground underline underline-offset-4">wall</a>, or{" "}
-        <a href="#/build" className="font-medium text-foreground underline underline-offset-4">take bitcoin in your own realm</a>.
-        No wallet? <a href="#/replay" className="font-medium text-foreground underline underline-offset-4">Watch a payment get proven</a> and ask the realm yourself.
-      </p>
-      <section aria-labelledby="chain-h" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id="chain-h" className="text-[15px] font-semibold">Bitcoin blocks verified on Gno</h2>
-            <span className="text-[13px] text-muted-foreground">
-              {relay ? networkLabel(relay.network) : <Skeleton className="inline-block h-3 w-14 align-middle" />} · payouts only count work in these headers
-            </span>
-          </div>
-          <a href="#/how/work" className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
-            Why some blocks barely count
-          </a>
-        </div>
-        <div className="hidden sm:block"><BlockStrip /></div>
-        <div className="sm:hidden"><BlockStrip count={6} compact /></div>
-      </section>
-
-      <div className="flex flex-wrap items-stretch gap-6">
-        <div className="flex min-w-0 flex-[999_1_620px]">
-          <Card className="min-w-0 flex-1 gap-0 overflow-hidden py-0">
-            <Tabs defaultValue="open" className="flex-1 gap-0">
-              <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3.5">
-                <h1 className="mr-1 text-lg font-semibold tracking-tight">Order book</h1>
-                <TabsList>
-                  <TabsTrigger value="open">Open <span className="text-muted-foreground tabular-nums">{count(open.length)}</span></TabsTrigger>
-                  <TabsTrigger value="reserved">Reserved <span className="text-muted-foreground tabular-nums">{count(reserved.length)}</span></TabsTrigger>
-                  <TabsTrigger value="filled">Settled <span className="text-muted-foreground tabular-nums">{count(filled.length)}</span></TabsTrigger>
-                </TabsList>
-                <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-                  <Input type="search" placeholder="Filter by seller" aria-label="Filter by seller" value={filter}
-                    onChange={(e) => setFilter(e.target.value)} className="h-8 min-w-0 flex-1 sm:w-44 sm:flex-none" />
-                  <ButtonLink href="#/sell" variant="outline" size="sm"><PlusIcon />Sell GNOT</ButtonLink>
-                </div>
-                {relay?.network === "bitcoin-testnet4" && (
-                  <p className="w-full text-[13px] text-muted-foreground">
-                    Paid in Bitcoin testnet4 coins, which have no real value. 1 tBTC = 100,000,000 sats.
-                    {orders.some(isDeskOrder) && (
-                      <>
-                        {" "}Orders marked Desk are posted by{" "}
-                        <a href="#/desk" className="font-medium text-foreground underline underline-offset-4">an agent on a limited key</a>.
-                      </>
-                    )}
-                  </p>
-                )}
-              </div>
-
-              <TabsContent value="open">
-                {initial ? (
-                  rows
-                ) : shownOpen.length === 0 ? (
-                  <Empty action={false}>{filter ? "No open order from that seller." : "No open orders right now. Use Sell GNOT to start the book."}</Empty>
-                ) : (
-                  <>
-                    <Table className="hidden tabular-nums md:table">
-                      <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead className="h-9 pl-4">Price <span className="font-normal text-muted-foreground">sats per GNOT ↑</span></TableHead>
-                          <TableHead className="h-9 text-right text-muted-foreground">Amount</TableHead>
-                          <TableHead className="h-9 text-right text-muted-foreground">Total</TableHead>
-                          <TableHead className="h-9 text-muted-foreground">Seller</TableHead>
-                          <TableHead className="h-9 pr-4 text-right text-muted-foreground">Deposit</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {shownOpen.map((o) => (
-                          <TableRow key={o.id} data-state={selected?.id === o.id ? "selected" : undefined} tabIndex={0}
-                            aria-selected={selected?.id === o.id} className="cursor-pointer"
-                            onClick={() => setSelectedId(o.id)} onKeyDown={(e) => e.key === "Enter" && setSelectedId(o.id)}>
-                            <TableCell className="py-3 pl-4">
-                              <span className="text-[15px] font-semibold">{num(rate(o.price_sats, o.ugnot))}</span>
-                              <span className="ml-2 font-mono text-[11px] text-muted-foreground">#{o.id}</span>
-                            </TableCell>
-                            <TableCell className="py-3 text-right">
-                              <span className="inline-flex items-center justify-end gap-3">
-                                <DepthBar value={o.ugnot / largest} strong={selected?.id === o.id} />
-                                <span className="min-w-[76px] font-medium">{gnot(o.ugnot)} GNOT</span>
-                              </span>
-                            </TableCell>
-                            <TableCell className="py-3 text-right text-muted-foreground">
-                              {num(o.price_sats)} sats
-                              <span className="block text-xs">{btc(o.price_sats)} {btcUnit(relay?.network)}</span>
-                            </TableCell>
-                            <TableCell className="py-3 font-mono text-xs text-muted-foreground" title={o.seller}>{shortAddress(o.seller)}{isDeskOrder(o) && <DeskTag />}</TableCell>
-                            <TableCell className="py-3 pr-4 text-right text-muted-foreground">{gnot(o.deposit_ugnot)} GNOT</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                    <ul className="flex flex-col md:hidden">
-                      {shownOpen.map((o) => (
-                        <li key={o.id} className="border-b last:border-b-0">
-                          <a href={`#/order/${o.id}`} className="flex items-center gap-3 px-4 py-3.5">
-                            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                              <span className="flex items-baseline justify-between gap-2 tabular-nums">
-                                <span className="text-base font-semibold">{gnot(o.ugnot)} GNOT</span>
-                                <span className="text-[13px]"><span className="font-medium">{num(rate(o.price_sats, o.ugnot))}</span> <span className="text-muted-foreground">sats each</span></span>
-                              </span>
-                              <DepthBar value={o.ugnot / largest} wide />
-                              <span className="text-xs text-muted-foreground tabular-nums">{num(o.price_sats)} sats total ({btc(o.price_sats)} {btcUnit(relay?.network)}) · #{o.id}{isDeskOrder(o) && <DeskTag />}</span>
-                            </span>
-                            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </TabsContent>
-
-              <TabsContent value="reserved">
-                {initial ? (
-                  rows
-                ) : reserved.filter(match).length === 0 ? (
-                  <Empty action={false}>No order is reserved right now.</Empty>
-                ) : (
-                  <Table className="tabular-nums">
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="h-9 pl-4">Price</TableHead>
-                        <TableHead className="h-9 text-right text-muted-foreground">Amount</TableHead>
-                        <TableHead className="h-9 text-muted-foreground">Reserved by</TableHead>
-                        <TableHead className="h-9 pr-4 text-right text-muted-foreground">Blocks left to pay</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {reserved.filter(match).map((o) => (
-                        <TableRow key={o.id} className="cursor-pointer" tabIndex={0} onClick={() => go(`/order/${o.id}`)} onKeyDown={(e) => e.key === "Enter" && go(`/order/${o.id}`)}>
-                          <TableCell className="py-3 pl-4"><span className="text-[15px] font-semibold">{num(rate(o.price_sats, o.ugnot))}</span><span className="ml-2 font-mono text-[11px] text-muted-foreground">#{o.id}</span></TableCell>
-                          <TableCell className="py-3 text-right font-medium">{gnot(o.ugnot)} GNOT</TableCell>
-                          <TableCell className="py-3 font-mono text-xs text-muted-foreground">{o.reservation ? shortAddress(o.reservation.buyer) : "—"}</TableCell>
-                          <TableCell className="py-3 pr-4 text-right">{o.reservation ? `about ${num(o.reservation.blocks_left)}` : "—"}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-                <p className="border-t px-4 py-3 text-[13px] text-muted-foreground">A reserved order can’t be taken until it settles or its payment window ends.</p>
-              </TabsContent>
-
-              <TabsContent value="filled">
-                {initial ? (
-                  rows
-                ) : filled.filter(match).length === 0 ? (
-                  <Empty action={false}>No order has settled yet.</Empty>
-                ) : (
-                  <Table className="tabular-nums">
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="h-9 pl-4">Price</TableHead>
-                        <TableHead className="h-9 text-right text-muted-foreground">Amount</TableHead>
-                        <TableHead className="h-9 pr-4 text-muted-foreground">Bitcoin transaction</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filled.filter(match).map((o) => (
-                        <TableRow key={o.id}>
-                          <TableCell className="py-3 pl-4"><a href={`#/order/${o.id}`} className="hover:underline"><span className="text-[15px] font-semibold">{num(rate(o.price_sats, o.ugnot))}</span><span className="ml-2 font-mono text-[11px] text-muted-foreground">#{o.id}</span></a></TableCell>
-                          <TableCell className="py-3 text-right font-medium">{gnot(o.ugnot)} GNOT</TableCell>
-                          <TableCell className="py-3 pr-4 font-mono text-xs">
-                            <a href={`${explorerFor(relay?.network)}/tx/${o.filled_tx}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{short(o.filled_tx, 6)}</a>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </TabsContent>
-            </Tabs>
-            <div className="mt-auto flex flex-wrap justify-between gap-x-4 gap-y-1 border-t px-4 py-3 text-xs text-muted-foreground tabular-nums">
-              <span>Live from the swap realm. Bars compare each order’s size with the largest.</span>
-              {open.length > 0 && (
-                <span>
-                  {gnot(open.reduce((sum, o) => sum + o.ugnot, 0))} GNOT for sale · {num(rate(open[0].price_sats, open[0].ugnot))}
-                  {open.length > 1 ? ` to ${num(rate(open[open.length - 1].price_sats, open[open.length - 1].ugnot))}` : ""} sats
-                </span>
+    <main>
+      <div className="page-head head-side">
+        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">Pay from a testnet4 Bitcoin wallet. The GNOT is released once Gno.land has checked your payment.</p></div>
+        {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href="#/sell">Sell GNOT</a></div>}
+      </div>
+      <div className="market">
+        <section className="card" aria-label="Orders" style={{ overflow: "hidden" }}>
+          {state === "open" && (
+            <div className="between" style={{ padding: "0 16px", borderBottom: "1px solid var(--border)" }}>
+              <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "sale", label: "For sale", count: open.length }, { value: "sold", label: "Sold", count: sold.length }]} />
+              {tab === "sale" && (
+                <select className="select" aria-label="Sort orders" value={sort} onChange={(e) => { setSort(e.target.value as Sort); pages.setPage(0) }}>
+                  {Object.entries(SORTS).map(([value, s]) => <option key={value} value={value}>{s.label}</option>)}
+                </select>
               )}
             </div>
-          </Card>
-        </div>
-        <div className="hidden flex-[1_1_320px] md:flex md:max-w-[380px]">
-          <BuyPanel order={selected} loading={initial} className="flex-1" label={selected && selected.id === open[0]?.id ? "Cheapest order" : "Selected order"} />
-        </div>
+          )}
+          {behind && state === "open" && (
+            <div className="note warm" style={{ borderRadius: 0 }}><span className="warn"><ClockIcon /></span><p><b>You can’t reserve an order right now.</b> <span className="warn">Gno.land is more than 3 hours behind Bitcoin, so it couldn’t check your payment. Reserving opens again once it catches up.</span></p></div>
+          )}
+          {state === "loading" && (
+            <div role="status" aria-label="Reading the orders from Gno.land">
+              <p className="quiet small" style={{ padding: "12px 16px" }}>Reading the orders from Gno.land…</p>
+              {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton-row"><i style={{ width: 18 }} /><i style={{ width: "22%" }} /><i style={{ width: "18%", marginLeft: "auto" }} /><i style={{ width: "12%" }} /></div>)}
+            </div>
+          )}
+          {state === "error" && (
+            <div className="stack" role="alert" style={{ padding: "28px 16px 30px", alignItems: "flex-start" }}>
+              <div className="stack tight"><h2 className="lead">The orders can’t be read right now</h2><p className="quiet" style={{ maxWidth: 560 }}>Gno.land isn’t answering this page. Nothing has happened to the orders or the GNOT in them. This page tries again every 30 seconds.</p></div>
+              <Action busy={retrying} onClick={retry}>Try again now</Action>
+            </div>
+          )}
+          {state === "open" && tab === "sale" && (
+            <>
+              <div className={cn("desktop-only", pages.pages > 1 && "rows-10")}>
+                <table>
+                  <thead><tr>
+                    <th scope="col" style={{ width: "6%" }}><span className="sr">Choose</span></th>
+                    <th scope="col" style={{ width: "18%" }}>You get</th>
+                    <th scope="col" className="end" style={{ width: "20%" }}>You send</th>
+                    <th scope="col" className="end" style={{ width: "16%" }}>Sats for 1 GNOT</th>
+                    <th scope="col" style={{ width: "22%" }}><span className="sr">Compared</span></th>
+                    <th scope="col" style={{ width: "18%" }}>Seller</th>
+                  </tr></thead>
+                  <tbody>
+                    {pages.rows.map((o) => {
+                      const on = o.id === current?.id
+                      const price = compare(o, lowest)
+                      return (
+                        <tr key={o.id} className={cn("pick", on && "on")} onClick={() => pick(o.id)}>
+                          <td><input type="radio" name="order" aria-label={`Order ${o.id}: ${gnot(o.ugnot)} GNOT for ${num(nextSats(o))} sats`} checked={on} onChange={() => pick(o.id)} /></td>
+                          <th scope="row"><b className="large">{gnot(o.ugnot)} GNOT</b></th>
+                          <td className="end nowrap"><span className="large">{num(nextSats(o))}</span> <span className="quiet">sats</span></td>
+                          <td className="end">{rateText(o.price_sats, o.ugnot)}</td>
+                          <td><span className={price.tone}>{price.text}</span></td>
+                          <td><Seller order={o} account={account} /></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <ul className={cn("phone-only orders", pages.pages > 1 && "rows-10")}>
+                {pages.rows.map((o) => {
+                  const price = compare(o, lowest)
+                  return (
+                    <li key={o.id}>
+                      <button type="button" onClick={() => pick(o.id, true)}>
+                        <span><b>{gnot(o.ugnot)} GNOT</b><span className="quiet small">{rateText(o.price_sats, o.ugnot)} sats each</span></span>
+                        <span className="end"><b>{num(nextSats(o))} sats</b><span className={cn("small", price.tone)}>{price.text}</span></span>
+                        <ChevronRightIcon />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <Pager of={pages} unit="orders" label="Pages of orders for sale" />
+            </>
+          )}
+          {state === "open" && tab === "sold" && (sold.length ? <Sold orders={sold} /> : <p className="quiet" style={{ padding: "22px 16px" }}>Nothing has sold on {CONFIG.network === "mainnet" ? "mainnet" : "the testnet"} yet.</p>)}
+          {state === "empty" && (
+            <>
+              <div className="stack tight" style={{ padding: "24px 16px 26px" }}><h2 className="lead">Nothing is for sale right now</h2><p className="quiet" style={{ maxWidth: 560 }}>The <a href="#/desk">agent desk</a> usually keeps two orders open. It waits when exchanges disagree on the price, so check back a little later.</p></div>
+              {sold.length > 0 && <><h3 style={{ padding: "14px 16px 4px", borderTop: "1px solid var(--border)" }}>Sold recently</h3><Sold orders={sold} /></>}
+            </>
+          )}
+          <div className="card-foot quiet small">
+            <span>
+              <span className={cn("dot", state === "loading" ? "idle" : (state === "error" || behind) && "warm")} style={{ display: "inline-block", marginRight: 8 }} />
+              {state === "loading" ? "Looking up the newest Bitcoin block"
+                : state === "error" || !relay ? "Trying again every 30 seconds"
+                : behind ? `Gno.land has checked Bitcoin up to block ${num(relay.tip)}`
+                : `Payments can be checked, up to Bitcoin block ${num(relay.tip)}`}
+            </span>
+            <a className="link" href="#/desk">Who runs the agent desk?</a>
+          </div>
+        </section>
+
+        {state === "loading" && <TicketSkeleton />}
+        {state === "error" && (
+          <aside className="card" aria-label="If you already reserved an order"><div className="card-body"><div className="stack tight"><h2>Already reserved an order?</h2><p className="quiet">Your time to pay keeps running. If you copied the address and the exact amount, you can still send it. Gno.land finds the payment without this page.</p></div></div></aside>
+        )}
+        {state === "empty" && <Otherwise sold={sold} />}
+        {state === "open" && current && (
+          <Ticket
+            order={current}
+            behind={behind}
+            open={sheet}
+            onClose={() => setSheet(false)}
+            onTaken={() => setPicked(null)}
+          />
+        )}
       </div>
-
-      <SellSheet open={sell} onOpenChange={(value) => !value && go("/market")} />
-    </div>
+    </main>
   )
 }
 
-/** Marks an order the agent desk posted. */
-function DeskTag() {
-  return <span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-sans text-[11px] text-foreground">Desk</span>
+function Seller({ order, account }: { order: Order; account: string | null }) {
+  if (order.seller === account) return <span className="tag">You</span>
+  if (isDeskOrder(order)) return <span className="tag">Agent desk</span>
+  return <span className="mono quiet" title={order.seller}>{shortAddress(order.seller)}</span>
 }
 
-function DepthBar({ value, strong = false, wide = false }: { value: number; strong?: boolean; wide?: boolean }) {
+function Sold({ orders }: { orders: Order[] }) {
+  const { relay } = useChain()
+  const pages = usePages(orders, PER_PAGE)
   return (
-    <span className={cn("block h-1.5 overflow-hidden rounded-full bg-muted", wide ? "w-full" : "w-20")} aria-hidden="true">
-      <span className={cn("block h-full rounded-full", strong ? "bg-foreground" : "bg-muted-foreground")} style={{ width: `${Math.max(4, Math.round(value * 100))}%` }} />
-    </span>
+    <>
+      <div className={cn(pages.pages > 1 && "rows-10")}>
+        <table>
+          <thead><tr><th scope="col" style={{ width: "34%" }}>GNOT</th><th scope="col" className="end" style={{ width: "28%" }}>Sats for 1 GNOT</th><th scope="col" style={{ width: "38%" }}>Bitcoin payment</th></tr></thead>
+          <tbody>
+            {pages.rows.map((o) => (
+              <tr key={o.id}>
+                <th scope="row"><a href={`#/order/${o.id}`}>{gnot(o.ugnot)} GNOT</a></th>
+                <td className="end">{rateText(o.price_sats, o.ugnot)}</td>
+                <td><Ext className="mono link" href={`${explorerFor(relay?.network)}/tx/${o.filled_tx}`}>{short(o.filled_tx, 6)}</Ext></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pager of={pages} unit="sold" label="Pages of sold orders" />
+    </>
   )
 }
 
-function Empty({ children, action = true }: { children: React.ReactNode; action?: boolean }) {
+/** With nothing to buy, the panel beside the list offers what else there is to do. */
+function Otherwise({ sold }: { sold: Order[] }) {
+  const recent = sold.slice(0, 3)
+  const rates = [...recent].sort(SORTS.rate.by).map((o) => rateText(o.price_sats, o.ugnot))
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <p className="max-w-[44ch] text-muted-foreground">{children}</p>
-      {action && <ButtonLink href="#/sell" variant="outline" size="sm"><PlusIcon />List GNOT for sale</ButtonLink>}
-    </div>
+    <aside className="card" aria-label="What you can do now">
+      <div className="card-body">
+        <div className="stack tight"><h2>Have GNOT to sell?</h2><p className="quiet">Yours would be the only order.{recent.length > 1 && ` The last ${recent.length} sold for ${rates[0]} to ${rates.at(-1)} sats per GNOT.`}</p></div>
+        <a className="btn xl full" href="#/sell">Sell GNOT</a>
+      </div>
+      <div className="card-body" style={{ borderTop: "1px solid var(--border)" }}>
+        <div className="stack tight"><h2>Came to spend bitcoin?</h2><p className="quiet">You can still get a gnome or write on the wall.</p></div>
+        <div className="pair" style={{ gap: 8 }}><a className="btn line" href="#/gnomes">Get a gnome</a><a className="btn line" href="#/wall">Write a post</a></div>
+      </div>
+    </aside>
+  )
+}
+
+function TicketSkeleton() {
+  return (
+    <section className="card desktop-only" aria-hidden="true">
+      <div className="skeleton-row" style={{ height: 92, border: 0 }}><i style={{ width: "38%", height: 26 }} /><i style={{ width: "38%", height: 26, marginLeft: "auto" }} /></div>
+      <div className="skeleton-row" style={{ height: 42 }}><i style={{ width: "70%" }} /></div>
+      <div className="card-body" style={{ borderTop: "1px solid var(--border)" }}>
+        {["45%", "", "60%", "", "70%", "", "50%", "", "60%"].map((width, i) => <i key={i} className="skeleton" style={{ width: width || undefined }} />)}
+        <i className="skeleton" style={{ height: 44 }} />
+      </div>
+    </section>
+  )
+}
+
+type Trouble = { kind: "closed" } | { kind: "taken"; id: number } | null
+
+/** The order being bought: beside the list on a computer, a sheet over it on a phone. */
+export function Ticket({ order, behind, open, onClose, onTaken, alone }: {
+  order: Order
+  behind: boolean
+  open?: boolean
+  onClose?: () => void
+  onTaken?: () => void
+  /** On the order's own page it is the page, so it shows on phones without being opened. */
+  alone?: boolean
+}) {
+  const { config } = useChain()
+  const { account, balance, busy, connect, connecting, call } = useWallet()
+  const { reserve, reserving } = useReserve()
+  const [trouble, setTrouble] = useState<Trouble>(null)
+  useDismiss(!!open, () => onClose?.())
+  useEffect(() => {
+    // What went wrong belongs to the order it went wrong with, except "taken", which is shown on the next one.
+    setTrouble((t) => (t?.kind === "taken" && t.id !== order.id ? t : null))
+  }, [order.id])
+
+  const main = CONFIG.network === "mainnet"
+  const send = num(nextSats(order))
+  const deposit = `${gnot(order.deposit_ugnot)} ${main ? "real " : ""}GNOT`
+  const mine = account === order.seller
+  const low = !!account && balance !== null && balance < order.deposit_ugnot + GAS_UGNOT
+  const signing = reserving === order.id
+  const cancelling = busy === `Cancel order ${order.id}`
+
+  const press = async () => {
+    setTrouble(null)
+    const result = await reserve(order)
+    if (result === "done") go(`/order/${order.id}`)
+    else if (result === "closed") setTrouble({ kind: "closed" })
+    else if (result === "taken") {
+      setTrouble({ kind: "taken", id: order.id })
+      onTaken?.()
+    }
+  }
+
+  return (
+    <>
+      {open && <button type="button" className="ticket-shade phone-only open" aria-label="Close" onClick={onClose} />}
+      <section className={cn("card ticket", (open || alone) && "open", alone && "alone")} aria-label="Your order">
+        {!alone && <div className="sheet-head"><b>Order {order.id}</b><button type="button" className="btn ghost" onClick={onClose}>Close</button></div>}
+        <div className="swap">
+          <div><p className="quiet small">You get</p><p className="big">{gnot(order.ugnot)} <small>GNOT</small></p></div>
+          <div><p className="quiet small">You send</p><p className="big">{send} <small>sats</small></p></div>
+        </div>
+        <p className="rate-line quiet small"><b>{rateText(order.price_sats, order.ugnot)} sats for 1 GNOT.</b> {mine ? "Your own price." : isDeskOrder(order) ? "Near exchange prices." : "The seller’s own price."}</p>
+        <div className="card-body">
+          {mine ? (
+            <>
+              <div className="stack tight"><h2>This is your order</h2><p className="quiet">Nobody has reserved it. If you cancel it, your {gnot(order.ugnot)} GNOT comes back to your wallet.</p></div>
+              <Action className="line xl full" busy={cancelling} disabled={!!busy} onClick={() => call({ name: `Cancel order ${order.id}`, func: "CancelOrder", args: [order.id], done: `Order ${order.id} is cancelled. Your GNOT is back.` })}>Cancel order {order.id}</Action>
+            </>
+          ) : (
+            <>
+              <div className="stack tight">
+                <h2>What you need</h2>
+                <ul className="needs">
+                  <li><BitcoinIcon /><span>{send} sats in a testnet4 wallet, plus the network fee. <Ext className="link" href={SATS_FAUCET}>Get test coins</Ext></span></li>
+                  <li><WalletIcon /><span>{deposit} in Adena for the deposit, plus gas. {account && balance !== null ? (
+                    low ? <b className="warn nowrap">You have {gnot(Math.floor(balance / 1e5) * 1e5)}.</b> : <span className="nowrap">You have {gnot(Math.floor(balance / 1e5) * 1e5)}.</span>
+                  ) : !account && GNOT_FAUCET ? <Ext className="link" href={GNOT_FAUCET}>Get test GNOT</Ext> : null}</span></li>
+                  <li><ClockIcon /><span>About {blocksToTime(config?.pay_window ?? 12).replace(" h", " hours")} to get your payment into a block. If it’s late, the seller keeps the deposit.</span></li>
+                  <li><HourglassIcon /><span>The GNOT and your deposit arrive after {config?.min_confirmations ?? 2} confirmations, often a few hours later.</span></li>
+                </ul>
+              </div>
+              {trouble?.kind === "taken" && <div className="note warm" role="alert"><span className="warn"><TriangleAlertIcon /></span><p><b>Someone else reserved order {trouble.id} first.</b> <span className="warn">Your deposit wasn’t taken.{trouble.id !== order.id && " This is the next cheapest."}</span></p></div>}
+              {trouble?.kind === "closed" && <div className="note" role="alert"><span><InfoIcon /></span><p><b>You closed Adena, so nothing was reserved.</b> <span className="quiet">No GNOT left your wallet.</span></p></div>}
+              {behind ? (
+                <>
+                  <button type="button" className="btn xl full" disabled>Reserving is paused</button>
+                  <a className="btn line full" href="#/relay">See how far behind it is</a>
+                </>
+              ) : !account ? (
+                <>
+                  <p className="phone-only warn">Buying needs a computer with Adena. You can pay from a phone afterwards.</p>
+                  <Action className="xl full" busy={connecting} onClick={connect}>Connect wallet to reserve</Action>
+                  <p className="quiet small">Looking around costs nothing. You send the sats only after you reserve.</p>
+                </>
+              ) : signing ? (
+                <>
+                  <button type="button" className="btn xl full" disabled><span className="spinner" />Waiting for Adena</button>
+                  <p role="status"><b>Approve the {deposit} deposit in Adena.</b> <span className="quiet">No window? Click the Adena icon in your browser’s toolbar.</span></p>
+                </>
+              ) : low ? (
+                <>
+                  {GNOT_FAUCET ? <Ext className="btn xl full" href={GNOT_FAUCET}>Get test GNOT</Ext> : <button type="button" className="btn xl full" disabled>Not enough GNOT</button>}
+                  <p className="small warn" role="status">You need a little over {gnot(order.deposit_ugnot)} GNOT to reserve. {GNOT_FAUCET ? "It’s free, and this page notices when it arrives." : "This page notices when it arrives."}</p>
+                </>
+              ) : (
+                <>
+                  <Action className="xl full" disabled={!!busy} onClick={press}>Reserve order {order.id}</Action>
+                  <p className="quiet small">Adena asks for the {deposit} deposit now. You send the sats on the next page.</p>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </>
   )
 }

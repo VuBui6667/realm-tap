@@ -21,8 +21,8 @@ No wallet needed for the first four.
 1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/replay)** (one minute). It replays a real bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
 2. **[The front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts.
 3. **[The app](https://realm-tap.pages.dev/#/gnomes)**: drag the 3D gnome, then open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
-4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **No wallet? We pay the test sats**. A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day; the payment waits for a testnet4 block, usually 10 to 30 minutes.
-5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint one for 3,000 sats**, and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
+4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **Start and watch** under "Let us pay for one". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day. It needs one confirmation, and testnet4's easy blocks hardly count, so it can take from minutes to a few hours; the replay in step 1 shows the same thing at once.
+5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint a gnome** (3,000 sats), and pay from any testnet4 wallet (fee at least 1 sat/vB; free test coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
 
 **Demo video:** [2:28, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
 
@@ -312,11 +312,13 @@ npm run dev            # http://localhost:5173
 npm run build          # static site in web/dist (relative paths: any static host works)
 ```
 
-Screens: Market (order book, the Bitcoin blocks the relay has verified, buy panel), Sell, an order's
-pay / confirm / settled pages, My orders, Relay (testnet4 and mainnet) and How it works. It reads the
-realms straight from the Onyx RPC and watches payments on mempool.space, both from the browser (no
-backend). The UI is built from shadcn/ui components on the palette in `web/src/theme.css`;
-`npm run build:canvas` bundles the same components for the design canvas.
+Screens: Market (orders for sale and sold), Sell, an order's reserve / pay / confirm / released pages,
+My orders (everything the connected account is buying, selling or minting), Agent desk, Gnomes, Wall,
+Relay (testnet4 and real Bitcoin), Learn, Build and Try it (replay a payment, or check any one). It
+reads the realms straight from the chain's RPC and watches payments on mempool.space, both from the
+browser (no backend). It follows the system's light or dark theme, on the palette in
+`web/src/theme.css`; the layout is in `web/src/app.css`. `npm run build:canvas` bundles the shadcn/ui
+components on the same palette for the design canvas.
 
 Point it elsewhere with URL parameters, e.g.
 `?rpc=http://127.0.0.1:26657&chain=dev&ns=<g1addr>`. Signing uses the Adena wallet.

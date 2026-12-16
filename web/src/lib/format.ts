@@ -4,6 +4,11 @@ export const num = (n: number) => n.toLocaleString("en-US")
 export const btc = (sats: number) => (sats / 1e8).toFixed(8)
 /** Price in sats for one GNOT. */
 export const rate = (priceSats: number, ugnot: number) => Math.round(priceSats / (ugnot / 1e6))
+/** The same price as text: one decimal under 100 sats, where it matters. */
+export function rateText(priceSats: number, ugnot: number) {
+  const r = priceSats / (ugnot / 1e6)
+  return r < 100 ? r.toFixed(1).replace(/\.0$/, "") : num(Math.round(r))
+}
 export const short = (s: string, n = 4) => (s.length > 2 * n + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s)
 export const shortAddress = (address: string) => (address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address)
 
@@ -21,15 +26,20 @@ export function ago(unixSeconds: number, now = Date.now() / 1000) {
   return `${Math.round(hours / 24)} days ago`
 }
 
-/** Rough time for a number of Bitcoin blocks at ten minutes each. */
+/** Rough time for a number of Bitcoin blocks at ten minutes each: "1 h 50 min". */
 export function blocksToTime(blocks: number) {
-  if (blocks <= 0) return "now"
-  const minutes = blocks * 10
-  if (minutes < 90) return `about ${minutes} min`
+  const minutes = Math.max(0, blocks) * 10
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  return m ? `about ${h} h ${m} min` : `about ${h} h`
+  if (h === 0) return `${m} min`
+  return m ? `${h} h ${m} min` : `${h} h`
 }
+
+/** A moment in the visitor's own time: "Dec 15, 11:21 PM". */
+export const clock = (unixSeconds: number) =>
+  new Date(unixSeconds * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+export const day = (unixSeconds: number) =>
+  new Date(unixSeconds * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
 
 // Full-width digits and separators (from Japanese/Chinese keyboards) become ASCII before filtering.
 const ascii = (s: string) => s.replace(/[\uFF10-\uFF19\uFF0E\uFF0C]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))

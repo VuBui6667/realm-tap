@@ -1,683 +1,249 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-import { CheckIcon, PlayIcon, RotateCcwIcon, ShieldCheckIcon, ShieldXIcon, XIcon } from "lucide-react"
-import { CopyIconButton } from "@/components/copy-button"
-import { SponsorMintButton } from "@/components/sponsor-mint-button"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ButtonLink } from "@/components/ui/button-link"
-import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CheckIcon, XIcon } from "lucide-react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { CopyButton } from "@/components/copy-button"
+import { FreeGnomeButton } from "@/components/free-gnome-button"
+import { LiveGnome, useTraits } from "@/components/gnome-image"
+import { Action, Ext, Lines, Tabs } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
-import { CONFIG, explorerFor, gnowebUrl } from "@/lib/config"
+import { usePending } from "@/hooks/use-pending"
+import { CONFIG, explorerFor } from "@/lib/config"
 import { num, short } from "@/lib/format"
-import { qevalJSON, qevalString, qevalUint } from "@/lib/gno"
-import {
-  HEX64,
-  checkPow,
-  getBlockHash,
-  getBlockTxs,
-  getHeader,
-  getMerkleProof,
-  getRawTx,
-  getTx,
-  merkleClimb,
-  type BtcTx,
-  type Header,
-  type MerkleStep,
-  type PowCheck,
-} from "@/lib/proof"
-import type { Gnome, Invoice } from "@/lib/types"
+import { HEX64 } from "@/lib/proof"
+import { askRelay, askWrong, BITCOIN, loadStory, recentTx, type Answer, type Story } from "@/lib/replay"
 import { cn } from "@/lib/utils"
 
-const NETWORK = "bitcoin-testnet4"
-const explorer = explorerFor(NETWORK)
-const svgSrc = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-const realmName = (pkg: string) => pkg.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "")
-
 export function ReplayPage() {
-  return (
-    <div className="flex flex-col gap-10">
-      <header className="flex max-w-[760px] flex-col gap-3">
-        <Badge className="w-fit bg-good-wash text-good">Start here · no wallet, no bitcoin needed</Badge>
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight sm:text-[32px]">Watch a bitcoin payment get proven on Gno</h1>
-        <p className="text-[15px] text-muted-foreground">
-          A realm on Gno.land can’t see Bitcoin. Realm Tap gives it a light client: block headers whose proof-of-work the realm checks
-          itself, and Merkle proofs that put a transaction inside one of them. Below, replay a real payment step by step, with each check
-          redone in your browser, then ask the relay realm about any recent Bitcoin transaction, live. Or let us pay for a gnome and
-          follow a new payment from the first call to the mint.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("replay-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm">
-            Replay a payment
-          </ButtonLink>
-          <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("live-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm" variant="outline">
-            Ask the realm live
-          </ButtonLink>
-          <ButtonLink href="#/replay" onClick={(e) => { e.preventDefault(); document.getElementById("sponsor-h")?.scrollIntoView({ behavior: "smooth" }) }} size="sm" variant="outline">
-            Watch a new one, live
-          </ButtonLink>
-        </div>
-      </header>
-      <Replay />
-      <LiveCheck />
-      <SponsoredMint />
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------
-// Replay: one paid btcpay invoice, from the realm's request to the payout.
-
-type Story = {
-  invoice: Invoice
-  gnome: Gnome | null
-  tx: BtcTx
-  header: Header
-  blockHash: string
-  pow: PowCheck
-  merkle: { root: string; steps: MerkleStep[]; position: number }
-}
-
-async function loadStory(invoice: Invoice, gnomes: Gnome[]): Promise<Story> {
-  if (!HEX64.test(invoice.paid_tx)) throw new Error("this invoice has no payment on record")
-  const tx = await getTx(NETWORK, invoice.paid_tx)
-  const blockHash = tx.status.block_hash ?? ""
-  if (!HEX64.test(blockHash)) throw new Error("the payment isn’t in a block")
-  const [header, proof] = await Promise.all([getHeader(NETWORK, blockHash), getMerkleProof(NETWORK, invoice.paid_tx)])
-  const [pow, climb] = await Promise.all([checkPow(header, blockHash), merkleClimb(invoice.paid_tx, proof.merkle, proof.pos)])
-  return {
-    invoice,
-    gnome: gnomes.find((g) => g.invoice === invoice.id) ?? null,
-    tx,
-    header,
-    blockHash,
-    pow,
-    merkle: { ...climb, position: proof.pos },
-  }
-}
-
-const STEPS = 5
-const STEP_MS = 1400
-
-function Replay() {
-  const [invoices, setInvoices] = useState<Invoice[] | null>(null)
-  const [gnomes, setGnomes] = useState<Gnome[]>([])
-  const [selected, setSelected] = useState<number | null>(null)
+  const [tab, setTab] = useState<"replay" | "check">("replay")
   const [story, setStory] = useState<Story | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [shown, setShown] = useState(0)
-  const [playing, setPlaying] = useState(false)
-
-  useEffect(() => {
-    let stop = false
-    Promise.all([
-      qevalJSON<Invoice[]>(CONFIG.btcpay, 'InvoicesJSON("paid", 12)'),
-      qevalJSON<Gnome[]>(CONFIG.gnomes, "GnomesJSON(48)").catch(() => [] as Gnome[]),
-    ])
-      .then(([paid, g]) => {
-        if (stop) return
-        const usable = paid.filter((i) => HEX64.test(i.paid_tx)).slice(0, 6)
-        setInvoices(usable)
-        setGnomes(g)
-        setSelected(usable[0]?.id ?? null)
-      })
-      .catch((e) => !stop && setError((e as Error).message))
-    return () => {
-      stop = true
-    }
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(() => {
+    setFailed(false)
+    loadStory().then(setStory, () => setFailed(true))
   }, [])
-
-  useEffect(() => {
-    const invoice = invoices?.find((i) => i.id === selected)
-    if (!invoice) return
-    let stop = false
-    setStory(null)
-    setError(null)
-    setShown(0)
-    setPlaying(false)
-    loadStory(invoice, gnomes)
-      .then((s) => !stop && (setStory(s), setPlaying(true)))
-      .catch((e) => !stop && setError((e as Error).message))
-    return () => {
-      stop = true
-    }
-  }, [selected, invoices, gnomes])
-
-  // Reveal one step at a time while playing.
-  useEffect(() => {
-    if (!playing || !story) return
-    if (shown >= STEPS) {
-      setPlaying(false)
-      return
-    }
-    const timer = setTimeout(() => setShown((n) => n + 1), shown === 0 ? 300 : STEP_MS)
-    return () => clearTimeout(timer)
-  }, [playing, shown, story])
-
-  const replay = () => {
-    setShown(0)
-    setPlaying(true)
-  }
-
+  useEffect(load, [load])
   return (
-    <section aria-labelledby="replay-h" className="flex scroll-mt-20 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex max-w-[680px] flex-col gap-1">
-          <h2 id="replay-h" className="text-xl font-semibold tracking-tight">1. Replay a real payment</h2>
-          <p className="text-sm text-muted-foreground">
-            Each of these was paid with testnet4 bitcoin from an ordinary wallet, and the realm settled it once the relay could prove it.
-          </p>
+    <main>
+      <div className="page-head">
+        <div>
+          <h1>Watch a bitcoin payment get proven</h1>
+          <p className="quiet">{story ? `Someone paid ${num(story.invoice.sats)} sats${story.gnome ? " for a gnome" : ""}${story.elsewhere ? " on Gno.land’s testnet" : ""}.` : "Someone paid for a gnome with bitcoin."} Your browser repeats every check Gno.land made.</p>
         </div>
-        <div className="flex gap-2">
-          {story && (shown >= STEPS ? (
-            <Button variant="outline" size="sm" onClick={replay}><RotateCcwIcon />Play again</Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => { setPlaying(false); setShown(STEPS) }}>Show all steps</Button>
-          ))}
-        </div>
+        <Tabs label="Choose" value={tab} onChange={setTab} options={[{ value: "replay", label: "Replay a payment" }, { value: "check", label: "Check any payment" }]} />
       </div>
-
-      {invoices === null && !error ? (
-        <Skeleton className="h-9 w-80" />
-      ) : invoices && invoices.length > 0 ? (
-        <div role="radiogroup" aria-label="Payment to replay" className="flex flex-wrap gap-2">
-          {invoices.map((inv) => {
-            const g = gnomes.find((x) => x.invoice === inv.id)
-            const on = inv.id === selected
-            return (
-              <button
-                key={inv.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setSelected(inv.id)}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors",
-                  on ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {g ? `Sats Gnome #${g.id}` : inv.memo.startsWith("name ") ? `Name “${inv.memo.slice(5)}”` : inv.memo || `Invoice ${inv.id}`}
-                <span className={cn("tabular-nums", on ? "text-background/70" : "text-muted-foreground")}>{num(inv.sats)} sats</span>
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
-
-      {error && <p className="text-sm text-destructive">Couldn’t load the payment: {error}. mempool.space or the Gno.land RPC may be busy; reload to try again.</p>}
-
-      <ol className="flex flex-col">
-        <Step n={1} shown={shown} story={story} title="A realm asks for bitcoin" source="Read from Gno: btcpay">
-          {story && <StepInvoice story={story} />}
-        </Step>
-        <Step n={2} shown={shown} story={story} title="Someone pays from an ordinary Bitcoin wallet" source="Bitcoin data from mempool.space">
-          {story && <StepPayment story={story} />}
-        </Step>
-        <Step n={3} shown={shown} story={story} title={story ? `Miners put it in block ${num(story.tx.status.block_height ?? 0)}` : "Miners put it in a block"} source="Checked in your browser">
-          {story && <StepPow story={story} />}
-        </Step>
-        <Step n={4} shown={shown} story={story} title="The transaction is inside that block" source="Checked in your browser">
-          {story && <StepMerkle story={story} />}
-        </Step>
-        <Step n={5} shown={shown} story={story} title="The realm checks the same proof and pays out" source="Read from Gno" last>
-          {story && <StepSettled story={story} />}
-        </Step>
-      </ol>
-    </section>
+      {tab === "check" ? <CheckAny /> : story ? <Replay story={story} /> : failed ? (
+        <div className="note bad" role="alert"><div className="stack tight"><p>The payment can’t be read right now. Gno.land or mempool.space isn’t answering.</p><div><button type="button" className="btn line sm" onClick={load}>Try again</button></div></div></div>
+      ) : <section className="card pad"><Lines widths={["35%", "90%", "70%", "80%", "50%"]} label="Reading the payment" /></section>}
+    </main>
   )
 }
 
-function Step({ n, shown, story, title, source, last, children }: {
-  n: number
-  shown: number
-  story: Story | null
-  title: string
-  source: string
-  last?: boolean
-  children: React.ReactNode
-}) {
-  const visible = story !== null && shown >= n
-  const active = story !== null && shown === n - 1
-  return (
-    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-4">
-      <div className="flex flex-col items-center">
-        <span
-          className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums transition-colors duration-300",
-            visible ? "border-good bg-good text-white" : active ? "border-brand text-brand-ink" : "text-muted-foreground",
-          )}
-          aria-hidden="true"
-        >
-          {visible ? <CheckIcon className="size-4" /> : n}
-        </span>
-        {!last && <span className={cn("w-px flex-1 transition-colors duration-300", visible ? "bg-good/50" : "bg-border")} aria-hidden="true" />}
-      </div>
-      <div className={cn("flex min-w-0 flex-col gap-3", last ? "pb-0" : "pb-7")}>
-        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className={cn("text-base font-semibold", !visible && "text-muted-foreground")}>{title}</h3>
-          {visible && <span className="text-xs text-muted-foreground">{source}</span>}
-        </div>
-        {visible ? (
-          <div className="animate-in fade-in-0 slide-in-from-top-1 duration-500">{children}</div>
-        ) : active || story === null ? (
-          <Skeleton className="h-16 max-w-[720px]" />
-        ) : null}
-      </div>
-    </li>
-  )
-}
+const STEPS = ["A realm asks for bitcoin", "Someone pays", "Miners put it in a block", "The payment is in that block", "Gno.land delivers"]
 
-function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+function Replay({ story }: { story: Story }) {
+  const [step, setStep] = useState(0)
+  const Body = [Asks, Pays, Mined, Inside, Delivers][step]
   return (
-    <p className={cn("flex items-start gap-2 text-sm", ok ? "text-good" : "text-destructive")}>
-      {ok ? <CheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : <XIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
-      <span>{children}</span>
-    </p>
-  )
-}
-
-function Field({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("min-w-0 text-sm break-all", mono && "font-mono text-[13px]")}>{children}</dd>
-    </div>
-  )
-}
-
-const Panel = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <Card className={cn("max-w-[760px] gap-3 px-4 py-4 shadow-none sm:px-5", className)}>{children}</Card>
-)
-
-function StepInvoice({ story }: { story: Story }) {
-  const inv = story.invoice
-  const bump = inv.sats - inv.asked_sats
-  return (
-    <Panel>
-      <p className="text-sm">
-        The <span className="font-mono text-[13px]">{realmName(inv.merchant_pkg)}</span> realm called <span className="font-mono text-[13px]">btcpay.Open</span>:
-        invoice #{inv.id}, pay <span className="font-semibold tabular-nums">{num(inv.sats)} sats</span> to its Bitcoin address within a window of blocks.
-      </p>
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <Field label="Pay to" mono>{inv.address}</Field>
-        <Field label="Amount">{num(inv.sats)} sats</Field>
-        <Field label="Window">blocks {num(inv.after + 1)}–{num(inv.deadline)}</Field>
-      </dl>
-      {bump > 0 && (
-        <p className="text-xs text-muted-foreground">
-          The realm asked {num(inv.asked_sats)}; btcpay added {bump} sat{bump === 1 ? "" : "s"} so that no other open invoice to this address has the same amount. The amount is how a payment finds its invoice, so the payer needs no memo.
-        </p>
-      )}
-    </Panel>
-  )
-}
-
-function StepPayment({ story }: { story: Story }) {
-  const { tx, invoice } = story
-  const paid = tx.vout.filter((o) => o.scriptpubkey_address === invoice.address).reduce((s, o) => s + o.value, 0)
-  return (
-    <Panel>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span className="text-muted-foreground">Transaction</span>
-        <a href={`${explorer}/tx/${tx.txid}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[13px] underline underline-offset-4">{short(tx.txid, 10)}</a>
-        <CopyIconButton text={tx.txid} what="Transaction id" />
-      </div>
-      <ul className="flex flex-col divide-y rounded-lg border text-sm">
-        {tx.vout.slice(0, 6).map((o, i) => {
-          const ours = o.scriptpubkey_address === invoice.address
-          return (
-            <li key={i} className={cn("flex items-center justify-between gap-3 px-3 py-2", ours && "bg-good-wash")}>
-              <span className="min-w-0 truncate font-mono text-[13px]">{o.scriptpubkey_address ?? o.scriptpubkey_type}</span>
-              <span className={cn("shrink-0 tabular-nums", ours && "font-semibold text-good")}>{num(o.value)} sats</span>
-            </li>
-          )
-        })}
-        {tx.vout.length > 6 && <li className="px-3 py-2 text-xs text-muted-foreground">and {tx.vout.length - 6} more outputs</li>}
-      </ul>
-      <Check ok={paid === invoice.sats}>
-        Outputs to the invoice’s address add up to {num(paid)} sats, exactly the {num(invoice.sats)} the invoice asks for.
-      </Check>
-    </Panel>
-  )
-}
-
-function StepPow({ story }: { story: Story }) {
-  const { header, pow, blockHash } = story
-  const fields = [
-    { label: "Version", value: `0x${header.version.toString(16)}` },
-    { label: "Previous block", value: short(header.prev, 10), mono: true },
-    { label: "Merkle root", value: short(header.merkleRoot, 10), mono: true },
-    { label: "Time", value: new Date(header.time * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC" },
-    { label: "Bits (difficulty)", value: `0x${header.bits.toString(16)}`, mono: true },
-    { label: "Nonce", value: num(header.nonce) },
-  ]
-  return (
-    <Panel>
-      <p className="text-sm text-muted-foreground">
-        A Bitcoin block header is 80 bytes. Your browser just hashed them with SHA-256, twice, like a miner does.
-      </p>
-      <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2.5 font-mono text-[12px] leading-relaxed break-all whitespace-pre-wrap">{header.hex}</pre>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {fields.map((f) => <Field key={f.label} label={f.label} mono={f.mono}>{f.value}</Field>)}
-      </dl>
-      <dl className="grid grid-cols-1 gap-2">
-        <Field label="SHA-256(SHA-256(header))" mono>{pow.hash}</Field>
-        <Field label="Target the bits allow" mono>{pow.target}</Field>
-      </dl>
-      <Check ok={pow.hashMatches}>The hash is this block’s id on mempool.space ({short(blockHash, 6)}).</Check>
-      <Check ok={pow.meetsTarget}>
-        The hash is below the target: it starts with {pow.zeros} zero bits where {pow.targetZeros} are needed. Finding such a nonce is the
-        proof-of-work; checking it takes one hash.
-      </Check>
-      <p className="text-xs text-muted-foreground">
-        The relay realm runs these checks in Gno for every header, plus Bitcoin’s difficulty and timestamp rules, and keeps the chain with the most work.
-      </p>
-    </Panel>
-  )
-}
-
-function StepMerkle({ story }: { story: Story }) {
-  const { merkle, header, tx } = story
-  return (
-    <Panel>
-      <p className="text-sm text-muted-foreground">
-        A header commits to all its transactions through one hash, the Merkle root. A proof is the {merkle.steps.length} sibling hash{merkle.steps.length === 1 ? "" : "es"} on the way up from this
-        transaction (position {num(merkle.position)} in the block); your browser hashed them in pairs.
-      </p>
-      <ol className="flex flex-col gap-1.5 font-mono text-[12px]">
-        <li className="flex flex-wrap gap-x-2"><span className="text-muted-foreground">tx</span><span className="break-all">{short(tx.txid, 12)}</span></li>
-        {merkle.steps.map((s, i) => (
-          <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="text-muted-foreground">↑ {s.side === "left" ? "sibling ⊕ node" : "node ⊕ sibling"}</span>
-            <span className="break-all">{short(s.result, 12)}</span>
+    <section className="card replay">
+      <ol>
+        {STEPS.map((title, i) => (
+          <li key={title}>
+            <button type="button" className={cn("replay-step", i < step && "past")} aria-pressed={i === step} onClick={() => setStep(i)}>
+              <span className="step-num">{i < step ? <CheckIcon /> : i + 1}</span><span>{title}</span>
+            </button>
           </li>
         ))}
       </ol>
-      <Check ok={merkle.root === header.merkleRoot}>
-        The climb ends at {short(merkle.root, 8)}, the Merkle root in the header from step 3. The transaction is in that block.
-      </Check>
-    </Panel>
-  )
-}
-
-function StepSettled({ story }: { story: Story }) {
-  const { invoice, gnome } = story
-  const [png, setPng] = useState(true)
-  return (
-    <Panel className="flex-row flex-wrap items-start gap-5">
-      {gnome && (
-        <a href="#/gnomes" className="shrink-0" aria-label={`Sats Gnome #${gnome.id} in the gallery`}>
-          <img
-            src={png ? `gnomes/${gnome.id}.png` : svgSrc(gnome.svg)}
-            onError={() => setPng(false)}
-            alt={`Sats Gnome #${gnome.id}, whose look comes from the paying transaction`}
-            className="size-28 rounded-lg border bg-muted object-cover"
-          />
-        </a>
-      )}
-      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
-        <p className="text-sm">
-          A relay bot sent the raw transaction and its Merkle proof to btcpay. The realm parsed the transaction itself, asked the relay
-          realm to verify the proof against the header it had checked, and saw enough confirmations of work. Then it marked invoice #{invoice.id} paid
-          {gnome ? <>, and the gnomes realm minted <span className="font-semibold">Sats Gnome #{gnome.id}</span>, drawn from this transaction’s hash</> : null}.
-        </p>
-        <Check ok={invoice.status === "paid"}>btcpay says invoice #{invoice.id} is <span className="font-mono">{invoice.status}</span>.</Check>
-        <Check ok={invoice.paid_tx === story.tx.txid}>The payment it recorded is the transaction above, in block {num(invoice.paid_height)}.</Check>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink href={`${gnowebUrl(CONFIG.btcpay)}:${invoice.id}`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm">Invoice on gnoweb</ButtonLink>
-          {gnome && <ButtonLink href={`${gnowebUrl(CONFIG.gnomes)}:${gnome.id}`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm">Gnome on gnoweb</ButtonLink>}
+      <div className="replay-body" aria-live="polite">
+        <Body story={story} />
+        <div className="between">
+          <button type="button" className="btn line" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+          <span className="quiet small">{step + 1} of {STEPS.length}</span>
+          <button type="button" className="btn" disabled={step === STEPS.length - 1} onClick={() => setStep(step + 1)}>Next</button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          The relay keeps only the last day or so of headers, so it can no longer re-check this older payment. It can check a recent one right now: try it below.
-        </p>
       </div>
-    </Panel>
+    </section>
   )
 }
 
-// ---------------------------------------------------------------------------------------------
-// Live check: the relay realm verifies a recent Bitcoin transaction, read-only, no wallet.
+/** What a check says when it fails: it never has, but the page must not claim a match it didn't find. */
+const Mismatch = ({ children }: { children: string }) => <p className="note bad" role="alert"><XIcon className="bad" />{children}</p>
 
-type LiveResult = {
-  txid: string
-  height: number
-  blockHash: string
-  position: number
-  siblings: number
-  confirmations: number
-  expr: string
-  answer: string
-  tampered?: { expr: string; answer: string; what: string }
+function Asks({ story: { invoice } }: { story: Story }) {
+  return (
+    <>
+      <h2 className="lead">A realm asks for {num(invoice.sats)} sats</h2>
+      <p className="quiet">It names an exact amount, an address and a window of blocks. Only a payment that matches all three counts.</p>
+      <dl className="facts left">
+        <dt>Amount</dt><dd><b>{num(invoice.sats)} sats</b></dd>
+        <dt>Address</dt><dd className="mono">{invoice.address}</dd>
+        <dt>Window</dt><dd>Blocks {num(invoice.after + 1)} to {num(invoice.deadline)}</dd>
+      </dl>
+    </>
+  )
 }
 
-/** Raw transactions go into the query whole; keep them small enough for one RPC call. */
-const MAX_RAW_HEX = 16_000
-
-function exprFor(raw: string, height: number, proof: string, position: number) {
-  return `VerifyRawTx("${raw}", ${height}, "${proof}", ${position}, 1)`
+function Pays({ story: { invoice, tx } }: { story: Story }) {
+  const ours = (o: Story["tx"]["vout"][number]) => o.scriptpubkey_address === invoice.address
+  const paid = tx.vout.filter(ours).reduce((sum, o) => sum + o.value, 0)
+  const rest = tx.vout.length - 6
+  return (
+    <>
+      <h2 className="lead">Someone pays from an ordinary wallet</h2>
+      <p className="quiet">A <Ext href={`${explorerFor(BITCOIN)}/tx/${tx.txid}`}>Bitcoin transaction</Ext> lists where its coins go. One line matches what the realm asked for.</p>
+      <table className="outputs">
+        <thead><tr><th scope="col">Goes to</th><th scope="col" className="end">Sats</th></tr></thead>
+        <tbody>
+          {tx.vout.slice(0, 6).map((o, i) => (
+            <tr key={i}>
+              <th scope="row" className={cn("mono", ours(o) && "good")}>{o.scriptpubkey_address ?? "No address"}</th>
+              <td className={cn("end", ours(o) && "good")}>{ours(o) ? <b>{num(o.value)}</b> : num(o.value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {paid !== invoice.sats ? <Mismatch>These lines don’t add up to the amount that was asked for.</Mismatch>
+        : rest > 0 ? <p className="quiet small">And {rest} more.</p>
+        : tx.vout.length === 2 && <p className="quiet small">The other line is most likely the payer’s own change.</p>}
+    </>
+  )
 }
 
-async function verifyLive(txid: string): Promise<LiveResult> {
-  const tx = await getTx(NETWORK, txid)
-  const height = tx.status.block_height
-  const blockHash = tx.status.block_hash ?? ""
-  if (!tx.status.confirmed || !height || !HEX64.test(blockHash)) throw new Error("that transaction isn’t in a block yet")
-  const [raw, proof] = await Promise.all([getRawTx(NETWORK, txid), getMerkleProof(NETWORK, txid)])
-  if (raw.length > MAX_RAW_HEX) throw new Error("that transaction is too large to send in one query; pick a smaller one")
-  const proofHex = proof.merkle.join("")
-  const expr = exprFor(raw, height, proofHex, proof.pos)
-  const [answer, confirmations] = await Promise.all([
-    qevalString(CONFIG.relay, expr),
-    qevalUint(CONFIG.relay, `Confirmations(${height}, "${blockHash}")`).catch(() => 0),
-  ])
-  return { txid, height, blockHash, position: proof.pos, siblings: proof.merkle.length, confirmations, expr, answer }
+function Mined({ story: { tx, pow } }: { story: Story }) {
+  const zeros = pow.hash.match(/^0*/)![0].length
+  return (
+    <>
+      <h2 className="lead">Miners put it in block {num(tx.status.block_height ?? 0)}</h2>
+      <p className="quiet">Your browser hashed the block’s 80-byte header, just as a miner does. It starts with {zeros} zeros.</p>
+      <p className="hash" role="img" aria-label={`The block’s hash, starting with ${zeros} zeros`}><span className="zeros">{pow.hash.slice(0, zeros)}</span>{pow.hash.slice(zeros)}</p>
+      {pow.hashMatches && pow.meetsTarget
+        ? <p>Finding a hash this small takes an enormous number of tries. Checking it takes one, so nobody can fake it cheaply.</p>
+        : <Mismatch>This hash isn’t the block’s own, or isn’t small enough.</Mismatch>}
+    </>
+  )
 }
 
-/** The same question with one hex digit of the proof changed (or the wrong position, for a one-transaction block). */
-async function verifyTampered(r: LiveResult, raw: string, proofHex: string): Promise<LiveResult["tampered"]> {
-  let expr: string
-  let what: string
-  if (proofHex.length > 0) {
-    const last = proofHex.at(-1) === "0" ? "1" : "0"
-    expr = exprFor(raw, r.height, proofHex.slice(0, -1) + last, r.position)
-    what = "one hex digit of the Merkle proof changed"
-  } else {
-    expr = exprFor(raw, r.height, proofHex, r.position + 1)
-    what = "the transaction’s position in the block changed"
-  }
-  return { expr, answer: await qevalString(CONFIG.relay, expr), what }
+const joins = (n: number) => `${n} ${n === 1 ? "join" : "joins"}`
+
+function Inside({ story: { tx, header, merkle } }: { story: Story }) {
+  const match = merkle.root === header.merkleRoot
+  const last = merkle.steps.length
+  return (
+    <>
+      <h2 className="lead">The payment is inside that block</h2>
+      <p className="quiet">Hash the payment with its neighbour, and repeat. After {joins(last)} it has to equal the number in the block’s header.</p>
+      <ol className="joins">
+        <li><span className="quiet">The payment</span><span className="mono">{short(tx.txid, 12)}</span></li>
+        {merkle.steps.map((s, i) => {
+          const end = i === last - 1 && match
+          return <li key={i}><span className={end ? "good" : "quiet"}>{joins(i + 1)}</span><span className={cn("mono", end && "good")}>{short(s.result, 12)}{end && ", a match"}</span></li>
+        })}
+      </ol>
+      {!match && <Mismatch>The last number isn’t the one in the header.</Mismatch>}
+    </>
+  )
 }
 
-async function pickRecentTx(low: number, tip: number): Promise<string> {
-  // A block inside the relay's window that already has confirmations of work: on testnet4 the
-  // newest blocks are often minimum-difficulty ones, which count for next to nothing.
-  const top = tip - 1
-  const bottom = Math.max(low + 10, top - 120)
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const height = bottom + Math.floor(Math.random() * (top - bottom + 1))
-    const hash = await getBlockHash(NETWORK, height)
-    if ((await qevalUint(CONFIG.relay, `Confirmations(${height}, "${hash}")`).catch(() => 0)) < 1) continue
-    const txs = await getBlockTxs(NETWORK, hash)
-    const small = txs.filter((t) => t.size * 2 <= MAX_RAW_HEX && HEX64.test(t.txid))
-    const pool = small.filter((t) => !t.vin[0]?.is_coinbase)
-    // Many testnet4 blocks hold only their coinbase, whose proof is empty: look for a fuller block first.
-    if (pool.length === 0 && attempt < 5) continue
-    const pick = (pool.length ? pool : small)[Math.floor(Math.random() * (pool.length || small.length))]
-    if (pick) return pick.txid
-  }
-  throw new Error("couldn’t find a small transaction in recent blocks")
+function Delivers({ story: { invoice, gnome, elsewhere } }: { story: Story }) {
+  const traits = useTraits(gnome?.paid_tx, gnome?.id)
+  return (
+    <div className={gnome ? "two delivers" : undefined}>
+      <div className="stack">
+        <h2 className="lead">Gno.land checks the same, and delivers</h2>
+        <p className="quiet">It repeated all of this inside one transaction and marked <a href={elsewhere ? `?network=onyx#/pay/${invoice.id}` : `#/pay/${invoice.id}`}>the payment</a> as received{gnome ? `, so gnome ${gnome.id} could be minted` : ""}. Nobody approved it.</p>
+        <p><b>Want to see a new one happen?</b><br /><span className="quiet">We pay for a gnome, and you follow it live.</span></p>
+        <div className="row"><FreeGnomeButton label="Start a live one" /><a className="btn line" href="#/">Go to the market</a></div>
+      </div>
+      {gnome && <LiveGnome traits={traits} className="picture" />}
+    </div>
+  )
 }
 
-function LiveCheck() {
+/** Asks the relay realm about any recent Bitcoin transaction, without a wallet. */
+function CheckAny() {
   const { relay } = useChain()
-  const [result, setResult] = useState<LiveResult | null>(null)
-  const [busy, setBusy] = useState<"pick" | "paste" | "tamper" | null>(null)
+  const [typed, setTyped] = useState("")
+  const [result, setResult] = useState<Answer | null>(null)
+  const [wrong, setWrong] = useState<{ expr: string; answer: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [pasted, setPasted] = useState("")
-  const last = useRef<{ raw: string; proof: string } | null>(null)
+  const txid = typed.trim().toLowerCase()
+  const valid = HEX64.test(txid)
 
-  const run = useCallback(async (how: "pick" | "paste", txid?: string) => {
-    if (!relay) return
-    setBusy(how)
+  const clear = () => {
+    setResult(null)
+    setWrong(null)
+    setError(null)
+  }
+  const change = (value: string) => {
+    setTyped(value)
+    clear()
+  }
+  const attempt = (job: () => Promise<void>) => async () => {
     setError(null)
     try {
-      const id = txid ?? (await pickRecentTx(relay.lowest, relay.tip))
-      const r = await verifyLive(id)
-      const m = r.expr.match(/^VerifyRawTx\("([0-9a-f]+)", \d+, "([0-9a-f]*)"/)
-      last.current = m ? { raw: m[1], proof: m[2] } : null
-      setResult(r)
+      await job()
     } catch (e) {
       setError((e as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }, [relay])
-
-  const tamper = async () => {
-    if (!result || !last.current) return
-    setBusy("tamper")
-    try {
-      const t = await verifyTampered(result, last.current.raw, last.current.proof)
-      setResult({ ...result, tampered: t })
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(null)
     }
   }
-
-  const pastedTxid = pasted.trim().toLowerCase()
-  const pasteValid = HEX64.test(pastedTxid)
-  const proven = result !== null && result.answer === result.txid
-  const held = relay ? `${num(relay.lowest)}–${num(relay.tip)}` : "…"
+  const [check, checking] = usePending(attempt(async () => {
+    clear()
+    setResult(await askRelay(txid))
+  }))
+  const [pick, picking] = usePending(attempt(async () => {
+    if (relay) change(await recentTx(relay.lowest, relay.tip))
+  }))
+  const [tamper, tampering] = usePending(attempt(async () => {
+    if (result) setWrong(await askWrong(result))
+  }))
+  const yes = result?.answer === result?.txid
+  const busy = checking || picking || tampering
 
   return (
-    <section aria-labelledby="live-h" className="flex scroll-mt-20 flex-col gap-4">
-      <div className="flex max-w-[720px] flex-col gap-1">
-        <h2 id="live-h" className="text-xl font-semibold tracking-tight">2. Ask the realm yourself, live</h2>
-        <p className="text-sm text-muted-foreground">
-          The relay realm on {CONFIG.place} holds testnet4 blocks {held}. Pick any transaction in them: your browser fetches its raw bytes and
-          Merkle proof from mempool.space and asks the realm, in a read-only query that costs nothing, whether Bitcoin contains it.
-        </p>
-      </div>
-
-      <Card className="max-w-[860px] gap-4 px-4 py-5 shadow-none sm:px-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => run("pick")} loading={busy === "pick"} disabled={!relay || busy !== null}>
-            <PlayIcon />Check a random recent transaction
-          </Button>
-          <span className="text-sm text-muted-foreground">or</span>
-          <form
-            className="flex min-w-0 flex-[1_1_300px] gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (pasteValid) run("paste", pastedTxid)
-            }}
-          >
-            <Input
-              value={pasted}
-              onChange={(e) => setPasted(e.target.value)}
-              placeholder="Paste a testnet4 txid"
-              aria-label="Testnet4 transaction id"
-              aria-invalid={pasted.trim() !== "" && !pasteValid}
-              className="min-w-0 flex-1 font-mono text-[13px]"
-              spellCheck={false}
-              autoComplete="off"
-            />
-            <Button type="submit" variant="outline" loading={busy === "paste"} disabled={!relay || !pasteValid || busy !== null}>Check</Button>
-          </form>
+    <section className="card pad stack" style={{ gap: 20 }}>
+      <form className="stack tight check-any" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) check() }}>
+        <label className="label" htmlFor="txid">Bitcoin testnet4 transaction</label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <div className="input" style={{ flex: 1, minWidth: 0 }}><input id="txid" className="mono" placeholder="Paste a transaction id" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => change(e.target.value)} /></div>
+          <Action type="submit" style={{ height: 44 }} busy={checking} disabled={!relay || !valid || busy}>Check</Action>
         </div>
-        {pasted.trim() !== "" && !pasteValid && <p className="text-xs text-muted-foreground">A txid is 64 hex characters.</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
-        {result && (
-          <div className="flex flex-col gap-4 border-t pt-4" aria-live="polite">
-            <div className={cn("flex items-start gap-3 rounded-lg px-4 py-3", proven ? "bg-good-wash" : "bg-destructive/10")}>
-              {proven ? <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-good" aria-hidden="true" /> : <ShieldXIcon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />}
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className={cn("font-semibold", proven ? "text-good" : "text-destructive")}>
-                  {proven ? "The realm says yes: this transaction is in Bitcoin." : "The realm said no."}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {proven ? (
-                    <>Block {num(result.height)}, position {num(result.position)}, {result.siblings} Merkle step{result.siblings === 1 ? "" : "s"}; the block has {result.confirmations} confirmation{result.confirmations === 1 ? "" : "s"} counted by work.</>
-                  ) : result.confirmations === 0 ? (
-                    <>Block {num(result.height)} isn’t on the relay’s chain with any work yet (or has been pruned). Try a deeper block.</>
-                  ) : (
-                    <>The proof didn’t check out against the header the realm holds for block {num(result.height)}.</>
-                  )}
-                </p>
-                <a href={`${explorer}/tx/${result.txid}`} target="_blank" rel="noopener noreferrer" className="w-fit font-mono text-[13px] break-all underline underline-offset-4">{result.txid}</a>
-              </div>
-            </div>
-
-            <Query label="The query your browser sent" pkg={CONFIG.relay} expr={result.expr} answer={result.answer} />
-
-            {proven && (
-              result.tampered ? (
-                <div className="flex flex-col gap-2">
-                  <Check ok={result.tampered.answer === ""}>
-                    {result.tampered.answer === ""
-                      ? <>Same question with {result.tampered.what}: the realm refuses (it answers with an empty string).</>
-                      : <>Same question with {result.tampered.what}: the realm still answered {short(result.tampered.answer, 8)}.</>}
-                  </Check>
-                  <Query label="The tampered query" pkg={CONFIG.relay} expr={result.tampered.expr} answer={result.tampered.answer} />
-                </div>
-              ) : (
-                <div>
-                  <Button variant="outline" size="sm" onClick={tamper} loading={busy === "tamper"} disabled={busy !== null}>
-                    Now tamper with the proof
-                  </Button>
-                </div>
-              )
-            )}
-          </div>
+        {typed.trim() && !valid ? <p className="warn small" role="status">A transaction id is 64 letters and digits, from 0 to 9 and a to f.</p>
+          : <p className="quiet small">It has to be in one of the recent blocks Gno.land holds. <button type="button" className="plain-link" disabled={!relay || busy} onClick={pick}>{picking ? "Looking for one" : "Use a recent one"}</button></p>}
+      </form>
+      <div className="stack check-any" aria-live="polite">
+        {error && <p className="note bad">{error}</p>}
+        {result && yes && (
+          <>
+            <Said ok title="Yes, Bitcoin contains it">Gno.land found <Ext href={`${explorerFor(BITCOIN)}/tx/${result.txid}`}>it</Ext> in block {num(result.question.height)}. Asking cost nothing, and nothing was signed.</Said>
+            {!wrong ? <div><Action className="line" busy={tampering} disabled={busy} onClick={tamper}>Change one digit and ask again</Action></div>
+              : wrong.answer === "" ? <Said ok title="Now Gno.land says no">{result.question.proof ? "One digit of the proof was changed" : "The payment’s place in the block was changed"}, so it no longer fits the block.</Said>
+              : <Said title="Gno.land still said yes">That should not happen. Please report it on GitHub.</Said>}
+          </>
         )}
-      </Card>
-      <p className="max-w-[720px] text-xs text-muted-foreground">
-        The same call is how btcpay, the swap and the wall prove payments, inside a transaction instead of a query. Anyone can run the query
-        with <span className="font-mono">gnokey query vm/qeval</span>; nothing here signs or spends.
-      </p>
-    </section>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------
-// The replay is a payment that already happened; this starts a new one the visitor can follow.
-
-function SponsoredMint() {
-  return (
-    <section aria-labelledby="sponsor-h" className="flex scroll-mt-20 flex-col gap-4">
-      <div className="flex max-w-[720px] flex-col gap-1">
-        <h2 id="sponsor-h" className="text-xl font-semibold tracking-tight">3. Watch a new payment, start to finish</h2>
-        <p className="text-sm text-muted-foreground">
-          We order a Sats Gnome on Gno.land and pay its exact amount on testnet4 from our own wallet. A page then follows it live:
-          the Bitcoin block, the relay checking that block’s header, btcpay proving the payment, and the gnome it mints. It waits for
-          one testnet4 block, usually 10 to 30 minutes, and the link keeps working, so you can leave and come back. One per visitor a day.
-        </p>
-      </div>
-      <div>
-        <SponsorMintButton variant="default" />
+        {result && !yes && (
+          <Said title="Gno.land can’t confirm it">{result.confirmations === 0 ? `Block ${num(result.question.height)} is too old for the relay, or has too little work on top of it yet.` : `The proof doesn’t fit the block ${num(result.question.height)} that Gno.land holds.`}</Said>
+        )}
+        {result && (
+          <details>
+            <summary>See the question and the answer</summary>
+            <div className="stack"><Query expr={result.expr} answer={result.answer} what="the question" />{wrong && <Query expr={wrong.expr} answer={wrong.answer} what="the changed question" />}</div>
+          </details>
+        )}
       </div>
     </section>
   )
 }
 
-function Query({ label, pkg, expr, answer }: { label: string; pkg: string; expr: string; answer: string }) {
-  // Long raw transactions and proofs are cut in the middle for reading; the copy button gives the whole call.
-  const shown = expr.replace(/"([0-9a-f]{48,})"/g, (_, h: string) => `"${h.slice(0, 20)}…${h.slice(-20)}"`)
-  const full = `gnokey query vm/qeval -remote ${CONFIG.rpc} -data '${pkg}.${expr}'`
+function Said({ ok, title, children }: { ok?: boolean; title: string; children: ReactNode }) {
+  return <div className={ok ? "note said" : "note warm"}>{ok ? <CheckIcon className="good" /> : <XIcon className="warn" />}<div><b>{title}</b><p>{children}</p></div></div>
+}
+
+/** The call the browser made. Long values are cut for reading; the button copies the whole command. */
+function Query({ expr, answer, what }: { expr: string; answer: string; what: string }) {
+  const shown = expr.replace(/"([0-9a-f]{48,})"/g, (_, hex: string) => `"${hex.slice(0, 20)}…${hex.slice(-20)}"`)
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <CopyIconButton text={full} what="gnokey command" />
-      </div>
-      <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2.5 font-mono text-[12px] leading-relaxed break-all whitespace-pre-wrap">
-        <span className="text-muted-foreground">{realmName(pkg)}.</span>{shown}
-        {"\n"}<span className="text-muted-foreground">→ </span>{answer === "" ? '""' : `"${answer}"`}
-      </pre>
+    <div className="code">
+      <CopyButton className="line sm" text={`gnokey query vm/qeval -remote ${CONFIG.rpc} -data '${CONFIG.relay}.${expr}'`} what={what} />
+      <pre tabIndex={0} aria-label={what} className="wraps">{shown}{"\n"}<em>answers </em>{answer ? `"${answer}"` : "nothing"}</pre>
     </div>
   )
 }
