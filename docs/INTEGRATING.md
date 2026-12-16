@@ -75,15 +75,15 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
 - **Trust only invoices you opened.** Anyone can open an invoice, so an id passed in by a user
   proves nothing by itself. Open invoices from your realm and store their ids, or check
   `btcpay.Get(id)`: `MerchantPkg` must be your realm, and `Address` and `AskedSats` must be yours.
-- **Stay under the cap with real bitcoin.** A btcpay whose relay follows Bitcoin mainnet (`bitcoin/btcpay`,
-  live on Gno.land mainnet) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Test bitcoin
-  has no such cap.
+- **Stay under the cap with BTC.** A btcpay whose relay follows Bitcoin mainnet (`bitcoin/btcpay`,
+  live on Gno.land mainnet) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Testnet
+  bitcoin has no such cap.
 - **Pick confirmations for the value at stake.** 1 for a message or a name, 6 for real money on
   mainnet. A miner who can outpace the network for that many blocks could fake a payment.
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are
   easy to tell apart.
-- Unaudited hackathon software. On Gno.land mainnet the GNOT is real, and `bitcoin/btcpay` takes real
-  bitcoin.
+- Unaudited hackathon software. On Gno.land mainnet the GNOT is real, and `bitcoin/btcpay` takes
+  BTC.
 
 ## From an app off chain, in any language
 

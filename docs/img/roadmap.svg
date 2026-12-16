@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 500" width="1320" height="500" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
   <title>Realm Tap roadmap</title>
-  <desc>Five stages. Now (December 2026): Bitcoin tapped. Q1 2027: real bitcoin. Q2 2027: harden. H2 2027: pay and trade. Later: more taps (Bitcoin Cash, Cosmos through IBC, Ethereum).</desc>
+  <desc>Five stages. Now (December 2026): Bitcoin tapped. Q1 2027: BTC for more realms. Q2 2027: harden. H2 2027: pay and trade. Later: more taps (Bitcoin Cash, Cosmos through IBC, Ethereum).</desc>
   <rect width="1320" height="500" rx="18" fill="#fbfaf7"/>
 
   <!-- heading -->
@@ -39,12 +39,12 @@
     <text x="62" y="394">TypeScript SDK, MCP server</text>
     <text x="62" y="412">for AI agents, web app</text>
   </g>
-  <text x="48" y="450" font-size="12" font-weight="600" fill="#c46f0c">Real bitcoin: gnomes, wall</text>
+  <text x="48" y="450" font-size="12" font-weight="600" fill="#c46f0c">BTC: market, gnomes, wall</text>
 
   <!-- 2. mainnet -->
   <rect x="282" y="160" width="236" height="310" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5"/>
   <text x="300" y="190" font-size="11.5" font-weight="700" fill="#6b7280" letter-spacing="1.2">Q1 2027</text>
-  <text x="300" y="218" font-size="20" font-weight="800" fill="#1f2937">Real bitcoin</text>
+  <text x="300" y="218" font-size="20" font-weight="800" fill="#1f2937">BTC for realms</text>
   <g font-size="12.5" fill="#374151">
     <circle cx="304" cy="246" r="2.5" fill="#9ca3af"/>
     <text x="314" y="250">btcpay is open to any realm,</text>
@@ -67,7 +67,7 @@
   <g font-size="12.5" fill="#374151">
     <circle cx="556" cy="246" r="2.5" fill="#9ca3af"/>
     <text x="566" y="250">External audit, then higher</text>
-    <text x="566" y="268">caps and GNOT for real BTC</text>
+    <text x="566" y="268">caps on every BTC payment</text>
     <circle cx="556" cy="294" r="2.5" fill="#9ca3af"/>
     <text x="566" y="298">Close the open limits listed</text>
     <text x="566" y="316">in SECURITY.md</text>
