@@ -314,7 +314,7 @@ export function Ticket({ order, behind, open, onClose, onTaken, alone }: {
                   ) : !account && GNOT_FAUCET ? <Ext className="link" href={GNOT_FAUCET}>Get test GNOT</Ext> : null}</span></li>
                   <li><ClockIcon /><span>About {blocksToTime(config?.pay_window ?? 12).replace(" h", " hours")} to get your payment into a block. If it’s late, the seller keeps the deposit.</span></li>
                   <li><HourglassIcon /><span>The GNOT and your deposit arrive after {config?.min_confirmations ?? 2} confirmations, often a few hours later.</span></li>
-                  {CONFIG.reservationBlocks && <li><TriangleAlertIcon className="warn" /><span><b>If the confirmations take more than about 8 hours, you can lose the deposit even though you paid.</b> Rare, but possible on mainnet. <a className="link" href="#/how/early">Why?</a></span></li>}
+                  {CONFIG.reservationBlocks && <li><TriangleAlertIcon className="warn" /><span><b>If the confirmations come too late, you can lose the deposit and get no GNOT, even though you paid.</b> You usually have 4 to 6 hours, sometimes less, so pay right away. <a className="link" href="#/how/early">Why?</a></span></li>}
                 </ul>
               </div>
               {trouble?.kind === "taken" && <div className="note warm" role="alert"><span className="warn"><TriangleAlertIcon /></span><p><b>Someone else reserved order {trouble.id} first.</b> <span className="warn">Your deposit wasn’t taken.{trouble.id !== order.id && " This is the next cheapest."}</span></p></div>}

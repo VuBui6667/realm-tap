@@ -89,9 +89,10 @@ block followed only by min-difficulty blocks has 0.
     relay bot settles within minutes of the confirmations, far inside that. **On Gno.land mainnet
     the margin is much smaller; see the next point.**
 - **On Gno.land mainnet a buyer who paid in time can lose the deposit.** The relay there keeps only
-  24 heights (up to 32 between deletions), because each stored header locks about 0.3 GNOT. At
-  testnet4's recent pace that is about 8 to 11 hours. A swap needs 2 confirmations of work, which
-  usually come within a few hours, but not always. If they take longer than the stored window,
+  24 heights (up to 32 between deletions), because each stored header locks about 0.3 GNOT. Over
+  the 330 blocks before 2026-12-16 that was 4 to 5 hours at the median, and 24 blocks once took only 1.
+  A swap needs 2 confirmations of work, which often come within a few hours, but not always: on
+  2026-12-16 a gnome and a wall post we paid for in time expired this way. If they take longer than the stored window,
   `used` reports the reservation as over and anyone may call `Expire`: the order reopens and the
   deposit goes to the seller, who has the sats too. Until somebody calls it, `Claim` still works
   (the window is then counted in heights). The same limit applies to btcpay invoices and wall posts,
@@ -123,7 +124,7 @@ block followed only by min-difficulty blocks has 0.
   history), are refused; the relay would need a manual redeploy.
 - **Pruning.** Only the last `keepWindow` blocks are stored: 288 for Bitcoin mainnet and 144 for
   testnet4 on Onyx, 24 for testnet4 on Gno.land mainnet. A payment must be claimed while its block
-  is stored: one to two days on Onyx, about 8 hours on Gno.land mainnet.
+  is stored: one to two days on Onyx, usually 4 to 6 hours on Gno.land mainnet.
 - **Bitcoin Cash (`bchrelay`, Onyx only; nothing is paid with it yet).** Bitcoin Cash has far less
   mining power than Bitcoin, and the same machines mine both, so its blocks are cheaper to fake: an
   app should ask for more confirmations than on Bitcoin. Nodes such as Bitcoin Cash Node also refuse

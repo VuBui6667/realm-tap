@@ -40,7 +40,7 @@ Mainnet realm or package path: gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9cl
 
 ## What it is
 
-Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written in Gno, and builds on it: a payment service any realm can use, a peer-to-peer GNOT ↔ BTC market, Sats Gnome NFTs paid in bitcoin, and tools for builders and their AI assistants. No bridge, no custodian, no oracle: realms check Bitcoin's proof-of-work themselves. Live today on Gno.land mainnet (gnoland-1) and the Onyx testnet, under the same paths, paid in Bitcoin testnet4 coins. A second relay on Onyx follows Bitcoin mainnet. Taking real bitcoin is the next step (see the roadmap).
+Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written in Gno, and builds on it: a payment service any realm can use, a peer-to-peer GNOT ↔ BTC market, Sats Gnome NFTs paid in bitcoin, and tools for builders and their AI assistants. No bridge, no custodian, no oracle: realms check Bitcoin's proof-of-work themselves. Live today on Gno.land mainnet (gnoland-1) and the Onyx testnet, under the same paths, paid in Bitcoin testnet4 coins. **On Gno.land mainnet, Sats Gnomes and the wall also take real bitcoin**, checked by a relay there that follows Bitcoin mainnet.
 
 **No wallet? One minute:** [watch a bitcoin payment get proven on Gno](https://realm-tap.pages.dev/#/try). It replays a real testnet4 payment with the proof-of-work and Merkle checks redone in your browser, then asks the relay realm about any recent Bitcoin transaction, live, and shows it refusing a tampered proof ([41-second clip](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-03/realm-tap-replay-1080p.mp4)).
 
@@ -62,7 +62,7 @@ Realm Tap is built to tap other chains, one light client each. Only Bitcoin can 
 ## How it works
 
 1. **`btcspv` (package)**: what a Bitcoin light client needs. Header parsing, proof-of-work, Bitcoin Core's difficulty rules for mainnet and testnet4 (BIP94), chain work, Merkle proofs, raw transaction parsing, segwit/taproot addresses.
-2. **`btcrelay` (realm)** keeps the best Bitcoin header chain. Anyone may submit headers; the realm checks each one and follows the heaviest chain, reorgs included. It follows **Bitcoin testnet4** on Gno.land mainnet, and **Bitcoin mainnet and testnet4** on Onyx, kept at the tip by an open-source bot on GitHub Actions. On testnet4, where anyone can mine a minimum-difficulty block in minutes, confirmations are counted by work.
+2. **`btcrelay` (realm)** keeps the best Bitcoin header chain. Anyone may submit headers; the realm checks each one and follows the heaviest chain, reorgs included. It follows **Bitcoin mainnet and testnet4** on both Gno.land mainnet and Onyx, kept at the tip by an open-source bot on GitHub Actions. On testnet4, where anyone can mine a minimum-difficulty block in minutes, confirmations are counted by work.
 3. **`btcpay` (realm)** is payments as a service. A realm or app opens an invoice, the payer pays an exact amount from any Bitcoin wallet on a shared checkout page, the bot submits the proof, and the realm asks `btcpay.IsPaid`. Two example integrations never touch a Bitcoin transaction themselves: `btcnames` sells names, and `btcgnomes` sells **Sats Gnomes**, GRC-721 NFTs whose look is drawn from the Bitcoin transaction that paid for each one: in 3D in the app and on its gnoweb page, and as an SVG the realm computes on chain.
 4. **`btcswap` (realm)** is the market. A seller locks GNOT and names a Bitcoin address; a buyer reserves with a deposit and pays an amount unique to the reservation; after the confirmations (2 of work on testnet4) anyone submits the proof and the realm releases the GNOT.
 5. **`btcwall` (realm)** publishes a message once it's paid for in sats, straight from gnoweb.
@@ -79,6 +79,10 @@ Realm Tap is built to tap other chains, one light client each. Only Bitcoin can 
 
 ## Ran for real
 
+On Gno.land mainnet, paid in **real bitcoin** (2026-12-16):
+
+- [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) minted for exactly 3,000 sats ([tx 489518df…](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61)), paid in block 980,420. We bought it ourselves; the relay, btcpay and the gnome realm did the rest.
+
 On Onyx, paid in Bitcoin testnet4:
 
 - Swap order #1: 5 GNOT for 5,001 sats ([tx 536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)), settled after 2 confirmations of work.
@@ -88,17 +92,17 @@ On Onyx, paid in Bitcoin testnet4:
 
 ## Tested and reviewed
 
-Tested against real Bitcoin data: every difficulty retarget since genesis recomputed exactly (485 on mainnet, 82 on testnet4, where 59 come out wrong without BIP94); 312 real mainnet transactions from 2009 to 2026 parsed exactly as Esplora parses them (txid, inputs, all 1,029 outputs and 938 addresses); 2,117 consecutive testnet4 blocks; and mutation testing, 98 of 98 mutants killed, run on every push. 87 Gno tests including fuzzing of the parsers, bot tests, SDK tests live against Onyx, and an MCP smoke test. Two internal security reviews; every finding is fixed, and what remains is listed in [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md). One limit to know before buying on mainnet: the relay there keeps only 24 Bitcoin blocks, so a reservation can end after about 8 hours even if it was paid, when confirmations are slow. The app says so before you reserve, and our agent desk never ends a reservation that was paid in time. Hackathon software, unaudited: the bitcoin is test money, the GNOT on mainnet is real.
+Tested against real Bitcoin data: every difficulty retarget since genesis recomputed exactly (485 on mainnet, 82 on testnet4, where 59 come out wrong without BIP94); 312 real mainnet transactions from 2009 to 2026 parsed exactly as Esplora parses them (txid, inputs, all 1,029 outputs and 938 addresses); 2,117 consecutive testnet4 blocks; and mutation testing, 98 of 98 mutants killed, run on every push. 87 Gno tests including fuzzing of the parsers, bot tests, SDK tests live against Onyx, and an MCP smoke test. Two internal security reviews; every finding is fixed, and what remains is listed in [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md). One limit to know before buying on mainnet: the relay there keeps only 24 Bitcoin blocks, so a reservation can end after 4 to 6 hours, sometimes sooner, even if it was paid, when confirmations are slow. The app says so before you reserve, and our agent desk never ends a reservation that was paid in time. Hackathon software, unaudited. The market uses test bitcoin; gnomes and the wall on mainnet take real bitcoin too, and the GNOT there is real.
 
 ## Roadmap: from one tap to many
 
-![Realm Tap roadmap: live now, real bitcoin (Q1 2027), harden (Q2 2027), pay and trade (H2 2027), next taps](https://raw.githubusercontent.com/VuBui6667/realm-tap/f7cfcf7d716b1640746a4919db3e1df407ccc14b/docs/img/roadmap.png)
+![Realm Tap roadmap: live now, real bitcoin (Q1 2027), harden (Q2 2027), pay and trade (H2 2027), next taps](https://raw.githubusercontent.com/VuBui6667/realm-tap/da18386ad9eeabfd982709c4f0a50a83ede2a2a5/docs/img/roadmap.png)
 
 Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no oracle.
 
-- **Live now (December 2026): Bitcoin, tapped.** The light client, mainnet and testnet4 relays, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes, btcnames, the SDK, the MCP server and the web app, on Gno.land mainnet and Onyx. The Bitcoin mainnet relay runs on Onyx only.
-- **Q1 2027: Real bitcoin.** A Bitcoin mainnet relay and btcpay on Gno.land mainnet by March, taking real bitcoin with low caps per order and invoice until the audit is done; the relay bot in one command, so independent operators can each run one; the first outside realms selling for bitcoin through btcpay.
-- **Q2 2027: Harden.** An external security audit, then higher caps; close the limits still open in SECURITY.md; proof bounties, so an invoice or order can tip whoever proves its payment and settlement never depends on one bot; longer proof windows (several headers per storage node).
+- **Live now (December 2026): Bitcoin, tapped.** The light client, mainnet and testnet4 relays, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes, btcnames, the SDK, the MCP server and the web app, on Gno.land mainnet and Onyx. Gnomes and the wall take real bitcoin on Gno.land mainnet, at most 10,000 sats at a time.
+- **Q1 2027: Real bitcoin for more realms.** btcpay for real bitcoin is open to any realm already, with a low cap per invoice until the audit is done; the relay bot in one command, so independent operators can each run one; the first outside realms selling for bitcoin through btcpay.
+- **Q2 2027: Harden.** An external security audit, then higher caps and GNOT for real bitcoin on the market; close the limits still open in SECURITY.md; proof bounties, so an invoice or order can tip whoever proves its payment and settlement never depends on one bot; longer proof windows (several headers per storage node).
 - **H2 2027: Pay and trade.** Price in dollars, pay in sats: the checkout converts a USD price to an exact amount of sats when the invoice opens, and the realm still checks only sats, so there is no oracle on chain. Subscriptions (one invoice per period), a one-tag checkout widget for any website, and the swap for any GRC-20 token with partial fills.
 - **Next taps: more chains.** Bitcoin Cash (its relay already runs on Onyx; btcpay comes next), Cosmos chains through IBC as Gno.land adds it, and Ethereum once Gno can check BLS12-381 signatures. One light client per chain, one interface for all of them: a realm asks "was this paid?" the same way whichever chain paid it.
 

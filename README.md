@@ -7,15 +7,16 @@
 
 **A Bitcoin light client written in Gno.** Realms check Bitcoin's proof-of-work themselves, so a
 realm can take bitcoin and release GNOT the moment a payment is proven, with no bridge, multisig,
-oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4**
-(plus a relay on Onyx that follows Bitcoin mainnet); settling real bitcoin is planned for Q1 2027.
+oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4.**
+**On Gno.land mainnet the Sats Gnomes and the wall also take real bitcoin**, up to 10,000 sats at a
+time; the GNOT ↔ BTC market stays on test coins until an outside audit.
 
 **Bitcoin is the first chain, not the only one.** The same idea, a realm that checks the other chain
 itself, is meant for more:
 
 | Chain | Status | What it takes |
 |---|---|---|
-| Bitcoin | **Live**, paid in testnet4 coins | Real bitcoin is the next step |
+| Bitcoin | **Live**: test coins everywhere, real bitcoin for gnomes and the wall | GNOT for real bitcoin comes after an outside audit |
 | Bitcoin Cash | **Relay on the Onyx testnet** | It follows the real Bitcoin Cash chain and can prove a payment on it ([`bchrelay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay), [code](gno/r/bchrelay)). Paying with it comes next |
 | Cosmos chains | Planned | IBC on Gno.land |
 | Ethereum, with USDC and USDT | Planned | BLS12-381 signatures in Gno |
@@ -42,7 +43,8 @@ No wallet needed for the first four.
 | Claim | Check it yourself |
 |---|---|
 | Gno checks Bitcoin itself | The [testnet4 relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and the [mainnet relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) show the tip header they verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/testnet4), or read the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/). |
-| A real bitcoin payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
+| Real bitcoin, taken by a realm | [Sats Gnome #1 for real bitcoin](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) was minted on Gno.land mainnet on 2026-12-16 because Bitcoin transaction [`489518…594c61`](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61) paid its invoice's exact 3,000 sats in block 980,420. We bought it ourselves, as the first test with real money. |
+| A testnet4 payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
 | Tested on real Bitcoin data | 87 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
 | Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes; a last-resort relay on Cloudflare (`sponsor/`) submits any block that waits 25 minutes, so the relay keeps up even when Actions stalls; and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
@@ -119,13 +121,13 @@ All eight packages are live there: Gno.land's package approvers (GPAS) enabled t
 | Swap · wall · btcpay | [`testnet4/btcswap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) · [`testnet4/btcwall/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) · [`testnet4/btcpay/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
 | Sats Gnomes · names | [`testnet4/btcgnomes/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) · [`testnet4/btcnames/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
 | Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| **Real bitcoin** (waiting for GPAS approval since 2026-12-16): relay · btcpay · wall · Sats Gnomes | [`bitcoin/btcrelay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) · [`bitcoin/btcpay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcpay) · [`bitcoin/btcwall`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcwall) · [`bitcoin/btcgnomes`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes) |
+| **Real bitcoin** (live since 2026-12-16): relay · btcpay · wall · Sats Gnomes | [`bitcoin/btcrelay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) · [`bitcoin/btcpay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcpay) · [`bitcoin/btcwall`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcwall) · [`bitcoin/btcgnomes`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes) |
 
 Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,312 and keeps a
 24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
 0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. With so short
-a window, **a reservation there can end after about 8 hours even if it was paid**, when the
-confirmations are slow ([details](SECURITY.md#known-limits)). Bitcoin
+a window, **a reservation there can end after 4 to 6 hours, sometimes sooner, even if it was paid**,
+when the confirmations are slow ([details](SECURITY.md#known-limits)). Bitcoin
 testnet4 coins have no value, so never sell mainnet GNOT on this swap for more than a test. The
 web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
 Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
@@ -327,9 +329,9 @@ when an approver enables each package.
 ### Real bitcoin
 
 The same realms take real bitcoin when their relay follows Bitcoin mainnet. They are separate
-deployments at their own paths, so the test ones keep running. They were sent to Gno.land mainnet on
-2026-12-16 with the command below and open once GPAS approves them; the web app asks the chain and
-then offers "Mainnet, real bitcoin" by itself. Each realm needs a `bc1…` address of
+deployments at their own paths, so the test ones keep running. They were sent to Gno.land mainnet
+with the command below and approved by GPAS the same day, 2026-12-16; the web app asks the chain
+whether they are live, then offers "Mainnet, real bitcoin" by itself. Each realm needs a `bc1…` address of
 its own; the script refuses test addresses, and one address for both.
 
 ```bash
@@ -375,16 +377,16 @@ Point it elsewhere with URL parameters, e.g.
 
 Every step keeps the rule the project is built on: a realm checks the other chain itself, with no
 bridge, multisig or oracle in between. Today this is hackathon code: tested, internally reviewed,
-not audited, and paid in Bitcoin testnet4 coins only.
+not audited, and paid in Bitcoin testnet4 coins, except for gnomes and wall posts bought with real
+bitcoin on Gno.land mainnet.
 
-**Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx, and on Gno.land mainnet
-except the Bitcoin mainnet relay: the light client, relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
+**Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx and on Gno.land mainnet,
+where gnomes and the wall take real bitcoin: the light client, relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,
 btcnames, the SDK, the MCP server and the web app.
 
-**Q1 2027: Mainnet.**
-- `btcrelay` and `btcpay` on Gno.land mainnet by March, settling real bitcoin. Testnet4 stays for
-  testing.
-- Low caps per order and per invoice until the audit is done, so a mistake can only cost a little.
+**Q1 2027: Real bitcoin for more realms.**
+- `btcpay` for real bitcoin is live and open to any realm. The cap of 10,000 sats per invoice stays
+  until the audit is done, so a mistake can only cost a little. Testnet4 stays for testing.
 - The relay bot in one command (a container image and a reusable GitHub Action), so independent
   operators can each run one.
 - The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
@@ -392,7 +394,7 @@ btcnames, the SDK, the MCP server and the web app.
 
 **Q2 2027: Harden.**
 - An external security audit of `btcspv`, `btcrelay`, `btcpay` and `btcswap`, after which the caps
-  go up. So far the code has had two internal reviews.
+  go up and the market can sell GNOT for real bitcoin. So far the code has had two internal reviews.
 - Close the limits still open in [SECURITY.md](SECURITY.md): reservations that fill the swap's
   global cap, and invoice spam against realms that let anyone open invoices (a refundable deposit
   becomes the default in the integration guide).
