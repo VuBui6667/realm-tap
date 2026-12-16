@@ -1,6 +1,7 @@
 # The agent desk (desk/): keeps GNOT for sale on btcswap with a Gno.land session key, on Gno.land
-# mainnet and on Onyx. It trades only where the owner has opened a session for its key, and the
-# chain holds it to that session's limit and end date, so this job never sees the owner's key.
+# mainnet (for testnet bitcoin, or for BTC) and on Onyx. It trades only where the owner has opened a
+# session for its key, and the chain holds it to that session's limit and end date, so this job never
+# sees the owner's key.
 #
 # Like relay.yml, each run loops for most of the 6-hour job limit and then starts the next one; the
 # cron is the backup. Without the DESK_KEY_* secrets (desk/to_github.sh sets them) it stops at once.
@@ -85,15 +86,17 @@ jobs:
             -insecure-password-stdin -armor-path "$RUNNER_TEMP/desk.armor" -name desk > /dev/null
           rm -f "$RUNNER_TEMP/desk.armor"
 
-      - name: Trade in a loop (Gno.land mainnet, then Onyx)
+      - name: Trade in a loop (Gno.land mainnet, then its market paid in BTC, then Onyx)
         if: steps.key.outputs.set == 'true'
         env:
           LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
         run: |
           end=$(( SECONDS + LOOP_MINUTES * 60 ))
           while :; do
-            for network in mainnet onyx; do
-              python3 -I desk/desk.py run --once --network "$network" \
+            # The owner's session names one market, so the round for any other does nothing.
+            for market in "mainnet" "mainnet --btc" "onyx"; do
+              # shellcheck disable=SC2086
+              python3 -I desk/desk.py run --once --network $market \
                 --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/deskhome" || true
             done
             [ $SECONDS -ge $end ] && break

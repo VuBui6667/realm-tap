@@ -69,7 +69,7 @@ async function loadTimes(heights: number[]) {
 const ugnotIn = (coins?: { denom: string; amount: number }[]) => Number(coins?.find((c) => c.denom === "ugnot")?.amount ?? 0)
 
 /** Sessions of the owner for the swap alone, opened or ended. */
-function sessionEntries(txs: Tx[]): LogEntry[] {
+function sessionEntries(swap: string, txs: Tx[]): LogEntry[] {
   const deskKeys = new Set<string>()
   const entries: LogEntry[] = []
   // Oldest first, so that an ended session is recognised by the key it was opened for.
@@ -80,7 +80,7 @@ function sessionEntries(txs: Tx[]): LogEntry[] {
       if (raw.creator !== CONFIG.namespace) return
       const base = { key: `${tx.hash}-${i}`, hash: tx.hash, height: tx.block_height, time: null }
       const id = JSON.stringify(raw.session_key)
-      if (m.typeUrl === "create_session" && raw.allow_paths?.length === 1 && raw.allow_paths[0] === `vm/exec:${CONFIG.swap}`) {
+      if (m.typeUrl === "create_session" && raw.allow_paths?.length === 1 && raw.allow_paths[0] === `vm/exec:${swap}`) {
         deskKeys.add(id)
         entries.push({ ...base, kind: "granted", ugnot: ugnotIn(raw.spend_limit), expires: Number(raw.expires_at ?? 0) })
       } else if (m.typeUrl === "revoke_all_sessions" ? deskKeys.size > 0 : m.typeUrl === "revoke_session" && deskKeys.has(id)) {
@@ -92,7 +92,7 @@ function sessionEntries(txs: Tx[]): LogEntry[] {
 }
 
 /** What happened to the orders whose Bitcoin address is on the desk's list. */
-function orderEntries(txs: Tx[]): LogEntry[] {
+function orderEntries(swap: string, txs: Tx[]): LogEntry[] {
   const posted = new Map<number, { ugnot: number; sats: number }>()
   /** What the last buyer had to send: a little over the price, and what a filled order really paid. */
   const asked = new Map<number, number>()
@@ -100,7 +100,7 @@ function orderEntries(txs: Tx[]): LogEntry[] {
   for (const tx of [...txs].sort((a, b) => a.block_height - b.block_height)) {
     ;(tx.response.events ?? []).forEach((event, i) => {
       const kind = KINDS[event.type ?? ""]
-      if (!kind || event.pkg_path !== CONFIG.swap) return
+      if (!kind || event.pkg_path !== swap) return
       const attr = Object.fromEntries((event.attrs ?? []).map((a) => [a.key, a.value]))
       const order = Number(attr.id)
       if (kind === "posted") {
@@ -127,23 +127,25 @@ function orderEntries(txs: Tx[]): LogEntry[] {
 /** Just before the desk's first session. The indexer walks every block it is asked about, so the whole chain takes it 10 s. */
 const SINCE = { mainnet: 2_307_000, onyx: 1_881_000 }[CONFIG.network]
 
-/** Transactions already read, and the block to go on from: a refresh asks only for what is new. */
-const seen = { swap: new Map<string, Tx>(), sessions: new Map<string, Tx>(), from: SINCE }
+/** Transactions already read for each swap, and the block to go on from: a refresh asks only for what is new. */
+const read = new Map<string, { swap: Map<string, Tx>; sessions: Map<string, Tx>; from: number }>()
 
-/** The desk's latest events, newest first. */
-export async function deskLog(limit = 30): Promise<LogEntry[]> {
+/** The desk's latest events on one swap, newest first. */
+export async function deskLog(swap: string, limit = 30): Promise<LogEntry[]> {
+  const seen = read.get(swap) ?? { swap: new Map<string, Tx>(), sessions: new Map<string, Tx>(), from: SINCE }
+  read.set(swap, seen)
   const where = `success: {eq: true}, block_height: {gt: ${seen.from}}`
   const order = "order: {heightAndIndex: DESC}, limit: 500"
   const data = await graphql<{ latestBlockHeight: number; swap: Tx[] | null; sessions: Tx[] | null }>(`{
     latestBlockHeight
-    swap: getTransactions(where: {${where}, response: {events: {GnoEvent: {pkg_path: {eq: "${CONFIG.swap}"}}}}}, ${order}) { ${FIELDS} }
+    swap: getTransactions(where: {${where}, response: {events: {GnoEvent: {pkg_path: {eq: "${swap}"}}}}}, ${order}) { ${FIELDS} }
     sessions: getTransactions(where: {${where}, messages: {typeUrl: {like: "session"}}}, ${order}) { ${FIELDS} }
   }`)
   for (const tx of data.swap ?? []) seen.swap.set(tx.hash, tx)
   for (const tx of data.sessions ?? []) seen.sessions.set(tx.hash, tx)
   seen.from = Math.max(seen.from, data.latestBlockHeight - 20) // a few blocks again, in case the indexer was still writing them
 
-  const entries = [...orderEntries([...seen.swap.values()]), ...sessionEntries([...seen.sessions.values()])]
+  const entries = [...orderEntries(swap, [...seen.swap.values()]), ...sessionEntries(swap, [...seen.sessions.values()])]
     .sort((a, b) => b.height - a.height)
     .slice(0, limit)
   await loadTimes(entries.map((e) => e.height)).catch(() => undefined) // a log without times still says what happened

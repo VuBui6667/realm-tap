@@ -52,6 +52,20 @@ class KeysTest(unittest.TestCase):
         self.assertFalse(btckeys.is_testnet_p2wpkh(good[:-1] + ("q" if good[-1] != "q" else "p")))
         self.assertFalse(btckeys.is_testnet_p2wpkh("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"))
 
+    def test_addresses_for_btc(self):
+        good = ["bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",  # BIP173, one key
+                "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",  # BIP173, a script
+                "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",  # BIP350, taproot
+                desk.Market("mainnet", btc=True).stranger()]
+        bad = ["", "bc1q", "bc1p", btckeys.new_key()[0], good[0].upper(), good[0][:-1] + "5", good[2][:-1] + "q", good[0] + "q",
+               "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd",  # BIP350: taproot with the old checksum
+               "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kemeawh",  # BIP350: segwit v0 with the new one
+               "bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs",  # a later version: anyone could spend it
+               "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"]
+        self.assertEqual([a for a in good if not btckeys.is_mainnet_address(a)], [])
+        self.assertEqual([a for a in bad if btckeys.is_mainnet_address(a)], [])
+        self.assertFalse(any(btckeys.is_testnet_p2wpkh(a) for a in good))
+
 
 class PriceTest(unittest.TestCase):
     def test_median(self):
@@ -162,9 +176,10 @@ class SessionTest(unittest.TestCase):
 
 class FakeChain:
     class a:
-        owner, allow, network = "owner", "vm/exec:swap", "mainnet"
+        owner, allow, market = "owner", "vm/exec:swap", desk.Market("mainnet")
 
-    def __init__(self, session, orders=(), tip_time=1000, tip=125):
+    def __init__(self, session, orders=(), tip_time=1000, tip=125, network="bitcoin-testnet4"):
+        self.network = network
         self._session, self._orders, self.tip_time, self.tip, self.calls = session, list(orders), tip_time, tip, []
 
     def session(self):
@@ -174,7 +189,7 @@ class FakeChain:
         return self._orders
 
     def config(self):
-        return {"min_price_sats": 1000, "relay_tip_time": self.tip_time, "relay_tip": self.tip}
+        return {"network": self.network, "min_price_sats": 1000, "relay_tip_time": self.tip_time, "relay_tip": self.tip}
 
     def balance(self):
         return PLENTY
@@ -196,7 +211,7 @@ class PaidInTimeTest(unittest.TestCase):
     """Reserved after block 100 for 12 blocks, 1,112 sats to p1; the relay keeps at most 32 blocks."""
 
     def paid(self, *txs, tip=125):
-        return desk.paid_in_time(order(1, 11, 1111, "reserved", "p1", expirable=True), tip, 32, lambda url: list(txs))
+        return desk.paid_in_time(order(1, 11, 1111, "reserved", "p1", expirable=True), tip, desk.Market("mainnet"), lambda url: list(txs))
 
     def test_first_and_last_block_of_the_window_count(self):
         self.assertEqual([self.paid(payment(1112, h)) for h in (100, 101, 112, 113)], [None, "tx", "tx", None])
@@ -253,13 +268,48 @@ class RoundTest(unittest.TestCase):
         chain = FakeChain(session(), [order(1, 11, 100, "open", "p1")], tip_time=1000 - desk.MAX_RELAY_LAG - 1)
         self.assertEqual(self.go(chain), [("CancelOrder", [1], 0)])
 
+    def test_stops_when_the_swap_takes_the_other_bitcoin(self):
+        with self.assertRaises(desk.Hold):
+            self.go(FakeChain(session(), network="bitcoin-mainnet"))
+
+
+class MarketTest(unittest.TestCase):
+    """For BTC the payment is looked up on Bitcoin's own network, and its relay keeps more blocks."""
+
+    def test_looks_on_the_right_network(self):
+        for btc, start in ((False, "https://mempool.space/testnet4/api/address/p1/"), (True, "https://mempool.space/api/address/p1/")):
+            asked = []
+            desk.paid_in_time(order(1, 11, 1111, "reserved", "p1"), 125, desk.Market("mainnet", btc), lambda url: asked.append(url) or [])
+            self.assertTrue(asked[0].startswith(start), asked)
+
+    def test_a_payment_counts_as_long_as_the_relay_keeps_its_block(self):
+        lapsed = order(1, 11, 1111, "reserved", "p1", expirable=True)
+        found = [desk.paid_in_time(lapsed, tip, desk.Market("mainnet", btc=True), lambda url: [payment(1112, 105)]) for tip in (184, 185)]
+        self.assertEqual(found, ["tx", None])
+
+    def test_paths(self):
+        m = desk.Market("mainnet", btc=True)
+        self.assertEqual((m.swap, m.relay, os.path.basename(m.payouts), os.path.basename(m.policy)),
+                         ("bitcoin/btcswap", "bitcoin/btcrelay", "payouts.btc.txt", "policy.btc.json"))
+        self.assertEqual(desk.Market("local").payouts, desk.Market("onyx").payouts)
+
+    def test_no_btc_market_on_the_testnet_and_no_btc_keys(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            desk.main(["status", "--network", "onyx", "--btc"])
+        with self.assertRaises(SystemExit):
+            desk.main(["payouts", "--btc"])
+
 
 class PolicyTest(unittest.TestCase):
     def test_shipped_files_load(self):
         here = os.path.dirname(os.path.abspath(__file__))
         desk.load_policy(os.path.join(here, "policy.json"))
-        lists = [desk.load_payouts(os.path.join(here, f"payouts.{n}.txt")) for n in ("mainnet", "onyx")]
-        self.assertTrue(all(len(x) > 10 for x in lists))
+        markets = [desk.Market("mainnet"), desk.Market("onyx"), desk.Market("mainnet", btc=True)]
+        lists = [desk.load_payouts(m.payouts, m) for m in markets]
+        self.assertTrue(all(len(x) > 10 for x in lists[:2]))
+        btc = desk.load_policy(markets[2].policy)
+        # The BTC market takes 1 to 100 GNOT and at most 10,000 sats an order.
+        self.assertLessEqual(btc["max_order_gnot"], 100)
         # Shared between chains, an address would let one bitcoin payment settle an order on each.
         self.assertFalse(set(lists[0]) & set(lists[1]))
 

@@ -1,9 +1,10 @@
-"""Fresh Bitcoin testnet4 addresses for the desk, made offline with the standard library only.
+"""Fresh Bitcoin testnet4 addresses for the desk, made offline with the standard library only, and
+the check that an address on either list is well formed.
 
 Every order needs an address no order used before. The owner makes a batch once: the private keys
 go to a file only the owner keeps, the addresses to desk/payouts.<network>.txt, which is all
 the desk reads.
-Testnet4 only: this is not constant-time code, so never use it for keys that hold real bitcoin.
+Keys are for testnet4 only: this is not constant-time code, so never use it for keys that hold BTC.
 """
 import hashlib
 import secrets
@@ -74,9 +75,27 @@ def p2wpkh_address(pubkey, hrp="tb"):
 
 def is_testnet_p2wpkh(address):
     """A well-formed tb1q… address with a 20-byte program (checksum included)."""
-    if not address.startswith("tb1q") or len(address) != 42 or any(c not in CHARSET for c in address[3:]):
-        return False
-    return _polymod(_expand("tb") + [CHARSET.index(c) for c in address[3:]]) == 1
+    return address.startswith("tb1q") and len(address) == 42 and _checksum(address) == 1
+
+
+def is_mainnet_address(address):
+    """A well-formed bc1q… or bc1p… address every wallet can pay: native segwit, or taproot (checksum included)."""
+    if address.startswith("bc1q"):
+        # 20-byte programs (one key) and 32-byte ones (scripts); BIP173's checksum
+        return len(address) in (42, 62) and _checksum(address) == 1 and _padded(address)
+    return address.startswith("bc1p") and len(address) == 62 and _checksum(address) == 0x2BC830A3 and _padded(address)  # BIP350
+
+
+def _checksum(address):
+    if any(c not in CHARSET for c in address[3:]):
+        return None
+    return _polymod(_expand(address[:2]) + [CHARSET.index(c) for c in address[3:]])
+
+
+def _padded(address):
+    """The bits left over after the program's last byte are zero, as BIP173 wants."""
+    program = address[4:-6]
+    return CHARSET.index(program[-1]) & ((1 << len(program) * 5 % 8) - 1) == 0
 
 
 def wif(secret):

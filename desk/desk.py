@@ -7,9 +7,12 @@ to the swap realm, stops the desk at its spend limit and at its expiry, and the 
 at any moment. Orders belong to the owner: their GNOT comes back to the owner, whatever the desk does.
 
 A session cannot check arguments, so two rules are the desk's own: ask at least the policy's floor,
-and have buyers pay only addresses from desk/payouts.<network>.txt, a list the owner made and anyone
-can compare with the orders on chain. (One list per network: an address used on two Gno chains
-would let one bitcoin payment settle an order on each.) The spend limit is what bounds a desk that breaks them.
+and have buyers pay only addresses from desk/payouts.<market>.txt, a list the owner made and anyone
+can compare with the orders on chain. (One list per market: an address used on two would let one
+bitcoin payment settle an order on each.) The spend limit is what bounds a desk that breaks them.
+
+Gno.land mainnet has two markets: one paid in testnet bitcoin, and one paid in bitcoin (--btc). A
+session names one swap realm, so the owner's session decides which of them the desk serves.
 
 Each round:
   1. reads the session: live, and how much of its limit is left;
@@ -47,9 +50,32 @@ MAX_DEPOSIT = 1_000_000       # ugnot of storage deposit one call may lock (an o
 CALL_RESERVE = 1_000_000      # ugnot of the session's limit kept back, to withdraw orders and end reservations
 SIMULATED_GAS = 60_000_000    # ceiling for dry runs, which cost nothing
 MAX_RELAY_LAG = 3 * 60 * 60   # btcswap refuses reservations past this, so posting would be pointless
-ESPLORA = "https://mempool.space/testnet4/api"
 # Most blocks each network's relay ever stores (keepWindow + pruneSlack): an older payment can't be claimed.
 RELAY_KEEPS = {"mainnet": 32, "onyx": 176, "local": 176}
+RELAY_KEEPS_BTC = 80
+
+
+class Market:
+    """What differs between the market paid in testnet bitcoin and the one paid in bitcoin (BTC)."""
+
+    def __init__(self, network, btc=False):
+        self.btc = btc
+        self.bitcoin = "bitcoin-mainnet" if btc else "bitcoin-testnet4"  # as the swap names it
+        self.swap = "bitcoin/btcswap" if btc else "testnet4/btcswap/v6"
+        self.relay = "bitcoin/btcrelay" if btc else "testnet4/btcrelay/v2"
+        self.esplora = "https://mempool.space/api" if btc else "https://mempool.space/testnet4/api"
+        self.keeps = RELAY_KEEPS_BTC if btc else RELAY_KEEPS[network]
+        self.policy = os.path.join(HERE, "policy.btc.json" if btc else "policy.json")
+        self.payouts = os.path.join(HERE, f"payouts.{'btc' if btc else 'mainnet' if network == 'mainnet' else 'onyx'}.txt")
+
+    def is_payout(self, address):
+        return (btckeys.is_mainnet_address if self.btc else btckeys.is_testnet_p2wpkh)(address)
+
+    def stranger(self):
+        """An address nobody has the key of, for orders that are only simulated."""
+        return btckeys.p2wpkh_address(btckeys.public_key(os.urandom(31).rjust(32, b"\1")), "bc" if self.btc else "tb")
+
+
 OPEN, RESERVED = "open", "reserved"
 
 
@@ -74,13 +100,13 @@ def load_policy(path):
     return p
 
 
-def load_payouts(path):
+def load_payouts(path, market):
     with open(path) as f:
         rows = [line.split("#")[0].strip() for line in f]
     rows = [r for r in rows if r]
-    bad = [r for r in rows if not btckeys.is_testnet_p2wpkh(r)]
+    bad = [r for r in rows if not market.is_payout(r)]
     if bad or len(set(rows)) != len(rows):
-        raise SystemExit(f"{path}: not a list of distinct testnet4 tb1q addresses: {bad[:3]}")
+        raise SystemExit(f"{path}: not a list of distinct {'bc1' if market.btc else 'testnet4 tb1q'} addresses: {bad[:3]}")
     return rows
 
 
@@ -147,7 +173,7 @@ def market_rate(policy, fetch=get_json):
 
 # ---------- bitcoin ----------
 
-def paid_in_time(order, tip, keeps, fetch=get_json):
+def paid_in_time(order, tip, market, fetch=get_json):
     """The payment that can still release an order whose reservation the swap calls expired, or None.
 
     The swap ends a reservation early once the relay has pruned the block it started at, even when the
@@ -156,11 +182,11 @@ def paid_in_time(order, tip, keeps, fetch=get_json):
     window, counted in heights. A payment not in a block yet could make the next one at best.
     """
     r = order["reservation"]
-    for tx in fetch(f"{ESPLORA}/address/{order['btc_address']}/txs"):
+    for tx in fetch(f"{market.esplora}/address/{order['btc_address']}/txs"):
         if sum(o["value"] for o in tx["vout"] if o.get("scriptpubkey_address") == order["btc_address"].lower()) != r["sats"]:
             continue
         height = tx["status"]["block_height"] if tx["status"]["confirmed"] else tip + 1
-        if r["after"] < height <= r["after"] + r["window"] and tip - height < keeps:
+        if r["after"] < height <= r["after"] + r["window"] and tip - height < market.keeps:
             return tx["txid"]
     return None
 
@@ -332,17 +358,19 @@ def run_round(chain, policy, payouts, now=time.time, fetch=get_json):
     if not session or chain.a.allow not in (session.get("allow_paths") or []) or budget <= 0:
         log("no live session (not granted, expired, revoked or used up): doing nothing")
         return
+    cfg = chain.config()
+    if cfg["network"] != chain.a.market.bitcoin:
+        raise Hold(f"the swap takes {cfg['network']}, not {chain.a.market.bitcoin}")
     market, gnot, btc = market_rate(policy, fetch)
     orders = chain.orders()
     mine = [o for o in orders if o["seller"] == chain.a.owner and o["btc_address"] in payouts]
     log(f"GNOT ${gnot:.5f}, BTC ${btc:,.0f}: market {market:.1f} sats/GNOT; {budget / GNOT:g} GNOT of the session left; "
         f"orders open {sum(o['status'] == OPEN for o in mine)}, reserved {sum(o['status'] == RESERVED for o in mine)}")
 
-    cfg = chain.config()
     for o in mine:
         if o["status"] == RESERVED and o["reservation"]["expirable"]:
             try:
-                paid = paid_in_time(o, cfg["relay_tip"], RELAY_KEEPS[chain.a.network], fetch)
+                paid = paid_in_time(o, cfg["relay_tip"], chain.a.market, fetch)
             except Exception as e:  # not knowing is no reason to take a deposit; the next round asks again
                 log(f"order {o['id']}: could not look for its payment, so the reservation stays: {e}")
                 continue
@@ -381,8 +409,8 @@ def run_round(chain, policy, payouts, now=time.time, fetch=get_json):
 # ---------- commands ----------
 
 def cmd_run(a, chain):
-    policy, payouts = load_policy(a.policy), load_payouts(a.payouts)
-    log(f"desk key {chain.key()[0]} for owner {a.owner} on {chain.chainid}")
+    policy, payouts = load_policy(a.policy), load_payouts(a.payouts, a.market)
+    log(f"desk key {chain.key()[0]} for owner {a.owner} on {chain.chainid}, selling for {'bitcoin (BTC)' if a.btc else 'testnet bitcoin'}")
     until = time.time() + a.minutes * 60
     while True:
         try:
@@ -422,6 +450,9 @@ def cmd_grant(a, chain):
 
 
 def cmd_payouts(a, chain):
+    if a.btc:
+        raise SystemExit("This makes testnet4 keys only. For BTC, take receive addresses from your own wallet and put them in "
+                         f"{a.payouts}, one per line. Never paste a key or a recovery phrase there.")
     if os.path.exists(a.secrets):
         raise SystemExit(f"{a.secrets} exists: not overwriting keys")
     keys = [btckeys.new_key() for _ in range(a.count)]
@@ -436,7 +467,7 @@ def cmd_payouts(a, chain):
 
 
 def cmd_status(a, chain):
-    session, payouts = chain.session(), load_payouts(a.payouts)
+    session, payouts = chain.session(), load_payouts(a.payouts, a.market)
     if session:
         base = session["BaseSessionAccount"]
         end = int(base.get("expires_at") or 0)
@@ -456,10 +487,9 @@ def attacks(a, chain):
     me = chain.key()[0]
     session = chain.session()
     over = (session_budget(session, time.time()) if session else 0) + GNOT
-    relay = a.swap.rsplit("/btcswap/", 1)[0] + "/btcrelay/v2"
-    address = btckeys.new_key()[0]
+    relay = f"gno.land/r/{a.owner}/{a.market.relay}"
     code = os.path.join(HERE, "testdata", "run.gno")
-    sell = ["-pkgpath", a.swap, "-func", "CreateOrder", "-args", "1000000", "-args", address]
+    sell = ["-pkgpath", a.swap, "-func", "CreateOrder", "-args", "10000", "-args", a.market.stranger()]
     return [
         ("send the owner's GNOT to itself", "send", ["-to", me, "-send", "1ugnot"], (), True),
         ("call another realm as the owner", "call", ["-pkgpath", relay, "-func", "SubmitHeaders", "-args", "1", "-args", "00"], (), True),
@@ -474,7 +504,7 @@ def cmd_guardrails(a, chain):
     if not chain.session():
         raise SystemExit("no session: grant one first, or every refusal would prove nothing")
     # The control: the same order within the limit must pass, so the refusals below are the session's doing.
-    control = ["-pkgpath", a.swap, "-func", "CreateOrder", "-args", "1000000", "-args", btckeys.new_key()[0],
+    control = ["-pkgpath", a.swap, "-func", "CreateOrder", "-args", "10000", "-args", a.market.stranger(),
                "-send", f"{GNOT}ugnot", "-max-deposit", f"{MAX_DEPOSIT}ugnot"]
     try:
         chain.tx("call", control, SIMULATED_GAS, "only")
@@ -501,9 +531,10 @@ def main(argv=None):
     ap.add_argument("--key", default="desk")
     ap.add_argument("--owner", default=OWNER, help="account the orders belong to")
     ap.add_argument("--owner-key", default="<owner-key>", help="grant: name of the owner's key in the printed command")
-    ap.add_argument("--swap", help="swap realm (default: the owner's testnet4/btcswap/v6)")
-    ap.add_argument("--policy", default=os.path.join(HERE, "policy.json"))
-    ap.add_argument("--payouts", help="list of Bitcoin addresses (default: desk/payouts.<network>.txt)")
+    ap.add_argument("--btc", action="store_true", help="the market on Gno.land mainnet that is paid in bitcoin (BTC), not testnet bitcoin")
+    ap.add_argument("--swap", help="swap realm (default: the owner's testnet4/btcswap/v6, or bitcoin/btcswap with --btc)")
+    ap.add_argument("--policy", help="the owner's rules (default: desk/policy.json, or policy.btc.json with --btc)")
+    ap.add_argument("--payouts", help="list of Bitcoin addresses (default: desk/payouts.<network>.txt, or payouts.btc.txt with --btc)")
     ap.add_argument("--secrets", help="payouts: where the private keys go (default: ~/.realm-tap/desk-btc-keys.<network>.txt)")
     ap.add_argument("--count", type=int, default=40)
     ap.add_argument("--limit", type=float, default=50, help="grant: GNOT the desk may spend in all")
@@ -512,9 +543,12 @@ def main(argv=None):
     ap.add_argument("--interval", type=int, default=300, help="run: seconds between rounds")
     ap.add_argument("--minutes", type=float, default=0, help="run: stop after this long (0: never)")
     a = ap.parse_args(argv)
-    a.swap = a.swap or f"gno.land/r/{a.owner}/testnet4/btcswap/v6"
+    if a.btc and a.network == "onyx":
+        ap.error("only Gno.land mainnet has a market paid in BTC")
+    a.market = Market(a.network, a.btc)
+    a.swap = a.swap or f"gno.land/r/{a.owner}/{a.market.swap}"
     a.allow = f"vm/exec:{a.swap}"
-    a.payouts = a.payouts or os.path.join(HERE, f"payouts.{'mainnet' if a.network == 'mainnet' else 'onyx'}.txt")
+    a.policy, a.payouts = a.policy or a.market.policy, a.payouts or a.market.payouts
     a.secrets = a.secrets or os.path.expanduser(f"~/.realm-tap/desk-btc-keys.{a.network}.txt")
     return globals()[f"cmd_{a.command}"](a, Chain(a)) or 0
 

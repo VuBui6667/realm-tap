@@ -1,0 +1,10 @@
+{
+  "spreads_pct": [2, 6],
+  "order_gnot": 11,
+  "max_order_gnot": 16,
+  "min_sats_per_gnot": 80,
+  "reprice_below_pct": 5,
+  "reprice_above_pct": 12,
+  "keep_owner_gnot": 30,
+  "max_price_gap_pct": 5
+}

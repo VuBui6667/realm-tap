@@ -1,0 +1,2 @@
+# Where buyers on bitcoin/btcswap pay the desk's orders: receive addresses (bc1…) of the owner's own wallet,
+# one per line. Addresses only, never a key or a recovery phrase. While this list is empty the desk sells nothing for BTC.
