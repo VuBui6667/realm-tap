@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /** A link that leaves the site. */
@@ -79,6 +80,71 @@ export function useDismiss(open: boolean, close: () => void) {
       if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
   }, [open])
+}
+
+/**
+ * Picks one of a few options. The browser's own select draws its list in the system's style and on
+ * top of the button, so this one opens under it, like the header's menus. The focus stays on the button.
+ */
+export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  const id = useId()
+  const box = useRef<HTMLDivElement>(null)
+  const typed = useRef({ text: "", at: 0 })
+  const chosen = Math.max(0, options.findIndex((o) => o.value === value))
+  /** The highlighted option while the list is open. */
+  const [at, setAt] = useState<number | null>(null)
+  const open = at !== null
+  const pick = (i: number) => {
+    setAt(null)
+    if (options[i].value !== value) onChange(options[i].value)
+  }
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setAt(null)
+    window.addEventListener("pointerdown", outside)
+    return () => window.removeEventListener("pointerdown", outside)
+  }, [open])
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey) return
+    const last = options.length - 1
+    const here = at ?? chosen
+    const typing = e.key.length === 1 && e.key !== " "
+    if (typing) {
+      // Jumps to the option that starts with what was typed.
+      const now = Date.now()
+      typed.current = { text: (now - typed.current.at < 700 ? typed.current.text : "") + e.key.toLowerCase(), at: now }
+      const found = options.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.text))
+      setAt(found < 0 ? here : found)
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (open) pick(here)
+      else setAt(chosen)
+    } else if (e.key === "ArrowDown") setAt(open ? Math.min(here + 1, last) : chosen)
+    else if (e.key === "ArrowUp") setAt(open ? Math.max(here - 1, 0) : chosen)
+    else if (e.key === "Home") setAt(0)
+    else if (e.key === "End") setAt(last)
+    else if (e.key === "Escape" && open) setAt(null)
+    else return
+    e.preventDefault()
+  }
+
+  return (
+    <div className="select" ref={box}>
+      <button type="button" role="combobox" className="btn line sm" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={open ? `${id}-${at}` : undefined}
+        onClick={(e) => { e.currentTarget.focus(); setAt(open ? null : chosen) }} onKeyDown={onKeyDown} onBlur={() => setAt(null)}>
+        {options[chosen].label}<ChevronDownIcon />
+      </button>
+      {open && (
+        <div className="menu" role="listbox" id={id} aria-label={label} onMouseDown={(e) => e.preventDefault()}>
+          {options.map((o, i) => (
+            <div key={o.value} id={`${id}-${i}`} role="option" aria-selected={i === chosen} className={cn(i === at && "at")} onPointerMove={() => setAt(i)} onClick={() => pick(i)}>
+              {o.label}{i === chosen && <CheckIcon />}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** Grey bars where text is about to be. */
