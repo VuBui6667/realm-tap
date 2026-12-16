@@ -3,7 +3,8 @@ import { useEffect, useState } from "react"
 export type Route =
   | { page: "market"; real?: boolean }
   | { page: "sell"; real?: boolean }
-  | { page: "order"; id: number; real?: boolean }
+  /** `watch`: opened from the market by anyone, so it must not read like a request to pay. */
+  | { page: "order"; id: number; watch?: boolean; real?: boolean }
   /** `listed` names the market an order was just put on, to point at it. */
   | { page: "orders"; listed: "test" | "real" | null }
   | { page: "desk" }
@@ -19,7 +20,7 @@ export type Route =
   | { page: "sponsored"; id: number }
   | { page: "notfound"; path: string }
 
-// Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/orders, #/desk,
+// Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/order/12/watch, #/orders, #/desk,
 // #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try.
 // The market, #/sell, orders, gnomes, the wall and #/pay have the same page for real bitcoin under #/bitcoin/:
 // #/bitcoin/ is the market, #/bitcoin/order/12 an order there. #/orders lists both.
@@ -31,7 +32,7 @@ export function parseRoute(hash: string): Route {
     return BOTH.has(route.page) && !("real" in route) ? ({ ...route, real: true } as Route) : { page: "notfound", path }
   }
   const [head, arg] = path.split("/")
-  if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
+  if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg), watch: path.split("/")[2] === "watch" }
   if (head === "pay" && arg && /^\d+$/.test(arg)) return { page: "pay", id: Number(arg) }
   if (head === "orders") return { page: "orders", listed: arg === "listed" ? "test" : arg === "listed-bitcoin" ? "real" : null }
   if (head === "desk") return { page: "desk" }

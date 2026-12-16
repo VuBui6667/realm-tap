@@ -1,5 +1,5 @@
 import { BitcoinIcon, ChevronRightIcon, CirclePlayIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type MouseEvent } from "react"
 import { Action, Ext, Pager, Select, Tabs, useDismiss, usePages } from "@/components/kit"
 import { WhichBitcoin } from "@/components/which-bitcoin"
 import { orderStage, readOrderPayment } from "@/hooks/use-activity"
@@ -199,6 +199,11 @@ function Seller({ order, account }: { order: Order; account: string | null }) {
   return <span className="mono quiet" title={order.seller}>{shortAddress(order.seller)}</span>
 }
 
+/** A click anywhere on a row opens it, except on a link, which does what it says. */
+const rowTo = (path: string) => (e: MouseEvent) => {
+  if (!(e.target as Element).closest("a")) go(path)
+}
+
 /** Orders somebody has reserved: who looks at the market sees that it moves, and why they can't buy these. */
 function Going({ orders }: { orders: Order[] }) {
   const { realms, config, relay } = useMarket()
@@ -231,18 +236,19 @@ function Going({ orders }: { orders: Order[] }) {
     <>
       <div className={cn(pages.pages > 1 && "rows-10")}>
         <table>
-          <thead><tr><th scope="col" style={{ width: "30%" }}>GNOT</th><th scope="col" className="end" style={{ width: "26%" }}>Sats</th><th scope="col" style={{ width: "44%" }}>Where it stands</th></tr></thead>
+          <thead><tr><th scope="col" style={{ width: "27%" }}>GNOT</th><th scope="col" className="end" style={{ width: "19%" }}>Sats</th><th scope="col">Status</th><th scope="col" className="open"><span className="sr">Details</span></th></tr></thead>
           <tbody>
             {pages.rows.map((o) => {
               const mine = !!account && (o.reservation!.buyer === account || o.seller === account)
               const { text, note, tone } = where(o)
-              const txid = found[o.id]?.txid
+              // The order's own page tells whoever opens it what to pay, so others get one that only shows how far it is.
+              const to = `${realms.base}/order/${o.id}${mine ? "" : "/watch"}`
               return (
-                <tr key={o.id}>
-                  {/* Only its buyer and seller get a link: the order's page tells whoever opens it what to pay. */}
-                  <th scope="row">{mine ? <a href={`#${realms.base}/order/${o.id}`}>{gnot(o.ugnot)} GNOT</a> : `${gnot(o.ugnot)} GNOT`}{mine && <> <span className="tag">Yours</span></>}</th>
+                <tr key={o.id} className="pick" onClick={rowTo(to)}>
+                  <th scope="row"><a href={`#${to}`} aria-label={`${gnot(o.ugnot)} GNOT, details of order ${o.id}`}>{gnot(o.ugnot)} GNOT</a>{mine && <> <span className="tag">Yours</span></>}</th>
                   <td className="end">{num(o.reservation!.sats)}</td>
-                  <td><div className="stack tighter"><span className={tone}>{txid ? <Ext className="link" href={`${explorerFor(realms.network)}/tx/${txid}`}>{text}</Ext> : text}</span><span className="quiet small" style={{ whiteSpace: "normal" }}>{note}</span></div></td>
+                  <td><div className="stack tighter"><span className={tone}>{text}</span><span className="quiet small" style={{ whiteSpace: "normal" }}>{note}</span></div></td>
+                  <td className="open"><ChevronRightIcon /></td>
                 </tr>
               )
             })}
@@ -261,13 +267,14 @@ function Sold({ orders }: { orders: Order[] }) {
     <>
       <div className={cn(pages.pages > 1 && "rows-10")}>
         <table>
-          <thead><tr><th scope="col" style={{ width: "34%" }}>GNOT</th><th scope="col" className="end" style={{ width: "28%" }}>Sats for 1 GNOT</th><th scope="col" style={{ width: "38%" }}>Bitcoin payment</th></tr></thead>
+          <thead><tr><th scope="col" style={{ width: "27%" }}>GNOT</th><th scope="col" className="end" style={{ width: "23%" }}>Sats for 1 GNOT</th><th scope="col">Bitcoin payment</th><th scope="col" className="open"><span className="sr">Details</span></th></tr></thead>
           <tbody>
             {pages.rows.map((o) => (
-              <tr key={o.id}>
-                <th scope="row"><a href={`#${realms.base}/order/${o.id}`}>{gnot(o.ugnot)} GNOT</a></th>
+              <tr key={o.id} className="pick" onClick={rowTo(`${realms.base}/order/${o.id}`)}>
+                <th scope="row"><a href={`#${realms.base}/order/${o.id}`} aria-label={`${gnot(o.ugnot)} GNOT, details of order ${o.id}`}>{gnot(o.ugnot)} GNOT</a></th>
                 <td className="end">{rateText(o.price_sats, o.ugnot)}</td>
-                <td><Ext className="mono link" href={`${explorerFor(realms.network)}/tx/${o.filled_tx}`}>{short(o.filled_tx, 6)}</Ext></td>
+                <td className="nowrap"><Ext className="mono link" href={`${explorerFor(realms.network)}/tx/${o.filled_tx}`}>{short(o.filled_tx, 6)}</Ext></td>
+                <td className="open"><ChevronRightIcon /></td>
               </tr>
             ))}
           </tbody>

@@ -88,8 +88,8 @@ export function Title({ children }: { children: string }) {
   return null
 }
 
-/** Everything around a page: header, what waits for the visitor, footer and phone tabs. */
-export function Chrome({ page, children }: { page: Route["page"]; children: ReactNode }) {
+/** Everything around a page: header, what waits for the visitor, footer and phone tabs. `menu` marks another page in the menus. */
+export function Chrome({ page, menu = page, children }: { page: Route["page"]; menu?: Route["page"]; children: ReactNode }) {
   const realms = useRealms()
   const { state: bitcoin } = useBitcoin()
   const realm = footerRealm(page, realms)
@@ -99,7 +99,7 @@ export function Chrome({ page, children }: { page: Route["page"]; children: Reac
   return (
     <>
       <Title>{TITLES[page]}</Title>
-      <AppHeader page={page} />
+      <AppHeader page={menu} />
       <StatusBanner />
       <DueStrip page={page} />
       {children}
@@ -109,7 +109,7 @@ export function Chrome({ page, children }: { page: Route["page"]; children: Reac
           <span>Hackathon build, unaudited. {coins}</span>
         </div>
       </footer>
-      <TabBar page={page} />
+      <TabBar page={menu} />
     </>
   )
 }

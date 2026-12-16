@@ -27,7 +27,7 @@ function Page({ route }: { route: Route }) {
   switch (route.page) {
     case "market": return <MarketPage />
     case "sell": return <SellPage />
-    case "order": return <OrderPage key={route.id} id={route.id} />
+    case "order": return <OrderPage key={route.id} id={route.id} watch={route.watch} />
     case "orders": return <OrdersPage listed={route.listed} />
     case "desk": return <DeskPage />
     case "relay": return <RelayPage />
@@ -58,7 +58,8 @@ function Shell() {
   // Checkouts bring their own frame: which one depends on how far the payment is.
   const page = route.page === "pay" ? <PayPage key={route.id} id={route.id} />
     : route.page === "wallpost" ? <WallPostPage key={route.id} id={route.id} />
-    : <Chrome page={route.page}><Page route={route} /></Chrome>
+    // Somebody else's order was opened from the market.
+    : <Chrome page={route.page} menu={route.page === "order" && route.watch ? "market" : route.page}><Page route={route} /></Chrome>
   return (
     <div className="app">
       {/* The key drops what was read from one set of realms before showing the other. */}

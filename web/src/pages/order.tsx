@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, CheckIcon, ChevronRightIcon, ClockIcon, MessageSquareTextIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react"
+import { ArrowLeftRightIcon, CheckIcon, ChevronRightIcon, ClockIcon, InfoIcon, MessageSquareTextIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { CopyButton } from "@/components/copy-button"
 import { Action, Ext, Lines } from "@/components/kit"
@@ -20,7 +20,7 @@ import type { Order, Payment } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { nextSats, Ticket } from "@/pages/market"
 
-export function OrderPage({ id }: { id: number }) {
+export function OrderPage({ id, watch }: { id: number; watch?: boolean }) {
   const { realms, orders, relay, config, updatedAt, loading } = useMarket()
   const { real, base } = realms
   const { account } = useWallet()
@@ -44,7 +44,11 @@ export function OrderPage({ id }: { id: number }) {
   if (order === null) {
     return <main><div className="page-head"><div><h1>There is no order {id}</h1><p className="quiet">The market has no order with that number. Check the link you were given.</p></div></div><div className="row"><a className="btn" href={`#${base}/`}>Go to the market</a></div></main>
   }
-  if (order.status === "reserved") return order.reservation!.buyer !== account && order.seller === account ? <Sellers order={order} /> : <Reserved order={order} />
+  if (order.status === "reserved") {
+    if (order.reservation!.buyer === account) return <Reserved order={order} />
+    // Without a wallet this may be the buyer paying from a phone, so only the market's own links lead to the view for others.
+    return order.seller === account ? <Sellers order={order} /> : watch ? <Watching order={order} /> : <Reserved order={order} />
+  }
   if (order.status === "filled") return <Released order={order} />
   if (order.status === "cancelled") {
     return <main><div className="page-head"><div><p className="quiet small"><a className="link" href={`#${base}/`}>Market</a></p><h1>Order {order.id} was cancelled</h1><p className="quiet">The seller took their {gnot(order.ugnot)} GNOT back. Don’t send bitcoin for it.</p></div></div><div className="row"><a className="btn" href={`#${base}/`}>See the other orders</a></div></main>
@@ -84,11 +88,11 @@ function Steps({ steps }: { steps: [string, StepState][] }) {
   )
 }
 
-function Band({ title, children, steps, side }: { title: string; children?: React.ReactNode; steps: [string, StepState][]; side?: React.ReactNode }) {
+function Band({ title, children, steps, side, from = ["My orders", "#/orders"] }: { from?: [string, string]; title: string; children?: React.ReactNode; steps: [string, StepState][]; side?: React.ReactNode }) {
   return (
     <div className="band"><div>
       <div className="between" style={{ flexWrap: "wrap" }}>
-        <div className="stack tighter"><p className="quiet small"><a className="link" href="#/orders">My orders</a></p><h1>{title}</h1>{children && <p className="quiet">{children}</p>}</div>
+        <div className="stack tighter"><p className="quiet small"><a className="link" href={from[1]}>{from[0]}</a></p><h1>{title}</h1>{children && <p className="quiet">{children}</p>}</div>
         {side}
       </div>
       <Steps steps={steps} />
@@ -304,6 +308,74 @@ function Late({ order, payment }: { order: Order; payment: Payment | null }) {
   )
 }
 
+/** What anybody else sees of an order somebody reserved: how far it is, and nothing that asks them to pay. */
+function Watching({ order }: { order: Order }) {
+  const { realms: { real, base, network }, config, relay } = useMarket()
+  const { payment, checkedAt } = usePayment(order)
+  const r = order.reservation!
+  const need = config?.min_confirmations ?? 2
+  const gets = `${gnot(order.ugnot)} GNOT`
+  if (checkedAt === null) return <main><Lines widths={["30%", "60%", "100%", "100%", "80%"]} label="Looking for a payment on Bitcoin" /></main>
+
+  const stage = orderStage(order, payment, need, relay)
+  const confirmations = Math.min(need, payment?.confirmations ?? 0)
+  const [title, text] = stage === "late" ? [`Time ran out for order ${order.id}`, "No payment that counts was found in time. The order goes back on sale once somebody ends the reservation."]
+    : stage === "pay" ? [`Order ${order.id} is waiting for its buyer to pay`, `They have about ${blocksToTime(r.blocks_left)} left to get ${num(r.sats)} sats into a Bitcoin block.`]
+    : stage === "seen" ? [`Order ${order.id} is paid`, "The payment is waiting to get into a Bitcoin block."]
+    : stage === "ready" ? [`Order ${order.id} is confirmed`, `The ${gets} goes to the buyer within about ${real ? "half an hour" : "10 minutes"}.`]
+    : [`Order ${order.id} is paid`, `The ${gets} goes to the buyer after ${need} confirmations. ${real ? "Bitcoin makes a block about every 10 minutes" : "On testnet4 that can take a few hours"}.`]
+  const paid = stage !== "pay" && stage !== "late"
+  type Step = [state: string, what: string, note: string]
+  const timeline: Step[] = [
+    ["done", "Reserved", `Nobody else can buy it. The buyer left a ${gnot(r.deposit_ugnot)} GNOT deposit.`],
+    ...(stage === "late" ? [
+      ["now", "Not paid in time", `${num(r.sats)} sats had to be in a Bitcoin block by now.`],
+      ["future", "The reservation is ended", "Anyone can do that. The deposit goes to the seller."],
+      ["future", "Back on sale", "The GNOT never left the order."],
+    ] satisfies Step[] : [
+      paid ? ["done", `${num(r.sats)} sats paid`, payment?.height ? `In Bitcoin block ${num(payment.height)}, straight to the seller.` : "Sent to the seller, and not in a block yet."]
+        : ["now", "Waiting for the payment", `${num(r.sats)} sats, straight to the seller.`],
+      [stage === "ready" ? "done" : paid ? "now" : "future", `${confirmations} of ${need} confirmations`, "Gno.land checks the payment and the blocks on top of it by itself."],
+      [stage === "ready" ? "now" : "future", `${gets} released`, "To the buyer, with their deposit. Nobody has to approve it."],
+    ] satisfies Step[]),
+  ]
+  return (
+    <>
+      <Band
+        from={["Market", `#${base}/`]}
+        title={title}
+        steps={[["Reserved", "done"], stage === "late" ? ["Not paid in time", "now"] : [paid ? "Paid" : "Payment", paid ? "done" : "now"], [stage === "ready" ? "Confirmed" : "Confirm", stage === "ready" ? "done" : paid ? "now" : "next"], ["Release", stage === "ready" ? "now" : "next"]]}
+      >
+        {text}
+      </Band>
+      <main>
+        <div className="two" style={{ gridTemplateColumns: "minmax(0, 1fr) 420px", gap: 20, alignItems: "stretch" }}>
+          <section className="card pad stack" style={{ padding: "16px 18px" }} aria-labelledby="progress-h">
+            <h2 id="progress-h">Progress</h2>
+            <ol className="timeline">
+              {timeline.map(([state, what, note]) => <li key={what} className={state}><b>{what}</b><p className="quiet small">{note}</p></li>)}
+            </ol>
+            <div className="note" style={{ marginTop: "auto" }}><span><InfoIcon /></span><p><b>Don’t send bitcoin for this order.</b> <span className="quiet">It’s reserved, and the GNOT goes only to the account that reserved it. Was that you? <a href={`#${base}/order/${order.id}`}>Open your payment page</a></span></p></div>
+          </section>
+          <section className="card pad stack" style={{ padding: "16px 18px" }} aria-labelledby="details-h">
+            <h2 id="details-h">Details of order {order.id}</h2>
+            <dl className="facts">
+              <dt>For sale</dt><dd><b>{gets}</b></dd>
+              <dt>Price</dt><dd>{num(r.sats)} sats</dd>
+              <dt>Seller</dt><dd className="mono" title={order.seller}>{shortAddress(order.seller)}</dd>
+              <dt>Reserved by</dt><dd className="mono" title={r.buyer}>{shortAddress(r.buyer)}</dd>
+              <dt>Reserved after</dt><dd>Bitcoin block {num(r.after)}</dd>
+              <dt>Their deposit</dt><dd>{gnot(r.deposit_ugnot)} GNOT</dd>
+              <dt>Transaction</dt><dd>{payment ? <Ext className="mono" href={`${explorerFor(network)}/tx/${payment.txid}`}>{short(payment.txid, 8)}</Ext> : "None seen yet"}</dd>
+            </dl>
+          </section>
+        </div>
+        <Offers title={real ? "Have bitcoin to spend?" : "Have test bitcoin?"} />
+      </main>
+    </>
+  )
+}
+
 /** What the seller sees of an order somebody reserved. */
 function Sellers({ order }: { order: Order }) {
   const { busy, call } = useWallet()
@@ -334,8 +406,25 @@ function Sellers({ order }: { order: Order }) {
   )
 }
 
+/** What else a visitor can do with bitcoin, under an order they can't buy. */
+function Offers({ title, more }: { title: string; more?: boolean }) {
+  const { realms: { base }, orders } = useMarket()
+  const { account } = useWallet()
+  const cheapest = orders.filter((o) => o.status === "open" && o.seller !== account).sort((a, b) => a.price_sats / a.ugnot - b.price_sats / b.ugnot)[0]
+  return (
+    <section className="stack" style={{ gap: 12, marginTop: 12 }} aria-labelledby="next-h">
+      <h2 id="next-h">{title}</h2>
+      <div className="offers">
+        {cheapest && <a className="card" href={`#${base}/order/${cheapest.id}`}><span className="icon"><ArrowLeftRightIcon /></span><span><b>Buy {gnot(cheapest.ugnot)} {more ? "more " : ""}GNOT</b><span className="quiet">{num(nextSats(cheapest))} sats, the cheapest order now</span></span><ChevronRightIcon /></a>}
+        <a className="card" href={`#${base}/gnomes`}><span className="icon"><SparklesIcon /></span><span><b>Mint a Sats Gnome</b><span className="quiet">3,000 sats, drawn from your payment</span></span><ChevronRightIcon /></a>
+        <a className="card" href={`#${base}/wall`}><span className="icon"><MessageSquareTextIcon /></span><span><b>Write on the wall</b><span className="quiet">From 1,000 sats, and it stays there</span></span><ChevronRightIcon /></a>
+      </div>
+    </section>
+  )
+}
+
 function Released({ order }: { order: Order }) {
-  const { realms: { real, base, network }, orders, config } = useMarket()
+  const { realms: { real, base, network }, config } = useMarket()
   const { account } = useWallet()
   const [height, setHeight] = useState<number | null>(null)
   const mine = useMemo(() => purchases(account, real).find((p) => settledBy(order, p)), [account, order, real])
@@ -346,7 +435,6 @@ function Released({ order }: { order: Order }) {
   const sats = `${num(lastSats(order))} sats`
   const need = config?.min_confirmations ?? 2
   const block = height ? `Block ${num(height)}, which the relay had already checked.` : "In a block the relay had already checked."
-  const cheapest = orders.filter((o) => o.status === "open" && o.seller !== account).sort((a, b) => a.price_sats / a.ugnot - b.price_sats / b.ugnot)[0]
   const checks = [
     ["The payment is real", "Its id was worked out again from the raw transaction."],
     ["It paid the right address and amount", `${sats}, an amount given to one buyer only.`],
@@ -382,14 +470,7 @@ function Released({ order }: { order: Order }) {
             {mine && <p className="quiet small" style={{ marginTop: "auto" }}>Can’t see it in Adena? Switch Adena to the network you bought on.</p>}
           </section>
         </div>
-        <section className="stack" style={{ gap: 12, marginTop: 12 }} aria-labelledby="next-h">
-          <h2 id="next-h">{mine ? "Have sats left?" : real ? "Have bitcoin to spend?" : "Have test bitcoin?"}</h2>
-          <div className="offers">
-            {cheapest && <a className="card" href={`#${base}/order/${cheapest.id}`}><span className="icon"><ArrowLeftRightIcon /></span><span><b>Buy {gnot(cheapest.ugnot)} {mine ? "more " : ""}GNOT</b><span className="quiet">{num(nextSats(cheapest))} sats, the cheapest order now</span></span><ChevronRightIcon /></a>}
-            <a className="card" href={`#${base}/gnomes`}><span className="icon"><SparklesIcon /></span><span><b>Mint a Sats Gnome</b><span className="quiet">3,000 sats, drawn from your payment</span></span><ChevronRightIcon /></a>
-            <a className="card" href={`#${base}/wall`}><span className="icon"><MessageSquareTextIcon /></span><span><b>Write on the wall</b><span className="quiet">From 1,000 sats, and it stays there</span></span><ChevronRightIcon /></a>
-          </div>
-        </section>
+        <Offers title={mine ? "Have sats left?" : real ? "Have bitcoin to spend?" : "Have test bitcoin?"} more={!!mine} />
       </main>
     </>
   )
