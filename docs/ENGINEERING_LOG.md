@@ -248,3 +248,15 @@ skipped them; only gas was lost, about 25 M per cycle). The bot now compares the
 first and only walks back on a real mismatch (unit test `test_tip_check_ignores_zero_work_confirmations`).
 Reorg handling is covered by unit tests with a fake chain; a real Bitcoin reorg has not been
 observed by the relay yet.
+
+## A real one-block reorg stopped the Gno.land mainnet relay (2026-12-15)
+
+Bitcoin testnet4 replaced block 166614 after the relay on Gno.land mainnet had stored it. Every
+later SubmitHeaders failed with "parent is older than the stored window", and the relay stayed at
+166614 while Bitcoin reached 166685, so nothing could be reserved there.
+
+The walk back to the fork point still asked `Confirmations > 0` (see the correction above). All the
+blocks after 166598 were min-difficulty ones, so it stopped there instead of at 166613. On Onyx that
+only wastes gas. On Gno.land mainnet the relay keeps as few as 24 blocks and refuses the lowest 10
+as parents, so 166598 was out of reach. The bot now reads the stored hash of each block and finds
+the exact fork point (unit test `test_one_block_reorg_under_a_run_of_easy_blocks`).

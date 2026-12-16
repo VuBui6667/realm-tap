@@ -3,6 +3,7 @@
 Run: python3 -m unittest scripts/test_relay_bot.py   (from the project root)
 """
 import os
+import re
 import sys
 import unittest
 
@@ -102,6 +103,46 @@ class SyncTest(unittest.TestCase):
         relay_bot.btc_header = lambda block_hash: block_hash
         self.assertEqual(relay_bot.sync_once(relay, Args()), 0)
         self.assertEqual(relay.calls, [])
+
+    def test_one_block_reorg_under_a_run_of_easy_blocks(self):
+        # Gno.land mainnet, 2026-12-15: the relay kept 166590-166614, every block after 166598 was a
+        # min-difficulty one (0 confirmations by work), and Bitcoin replaced 166614. Going back to
+        # the last block with a confirmation gave 166598, a parent the realm refuses, for hours.
+        chain = {h: f"{h:064x}" for h in range(166590, 166620)}
+        stored = {h: chain[h] for h in range(166590, 166614)}
+        stored[166614] = "f" * 64
+
+        class Realm(relay_bot.Relay):
+            def __init__(self):
+                super().__init__(None)
+                self.blocks, self.calls = dict(stored), []
+
+            def _qeval(self, expr):
+                if expr == "Window()":
+                    return f"({min(self.blocks)} uint64)\n({max(self.blocks)} uint64)"
+                if expr == "Tip()":
+                    return f'({max(self.blocks)} uint64)\n("{self.blocks[max(self.blocks)]}" string)'
+                m = re.fullmatch(r"hashHex\(get\((\d+)\)\.Hash\)", expr)
+                if m:
+                    return f'("{self.blocks[int(m.group(1))]}" string)'
+                m = re.fullmatch(r'Confirmations\((\d+),"([0-9a-f]+)"\)', expr)
+                height = int(m.group(1))
+                return f"({int(self.blocks[height] == m.group(2) and height <= 166598)} uint64)"
+
+            def submit(self, parent, headers):
+                if parent < min(self.blocks) + 10:
+                    raise RuntimeError("btcrelay: parent is older than the stored window")
+                self.calls.append((parent, headers))
+                return 1_000_000
+
+        relay = Realm()
+        relay_bot.btc_tip_height = lambda: max(chain)
+        relay_bot.btc_hash_at = lambda h: chain[h]
+        relay_bot.btc_header = lambda block_hash: block_hash
+        args = Args()
+        args.batch = 100
+        self.assertEqual(relay_bot.sync_once(relay, args), 6)
+        self.assertEqual(relay.calls, [(166613, [chain[h] for h in range(166614, 166620)])])
 
     def test_find_fork_point(self):
         f = relay_bot.find_fork_point(10, 15, lambda h, x: h <= 12, lambda h: "")
