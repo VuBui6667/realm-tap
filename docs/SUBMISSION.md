@@ -83,6 +83,10 @@ On Gno.land mainnet, paid in **real bitcoin** (2026-12-16):
 
 - [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) minted for exactly 3,000 sats ([tx 489518df…](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61)), paid in block 980,420. We bought it ourselves; the relay, btcpay and the gnome realm did the rest.
 
+On Gno.land mainnet, paid in Bitcoin testnet4 (2026-12-16):
+
+- Swap order #3: 11 GNOT for 1,068 sats ([tx 569dc798…](https://mempool.space/testnet4/tx/569dc798de98c9e3760a3560e126a9b3b023a510ef34a5fd24acbb0369fe207e)). The realm released the GNOT and the deposit by itself. The seller was our agent desk and the buyer our own test wallet.
+
 On Onyx, paid in Bitcoin testnet4:
 
 - Swap order #1: 5 GNOT for 5,001 sats ([tx 536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)), settled after 2 confirmations of work.

@@ -12,7 +12,7 @@ type Chain = { name: string; status: "Live" | "On testnet" | "Planned" | "Explor
 const CHAINS: Chain[] = [
   {
     name: "Bitcoin", status: "Live",
-    text: "Buy GNOT, get a gnome or write on the wall. You pay in free test coins for now. Real bitcoin is the next step.",
+    text: "Buy GNOT, get a gnome or write on the wall. The market takes free test coins for now. On mainnet, gnomes and the wall take real bitcoin too.",
     action: <a className="btn line sm" href="#/">Buy GNOT</a>,
   },
   {
