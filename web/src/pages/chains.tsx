@@ -1,9 +1,12 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Ext } from "@/components/kit"
-import { REPO } from "@/lib/config"
+import { BCH_RELAY, REPO } from "@/lib/config"
+import { ago, num } from "@/lib/format"
+import { qevalJSON } from "@/lib/gno"
+import type { RelayStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type Chain = { name: string; status: "Live" | "Next" | "Planned" | "Exploring"; text: string; action?: ReactNode }
+type Chain = { name: string; status: "Live" | "On testnet" | "Planned" | "Exploring"; text: string; extra?: ReactNode; action?: ReactNode }
 
 /** What works, and what each other chain still needs. Say only what is true today. */
 const CHAINS: Chain[] = [
@@ -13,9 +16,10 @@ const CHAINS: Chain[] = [
     action: <a className="btn line sm" href="#/">Buy GNOT</a>,
   },
   {
-    name: "Bitcoin Cash", status: "Next",
-    text: "It makes blocks the way Bitcoin does. Our code already checks real Bitcoin Cash blocks and payments in tests. The relay that brings them to Gno.land is still to be built.",
-    action: <Ext className="btn line sm" href={`${REPO}/tree/main/gno/p/bchspv`}>See the code</Ext>,
+    name: "Bitcoin Cash", status: "On testnet",
+    text: "Gno.land’s testnet follows the real Bitcoin Cash chain and checks every block itself. You can’t pay with it yet. That’s the next step.",
+    extra: <NewestBchBlock />,
+    action: <Ext className="btn line sm" href={BCH_RELAY.page}>See its blocks</Ext>,
   },
   {
     name: "Cosmos chains", status: "Planned",
@@ -31,16 +35,34 @@ const CHAINS: Chain[] = [
   },
 ]
 
+/** Read from the relay itself, so the page never claims more than what is on chain. */
+function NewestBchBlock() {
+  const [relay, setRelay] = useState<RelayStatus | "failed" | null>(null)
+  useEffect(() => {
+    let live = true
+    const read = () => qevalJSON<RelayStatus>(BCH_RELAY.path, "Status()", BCH_RELAY.rpc)
+      .then((r) => live && setRelay(r), () => live && setRelay((old) => old ?? "failed"))
+    read()
+    const timer = setInterval(read, 60_000)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [])
+  if (relay === "failed") return <p className="quiet small">The testnet isn’t answering, so its newest block can’t be shown.</p>
+  return <p className="small" aria-live="polite">{relay ? <>Newest block checked: <strong>{num(relay.tip)}</strong>, mined {ago(relay.time)}</> : <span className="quiet">Reading the newest block…</span>}</p>
+}
+
 /** Bitcoin is the first chain, not the only one: what comes after it, and what has to happen first. */
 export function ChainsPage() {
   return (
     <main>
-      <div className="page-head"><div><h1>Bitcoin first, then more chains</h1><p className="quiet">Realm Tap lets Gno.land check a payment on another chain by itself, with no bridge and no middleman. Bitcoin is the only one that works today. These come after it.</p></div></div>
+      <div className="page-head"><div><h1>Bitcoin first, then more chains</h1><p className="quiet">Realm Tap lets Gno.land check a payment on another chain by itself, with no bridge and no middleman. Bitcoin is the only one you can pay with today. These come after it.</p></div></div>
       <ol className="card chains" aria-label="Chains">
         {CHAINS.map((c) => (
           <li key={c.name}>
-            <div className="chain-name"><h2>{c.name}</h2><span className={cn("badge", c.status === "Next" ? "warm" : c.status !== "Live" && "plain")}>{c.status === "Live" && <span className="dot" />}{c.status}</span></div>
-            <p className="quiet">{c.text}</p>
+            <div className="chain-name"><h2>{c.name}</h2><span className={cn("badge", c.status === "On testnet" ? "warm" : c.status !== "Live" && "plain")}>{c.status === "Live" && <span className="dot" />}{c.status}</span></div>
+            <div className="stack" style={{ gap: 8 }}><p className="quiet">{c.text}</p>{c.extra}</div>
             <div className="chain-action">{c.action}</div>
           </li>
         ))}

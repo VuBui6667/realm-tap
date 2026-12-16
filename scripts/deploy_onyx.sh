@@ -16,6 +16,8 @@
 #   PAY=                  btcpay invoices realm path under gno.land/r/<addr>/ (not deployed when empty)
 #   NAMES=                btcnames example realm path under gno.land/r/<addr>/ (needs PAY; not deployed when empty)
 #   GNOMES=               btcgnomes (Sats Gnomes NFT) example realm path under gno.land/r/<addr>/ (needs PAY)
+#   BCH_RELAY=            Bitcoin Cash relay realm path under gno.land/r/<addr>/, with its difficulty rule at
+#                         gno.land/p/<addr>/$BCH_SPV (default bchspv). Not deployed when empty
 #   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
 #                         (testnet4-gnoland: testnet4 with a small window, for Gno.land mainnet;
 #                         mainnet-gnoland: real bitcoin with a window that fits Gno.land mainnet's deposit)
@@ -67,6 +69,9 @@ N_PATH=""
 [ -n "${NAMES:-}" ] && N_PATH="gno.land/r/$ADDR/$NAMES"
 G_PATH=""
 [ -n "${GNOMES:-}" ] && G_PATH="gno.land/r/$ADDR/$GNOMES"
+BS_PATH="gno.land/p/$ADDR/${BCH_SPV:-bchspv}"
+BR_PATH=""
+[ -n "${BCH_RELAY:-}" ] && BR_PATH="gno.land/r/$ADDR/$BCH_RELAY"
 case "$NETWORK" in
   mainnet*)
     # Real bitcoin: never let a realm go up with a test address, or with none that can be paid.
@@ -85,6 +90,7 @@ echo "Deploying as $ADDR for bitcoin $NETWORK"
 echo "  $P_PATH"
 echo "  $R_PATH"
 [ -n "$S_PATH" ] && echo "  $S_PATH"
+[ -n "$BR_PATH" ] && echo "  $BS_PATH" && echo "  $BR_PATH"
 
 BUILD="$(mktemp -d)"
 copy_pkg() { # src dst: copy non-test .gno files and gnomod.toml
@@ -106,11 +112,17 @@ fi
 [ -n "$PAY_PATH" ] && copy_pkg "$ROOT/gno/r/btcpay" "$BUILD/btcpay"
 [ -n "$N_PATH" ] && copy_pkg "$ROOT/gno/r/btcnames" "$BUILD/btcnames"
 [ -n "$G_PATH" ] && copy_pkg "$ROOT/gno/r/btcgnomes" "$BUILD/btcgnomes"
+if [ -n "$BR_PATH" ]; then
+  copy_pkg "$ROOT/gno/p/bchspv" "$BUILD/bchspv"
+  copy_pkg "$ROOT/gno/r/bchrelay" "$BUILD/bchrelay"
+fi
 [ -n "$W_PATH" ] && [ -n "${WALL_PAY_TO:-}" ] && "$ROOT/scripts/set_pay_to.sh" "$BUILD/btcwall/wall.gno" "$WALL_PAY_TO"
 [ -n "$G_PATH" ] && [ -n "${GNOMES_PAY_TO:-}" ] && "$ROOT/scripts/set_pay_to.sh" "$BUILD/btcgnomes/gnomes.gno" "$GNOMES_PAY_TO"
 for f in "$BUILD"/*/*; do
   sed -i.bak -e "s#gno.land/p/realmtap/btcspv#$P_PATH#g" \
     -e "s#gno.land/r/realmtap/btcrelay#$R_PATH#g" \
+    -e "s#gno.land/p/realmtap/bchspv#$BS_PATH#g" \
+    -e "s#gno.land/r/realmtap/bchrelay#${BR_PATH:-gno.land/r/realmtap/bchrelay}#g" \
     -e "s#gno.land/r/realmtap/btcswap#${S_PATH:-gno.land/r/realmtap/btcswap}#g" \
     -e "s#gno.land/r/realmtap/btcwall#${W_PATH:-gno.land/r/realmtap/btcwall}#g" \
     -e "s#gno.land/r/realmtap/realmtap#${H_PATH:-gno.land/r/realmtap/realmtap}#g" \
@@ -173,6 +185,10 @@ exists() {
 # Wait a few blocks between transactions so the account sequence is current.
 exists "$P_PATH" && echo "== $P_PATH already deployed" || { deploy "$BUILD/btcspv" "$P_PATH"; sleep 6; }
 exists "$R_PATH" && echo "== $R_PATH already deployed" || { deploy "$BUILD/btcrelay" "$R_PATH"; sleep 6; }
+if [ -n "$BR_PATH" ]; then
+  exists "$BS_PATH" && echo "== $BS_PATH already deployed" || { deploy "$BUILD/bchspv" "$BS_PATH"; sleep 6; }
+  exists "$BR_PATH" && echo "== $BR_PATH already deployed" || { deploy "$BUILD/bchrelay" "$BR_PATH"; sleep 6; }
+fi
 if [ -n "$S_PATH" ]; then
   exists "$S_PATH" && echo "== $S_PATH already deployed" || { deploy "$BUILD/btcswap" "$S_PATH"; sleep 6; }
 fi
@@ -193,6 +209,7 @@ if [ -n "$H_PATH" ]; then
   exists "$H_PATH" && echo "== $H_PATH already deployed" || { deploy "$BUILD/realmtap" "$H_PATH"; sleep 6; }
 fi
 echo "Done. Relay: $GNOWEB/r/$ADDR/${REALM:-btcrelay}"
+[ -n "$BR_PATH" ] && echo "      Bitcoin Cash relay: $GNOWEB/r/$ADDR/$BCH_RELAY"
 [ -n "$S_PATH" ] && echo "      Swap:  $GNOWEB/r/$ADDR/$SWAP"
 [ -n "$W_PATH" ] && echo "      Wall:  $GNOWEB/r/$ADDR/$WALL"
 [ -n "$H_PATH" ] && echo "      Home:  $GNOWEB/r/$ADDR/$HUB"

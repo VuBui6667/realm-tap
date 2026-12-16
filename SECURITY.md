@@ -124,6 +124,11 @@ block followed only by min-difficulty blocks has 0.
 - **Pruning.** Only the last `keepWindow` blocks are stored: 288 for Bitcoin mainnet and 144 for
   testnet4 on Onyx, 24 for testnet4 on Gno.land mainnet. A payment must be claimed while its block
   is stored: one to two days on Onyx, about 8 hours on Gno.land mainnet.
+- **Bitcoin Cash (`bchrelay`, Onyx only; nothing is paid with it yet).** Bitcoin Cash has far less
+  mining power than Bitcoin, and the same machines mine both, so its blocks are cheaper to fake: an
+  app should ask for more confirmations than on Bitcoin. Nodes such as Bitcoin Cash Node also refuse
+  reorganizations deeper than 10 blocks whatever their work, while the relay follows work alone.
+  It stores the last 36 to 42 blocks.
 - **Seller address reuse.** Each Bitcoin address can serve one order only, ever, so unrelated
   payments to a reused address cannot be mistaken for a reservation.
 - **btcpay amounts are unique per merchant.** Anyone can open an invoice to any address, so

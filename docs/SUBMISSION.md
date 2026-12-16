@@ -9,7 +9,7 @@ Submitted on 3 December 2026: https://dorahacks.io/build/53005 (editable until 1
 **One-liner:** Any Gno realm can take bitcoin, and anyone can trade GNOT for bitcoin, with no
 custodian, bridge or oracle: a Bitcoin light client written in Gno checks the proof-of-work itself.
 Live on Gno.land mainnet and the Onyx testnet with Bitcoin testnet4; real bitcoin planned for Q1 2027.
-Bitcoin is the first chain: Bitcoin Cash is next, then Cosmos chains and Ethereum.
+Bitcoin is the first chain: a Bitcoin Cash relay already runs on Onyx, and Cosmos chains and Ethereum are planned.
 
 **Type:** dApp + realms + package + developer tools (DeFi / infrastructure)
 
@@ -30,6 +30,7 @@ Bitcoin is the first chain: Bitcoin Cash is next, then Cosmos chains and Ethereu
 - Swap (Bitcoin testnet4): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6
 - Bitcoin wall (testnet4, post straight from gnoweb): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4
 - Relay, Bitcoin mainnet (real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2
+- Relay, Bitcoin Cash (real headers): https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay
 - Relay, Bitcoin testnet4: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2
 
 **Description**
@@ -48,13 +49,13 @@ Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written 
 
 **Try it in 3 minutes:** [front page on gnoweb](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) · [web app](https://realm-tap.pages.dev/) · [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) · [demo video](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-03/realm-tap-demo-1080p.mp4)
 
-Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://realm-tap-watchdog.vubui6667.workers.dev) (both relays' tips against Bitcoin's). Four layers keep the relays at the tip through judging: the primary bot on GitHub Actions every 2 minutes, a Cloudflare Worker that submits the testnet4 headers itself once a block has waited 25 minutes, a standby bot with its own key that relays any block left waiting 30 minutes, and a watchdog on Cloudflare that restarts the bots and opens a GitHub issue if a relay falls behind or its key runs low.
+Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://realm-tap-watchdog.vubui6667.workers.dev) (each relay's tip against its chain's). Four layers keep the relays at the tip through judging: the primary bot on GitHub Actions every 2 minutes, a Cloudflare Worker that submits the testnet4 headers itself once a block has waited 25 minutes, a standby bot with its own key that relays any block left waiting 30 minutes, and a watchdog on Cloudflare that restarts the bots and opens a GitHub issue if a relay falls behind or its key runs low.
 
 ## Bitcoin first, then more chains
 
-Realm Tap is built to tap other chains, one light client each. Only Bitcoin works today. [What comes next](https://realm-tap.pages.dev/#/chains), and what each one takes:
+Realm Tap is built to tap other chains, one light client each. Only Bitcoin can be paid with today. [What comes next](https://realm-tap.pages.dev/#/chains), and what each one takes:
 
-- **Bitcoin Cash, next.** Its difficulty rule is already written in Gno and gives the right answer on 280 real blocks, and a real Bitcoin Cash payment is proven with the same code as a bitcoin one ([bchspv](https://github.com/VuBui6667/realm-tap/tree/main/gno/p/bchspv)). The relay is still to be built.
+- **Bitcoin Cash, on the Onyx testnet.** A second relay follows the real Bitcoin Cash chain: the realm checks every block against that chain's own difficulty rule, and has proven a real Bitcoin Cash payment ([bchrelay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay)). Paying with it comes next.
 - **Cosmos chains, planned**, through IBC once it runs on Gno.land.
 - **Ethereum, with USDC and USDT, planned**, once Gno can check BLS12-381 signatures.
 - **Solana and BNB Chain, exploring.** No promise yet.
@@ -100,6 +101,6 @@ Every step keeps the one rule: a realm checks the other chain itself. No bridge,
 - **Q1 2027: Real bitcoin.** A Bitcoin mainnet relay and btcpay on Gno.land mainnet by March, taking real bitcoin with low caps per order and invoice until the audit is done; the relay bot in one command, so independent operators can each run one; the first outside realms selling for bitcoin through btcpay.
 - **Q2 2027: Harden.** An external security audit, then higher caps; close the limits still open in SECURITY.md; proof bounties, so an invoice or order can tip whoever proves its payment and settlement never depends on one bot; longer proof windows (several headers per storage node).
 - **H2 2027: Pay and trade.** Price in dollars, pay in sats: the checkout converts a USD price to an exact amount of sats when the invoice opens, and the realm still checks only sats, so there is no oracle on chain. Subscriptions (one invoice per period), a one-tag checkout widget for any website, and the swap for any GRC-20 token with partial fills.
-- **Next taps: more chains.** Bitcoin Cash (same SHA-256 headers; its own difficulty rule is written and tested), Cosmos chains through IBC as Gno.land adds it, and Ethereum once Gno can check BLS12-381 signatures. One light client per chain, one interface for all of them: a realm asks "was this paid?" the same way whichever chain paid it.
+- **Next taps: more chains.** Bitcoin Cash (its relay already runs on Onyx; btcpay comes next), Cosmos chains through IBC as Gno.land adds it, and Ethereum once Gno can check BLS12-381 signatures. One light client per chain, one interface for all of them: a realm asks "was this paid?" the same way whichever chain paid it.
 
 **Team**: solo, VuBui6667 on GitHub.

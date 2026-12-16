@@ -110,6 +110,13 @@ export const CONFIG = {
   refreshMs: 30_000,
 }
 
+/** The relay that follows Bitcoin Cash. It runs on the testnet only, whichever network is picked. */
+export const BCH_RELAY = {
+  path: `gno.land/r/${NS}/bchrelay`,
+  rpc: params.get("bchRpc") ?? NETWORKS.onyx.rpc,
+  page: `${NETWORKS.onyx.gnoweb}/r/${NS}/bchrelay`,
+}
+
 /**
  * One set of realms that take bitcoin. The same pages serve both sets: the one paid in free testnet4
  * coins, and the one paid in real bitcoin, whose pages live under #/bitcoin/.

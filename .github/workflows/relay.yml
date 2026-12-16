@@ -1,4 +1,4 @@
-# Keeps both Bitcoin relays on Onyx at the tip, settles paid swaps and publishes paid wall posts.
+# Keeps both Bitcoin relays and the Bitcoin Cash relay on Onyx at the tip, settles paid swaps and publishes paid wall posts.
 #
 # GitHub's cron proved unreliable here (no scheduled run fired in the first 90 minutes), so each
 # run loops for most of the 6-hour job limit, a pass every 2 minutes, then dispatches the next run
@@ -79,8 +79,8 @@ jobs:
 
       # One job signs both relays in turn: the same account sending in parallel would clash on its sequence number.
       # Gno.land mainnet (gnoland-1) runs every fifth round: there each transaction costs real GNOT, and a
-      # batch of headers costs little more than one. Its packages wait for GPAS approval; until then the call fails.
-      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay; then gnoland-1)
+      # batch of headers costs little more than one. The Bitcoin Cash relay runs then too: nothing is paid with it yet. Its packages wait for GPAS approval; until then the call fails.
+      - name: Relay in a loop (testnet4 relay, swaps, wall posts, btcpay invoices; then mainnet relay; then Bitcoin Cash and gnoland-1)
         env:
           LOOP_MINUTES: ${{ inputs.loop_minutes || '340' }}
           GH_TOKEN: ${{ github.token }} # to redeploy the web app after a mint, so new gnomes get their 3D renders
@@ -97,6 +97,9 @@ jobs:
               --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
               --pkgpath "gno.land/r/$NS/btcrelay/v2" || true
             if [ $(( round % 5 )) -eq 0 ]; then
+              python3 -I scripts/relay_bot.py --once --network bitcoin-cash \
+                --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
+                --pkgpath "gno.land/r/$NS/bchrelay" || true
               python3 -I scripts/relay_bot.py --once --network testnet4 \
                 --remote https://rpc.gno.land:443 --chainid gnoland-1 \
                 --gnokey ~/gnokey-bin/gnokey --home "$RUNNER_TEMP/gnohome" --key "$KEY_NAME" --address "$NS" \
