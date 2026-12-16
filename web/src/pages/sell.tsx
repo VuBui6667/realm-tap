@@ -85,7 +85,7 @@ export function SellPage() {
 
   return (
     <main>
-      <div className="page-head"><div><p className="quiet small"><a className="link" href={`#${base}/`}>Market</a></p><h1>Sell GNOT for {real && "real "}bitcoin</h1><p className="quiet">Your GNOT is locked until a buyer’s payment is proven. You can cancel until someone reserves it.</p></div></div>
+      <div className="page-head"><div><p className="quiet small"><a className="link" href={`#${base}/`}>Market</a></p><h1>Sell GNOT for {!real && "testnet "}bitcoin</h1><p className="quiet">Your GNOT is locked until a buyer’s payment is proven. You can cancel until someone reserves it.</p></div></div>
       <div className="sell">
         <form className="stack" style={{ gap: 22 }} aria-label="Sell GNOT" onSubmit={submit} noValidate>
           <div className="pair">
@@ -103,10 +103,10 @@ export function SellPage() {
             <p className={cn("small", !to ? "quiet" : goodAddress && !used ? "good" : "warn")} id="sell-address-help" aria-live="polite">{!to ? "Use a fresh one. Each address works for one order." : used ? "Another order already uses this address. Make a new one." : goodAddress ? (real ? "This address has the right form. Check that it’s yours." : "This address works.") : `It should start with ${prefix}q or ${prefix}p and be complete.`}</p>
           </div>
           {main && (
-            <div className="note warm"><input type="checkbox" id="sell-sure" checked={sure} onChange={(e) => setSure(e.target.checked)} /><label htmlFor="sell-sure">{real ? <><b>This address is mine, and I can spend from it.</b><br /><span className="warn">Sats sent to a wrong address are gone. This code has had no outside audit, so sell only what you could lose.</span></> : <><b>I’m giving real GNOT for test bitcoin.</b><br /><span className="warn">On mainnet GNOT has value. The testnet4 coins you get have none.</span></>}</label></div>
+            <div className="note warm"><input type="checkbox" id="sell-sure" checked={sure} onChange={(e) => setSure(e.target.checked)} /><label htmlFor="sell-sure">{real ? <><b>This address is mine, and I can spend from it.</b><br /><span className="warn">Sats sent to a wrong address are gone. This code has had no outside audit, so sell only what you could lose.</span></> : <><b>I’m giving real GNOT for testnet bitcoin.</b><br /><span className="warn">On mainnet GNOT has value. The testnet bitcoin you get has none.</span></>}</label></div>
           )}
           <div className="card pad stack">
-            <div className="between"><span className="quiet">You receive</span><span className="big">{num(total || 0)} <small>sats{real && " of real bitcoin"}</small></span></div>
+            <div className="between"><span className="quiet">You receive</span><span className="big">{num(total || 0)} <small>sats{real && " of BTC"}</small></span></div>
             {account ? (
               <Action type="submit" className="xl full" busy={listing} disabled={!!why || !!busy}>{listing ? "Waiting for Adena" : `Lock ${gnot(ugnot || 0)} GNOT and list it`}</Action>
             ) : (

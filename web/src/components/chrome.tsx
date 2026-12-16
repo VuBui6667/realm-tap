@@ -93,9 +93,9 @@ export function Chrome({ page, menu = page, children }: { page: Route["page"]; m
   const realms = useRealms()
   const { state: bitcoin } = useBitcoin()
   const realm = footerRealm(page, realms)
-  const coins = realms.real ? "This page takes real bitcoin, and a payment can’t be undone."
-    : bitcoin === "open" ? "Unless it says real bitcoin, payments use Bitcoin testnet4, whose coins have no value."
-    : "Payments use Bitcoin testnet4, whose coins have no value."
+  const coins = realms.real ? "This page takes BTC, and a payment can’t be undone."
+    : bitcoin === "open" ? "Unless it says BTC, payments use testnet bitcoin (testnet4), which has no value."
+    : "Payments use testnet bitcoin (testnet4), which has no value."
   return (
     <>
       <Title>{TITLES[page]}</Title>

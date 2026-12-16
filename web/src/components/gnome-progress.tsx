@@ -72,7 +72,7 @@ export function GnomeDone({ gnome, txid, sats, owner, title, text }: { gnome: st
           <div className="stack tight"><span><span className="badge"><CheckIcon />Minted</span></span><h1>{title}</h1><p className="quiet large">{text}</p></div>
           <dl className="facts" style={{ maxWidth: 520 }}>
             {w && <><dt>Hat</dt><dd>{w.hat}{w.pattern && `, ${w.pattern}`}</dd><dt>Coat</dt><dd>{w.coat[0].toUpperCase() + w.coat.slice(1)}</dd><dt>Holding</dt><dd>{item}</dd></>}
-            <dt>Paid with</dt><dd>{num(sats)} sats{real && " of real bitcoin"}</dd>
+            <dt>Paid with</dt><dd>{num(sats)} sats{real && " of BTC"}</dd>
             <dt>Owner</dt><dd className="mono" title={owner}>{shortAddress(owner)}</dd>
             <dt>Transaction</dt><dd><Ext className="mono" href={`${explorerFor(network)}/tx/${txid}`}>{short(txid, 6)}</Ext></dd>
           </dl>

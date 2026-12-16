@@ -1,7 +1,7 @@
 import { BitcoinIcon, ChevronRightIcon, CirclePlayIcon, ClockIcon, HourglassIcon, InfoIcon, TriangleAlertIcon, WalletIcon } from "lucide-react"
 import { useEffect, useMemo, useState, type MouseEvent } from "react"
 import { Action, Ext, Pager, Select, Tabs, useDismiss, usePages } from "@/components/kit"
-import { WhichBitcoin } from "@/components/which-bitcoin"
+import { BackToTestnet } from "@/components/which-bitcoin"
 import { orderStage, readOrderPayment } from "@/hooks/use-activity"
 import { useBitcoin, useMarket } from "@/hooks/use-realms"
 import { GAS_UGNOT, useReserve } from "@/hooks/use-reserve"
@@ -70,14 +70,15 @@ export function MarketPage() {
 
   return (
     <main>
-      <WhichBitcoin page="market" />
+      <BackToTestnet page="market" />
       <div className="page-head head-side">
-        <div><h1>Buy GNOT with bitcoin</h1><p className="quiet">{real ? "You send real bitcoin straight to the seller. Gno.land checks the payment itself and releases the GNOT." : <>You pay in testnet4 bitcoin, which is free. Gno.land checks the payment and releases the GNOT. {CONFIG.network === "mainnet" ? <span className="warn">This market for test bitcoin closes soon.</span> : <a href="#/chains">More chains are planned.</a>}</>}</p></div>
+        <div><h1 className="with-tag">{real ? "Buy GNOT with bitcoin" : <>Buy GNOT with testnet bitcoin{CONFIG.network === "mainnet" && <span className="tag warm">Closing soon</span>}</>}</h1><p className="quiet">{real ? "You send BTC straight to the seller. Gno.land checks the payment itself and releases the GNOT." : CONFIG.network === "mainnet" ? "The GNOT is real, and you pay in testnet bitcoin (testnet4), which is free. Gno.land checks the payment and releases the GNOT."
+          : <>Practice for free: you pay in testnet bitcoin (testnet4) and get test GNOT, and neither has value. <a href="#/chains">More chains are planned.</a></>}</p></div>
         {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href={`#${base}/sell`}>Sell GNOT</a></div>}
       </div>
       {!account && !restoring && !real && (
         <section className="card first-time" aria-label="Try it without a wallet">
-          <div><h2>No wallet? See how it works first</h2><p className="quiet">Follow a real bitcoin payment and watch your browser repeat every check Gno.land made. It takes about a minute.</p></div>
+          <div><h2>No wallet? See how it works first</h2><p className="quiet">Follow a testnet bitcoin payment and watch your browser repeat every check Gno.land made. It takes about a minute.</p></div>
           <a className="btn" href="#/try"><CirclePlayIcon />Watch a payment</a>
         </section>
       )}
@@ -157,7 +158,7 @@ export function MarketPage() {
           {state === "open" && tab === "sold" && (sold.length ? <Sold orders={sold} /> : <p className="quiet" style={{ padding: "22px 16px" }}>Nothing has sold on {CONFIG.network === "mainnet" ? "mainnet" : "the testnet"} yet.</p>)}
           {state === "empty" && (
             <>
-              <div className="stack tight" style={{ padding: "24px 16px 26px" }}><h2 className="lead">{real ? "Nobody sells GNOT for real bitcoin right now" : "Nothing is for sale right now"}</h2>{real ? <p className="quiet" style={{ maxWidth: 560 }}>Orders here come from people, so check back later, or put up your own. The <a href="#/">market for test bitcoin</a> is open too.</p> : <p className="quiet" style={{ maxWidth: 560 }}>The <a href="#/desk">agent desk</a> usually keeps two orders open. It waits when exchanges disagree on the price, so check back a little later.</p>}</div>
+              <div className="stack tight" style={{ padding: "24px 16px 26px" }}><h2 className="lead">{real ? "Nobody sells GNOT for BTC right now" : "Nothing is for sale right now"}</h2>{real ? <p className="quiet" style={{ maxWidth: 560 }}>Orders here come from people, so check back later, or put up your own. The <a href="#/">market for testnet bitcoin</a> is open too.</p> : <p className="quiet" style={{ maxWidth: 560 }}>The <a href="#/desk">agent desk</a> usually keeps two orders open. It waits when exchanges disagree on the price, so check back a little later.</p>}</div>
               {going.length > 0 && <><h3 style={{ padding: "14px 16px 4px", borderTop: "1px solid var(--border)" }}>In progress</h3><Going orders={going} /></>}
               {sold.length > 0 && <><h3 style={{ padding: "14px 16px 4px", borderTop: "1px solid var(--border)" }}>Sold recently</h3><Sold orders={sold} /></>}
             </>
@@ -379,7 +380,7 @@ export function Ticket({ order, behind, open, onClose, onTaken, alone }: {
               <div className="stack tight">
                 <h2>What you need</h2>
                 <ul className="needs">
-                  <li><BitcoinIcon />{real ? <span><b>{send} sats of real bitcoin</b> in your own wallet, plus the network fee.</span> : <span>{send} sats in a testnet4 wallet, plus the network fee. <Ext className="link" href={SATS_FAUCET}>Get test coins</Ext></span>}</li>
+                  <li><BitcoinIcon />{real ? <span><b>{send} sats of BTC</b> in your own wallet, plus the network fee.</span> : <span>{send} sats in a testnet4 wallet, plus the network fee. <Ext className="link" href={SATS_FAUCET}>Get testnet bitcoin</Ext></span>}</li>
                   <li><WalletIcon /><span>{deposit} in Adena for the deposit, plus gas. {account && balance !== null ? (
                     low ? <b className="warn nowrap">You have {gnot(Math.floor(balance / 1e5) * 1e5)}.</b> : <span className="nowrap">You have {gnot(Math.floor(balance / 1e5) * 1e5)}.</span>
                   ) : !account && GNOT_FAUCET ? <Ext className="link" href={GNOT_FAUCET}>Get test GNOT</Ext> : null}</span></li>

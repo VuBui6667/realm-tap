@@ -1656,25 +1656,43 @@ tr.on .tag {
 .app .menu>button:hover {
   background: var(--accent);
 }
-.app .menu>button[aria-pressed]+a {
+.app .menu>button[aria-pressed]+a,
+.app .menu>.menu-btc {
   border-top: 1px solid var(--border);
   border-radius: 0 0 8px 8px;
   margin-top: 6px;
   padding-top: 12px;
 }
-.app .menu>button:disabled {
-  background: none;
-  cursor: default;
-}
-.app .menu>button:disabled b {
+.app .to-testnet {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 32px;
+  margin-bottom: -8px;
   color: var(--muted-foreground);
+  text-decoration: none;
+}
+.app .to-testnet:hover {
+  color: var(--foreground);
+}
+.app .to-testnet svg {
+  width: 16px;
+  height: 16px;
+}
+.app .with-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.app .with-tag .tag {
+  letter-spacing: 0;
+  line-height: 1.5;
 }
 .app .menu b .tag {
   margin-left: 8px;
   white-space: nowrap;
-}
-.app .menu>button:disabled .radio {
-  border-style: dashed;
 }
 .app .menu svg {
   width: 17px;

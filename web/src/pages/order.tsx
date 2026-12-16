@@ -188,7 +188,7 @@ function Reserved({ order }: { order: Order }) {
               <div className="pay-row"><p className="quiet small">Exact amount</p><p className="big" style={{ fontSize: 38 }}>{num(r.sats)} <small>sats</small></p><CopyButton text={String(r.sats)}>Copy amount</CopyButton></div>
               <div className="pay-row"><p className="quiet small">{real ? "Bitcoin address" : "Bitcoin testnet4 address"}</p><Address value={order.btc_address} className="pay-address" /><CopyButton text={order.btc_address}>Copy address</CopyButton></div>
               <div className="pay-row" style={{ display: "block" }}><div className="note warm"><span className="warn"><TriangleAlertIcon /></span><p><b>Send exactly this, once, and don’t wait.</b> <span className="warn">It has to be in a Bitcoin block before time runs out. A late payment or another amount goes to the seller and can’t release your GNOT.</span></p></div></div>
-              {real && <div className="pay-row" style={{ display: "block" }}><ul className="bullets small"><li>This is real bitcoin. Send it on the Bitcoin network, not over Lightning.</li><li>Pick your wallet’s fee for the next block or two.</li><li>Pay from your own wallet. Many exchanges take their fee out of the amount, and then it doesn’t match.</li></ul></div>}
+              {real && <div className="pay-row" style={{ display: "block" }}><ul className="bullets small"><li>This is BTC, which has value. Send it on the Bitcoin network, not over Lightning.</li><li>Pick your wallet’s fee for the next block or two.</li><li>Pay from your own wallet. Many exchanges take their fee out of the amount, and then it doesn’t match.</li></ul></div>}
               <div className="pay-row row" style={{ display: "flex" }}><a className="btn xl" href={payUri(order.btc_address, r.sats)}>Open in wallet</a><button type="button" className="btn line xl" onClick={() => setSent(true)}>I’ve sent it</button><p className="quiet small" style={{ flex: "1 1 180px" }}>In BTC that’s {btc(r.sats)}. {!real && " Your wallet’s normal fee is enough."}</p></div>
             </div>
           </section>
@@ -370,7 +370,7 @@ function Watching({ order }: { order: Order }) {
             </dl>
           </section>
         </div>
-        <Offers title={real ? "Have bitcoin to spend?" : "Have test bitcoin?"} />
+        <Offers title={real ? "Have bitcoin to spend?" : "Have testnet bitcoin?"} />
       </main>
     </>
   )
@@ -470,7 +470,7 @@ function Released({ order }: { order: Order }) {
             {mine && <p className="quiet small" style={{ marginTop: "auto" }}>Can’t see it in Adena? Switch Adena to the network you bought on.</p>}
           </section>
         </div>
-        <Offers title={mine ? "Have sats left?" : real ? "Have bitcoin to spend?" : "Have test bitcoin?"} more={!!mine} />
+        <Offers title={mine ? "Have sats left?" : real ? "Have bitcoin to spend?" : "Have testnet bitcoin?"} more={!!mine} />
       </main>
     </>
   )
