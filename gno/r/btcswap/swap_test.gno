@@ -372,7 +372,7 @@ func TestPages(t *testing.T) {
 		var paged []string
 		for before := uint64(0); ; {
 			page := ids(OrdersBeforeJSON(status, before, 2))
-			if len(page) == 0 {
+			if len(page) == 0 || len(paged) > len(all) { // the second: a page that repeats itself would never end
 				break
 			}
 			paged = append(paged, page...)
