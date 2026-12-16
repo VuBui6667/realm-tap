@@ -491,6 +491,16 @@ tr.on .tag {
 .app tr.pick:hover>* {
   background: var(--raise);
 }
+.app table .open {
+  width: 40px;
+  padding-left: 0;
+  text-align: right;
+}
+.app td.open>svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
 .app tr.pick.on>* {
   background: var(--muted);
 }
