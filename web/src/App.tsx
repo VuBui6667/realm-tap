@@ -5,6 +5,7 @@ import { RealBitcoinGate } from "@/components/which-bitcoin"
 import { ActivityProvider } from "@/hooks/use-activity"
 import { ChainProvider } from "@/hooks/use-chain"
 import { BitcoinProvider, RealmsProvider } from "@/hooks/use-realms"
+import { PayingProvider, usePageLink } from "@/hooks/use-paying"
 import { useRoute, type Route } from "@/hooks/use-route"
 import { WalletProvider } from "@/hooks/use-wallet"
 import { BuildPage } from "@/pages/build"
@@ -44,10 +45,11 @@ function Page({ route }: { route: Route }) {
 }
 
 function NotFound({ path }: { path: string }) {
+  const link = usePageLink()
   return (
     <main>
       <div className="page-head"><div><h1>There is no page here</h1><p className="quiet">Nothing lives at <span className="mono" style={{ overflowWrap: "anywhere" }}>#/{path}</span>. Check the link you were given.</p></div></div>
-      <div className="row"><a className="btn" href="#/">Go to the market</a><a className="btn line" href="#/gnomes">See the gnomes</a></div>
+      <div className="row"><a className="btn" href={link("#/")}>Go to the market</a><a className="btn line" href={link("#/gnomes")}>See the gnomes</a></div>
     </main>
   )
 }
@@ -62,11 +64,13 @@ function Shell() {
     : <Chrome page={route.page} menu={route.page === "order" && route.watch ? "market" : route.page}><Page route={route} /></Chrome>
   return (
     <div className="app">
-      {/* The key drops what was read from one set of realms before showing the other. */}
-      <RealmsProvider key={real ? "real" : "test"} real={real}>
-        {real ? <RealBitcoinGate page={route.page}>{page}</RealBitcoinGate> : page}
-        <ConnectDialog />
-      </RealmsProvider>
+      <PayingProvider route={route}>
+        {/* The key drops what was read from one set of realms before showing the other. */}
+        <RealmsProvider key={real ? "real" : "test"} real={real}>
+          {real ? <RealBitcoinGate page={route.page}>{page}</RealBitcoinGate> : page}
+          <ConnectDialog />
+        </RealmsProvider>
+      </PayingProvider>
     </div>
   )
 }
