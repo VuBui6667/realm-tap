@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { Ext } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
+import { useBitcoin } from "@/hooks/use-realms"
 import { ADENA, CONFIG, GNOT_FAUCET, REPO, SATS_FAUCET } from "@/lib/config"
 import { blocksToTime, gnot } from "@/lib/format"
 
@@ -19,6 +20,7 @@ const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block
 
 export function LearnPage({ section }: { section?: string }) {
   const { config } = useChain()
+  const { state: bitcoin } = useBitcoin()
   const at = SECTIONS.find(([id]) => id === (OLD[section ?? ""] ?? section))?.[0]
   useEffect(() => {
     if (at) show(at)
@@ -37,7 +39,7 @@ export function LearnPage({ section }: { section?: string }) {
             <div className="faq">
               <div><h3>How long does it take?</h3><p>Your payment has to be in a Bitcoin block within about {blocksToTime(config?.pay_window ?? 12).replace(" h", " hours")}, so send it right away. The GNOT is released after {need} confirmations. On testnet4 that can take a few hours, because easy test blocks hardly count. Our last test took almost 4.</p></div>
               <div><h3>What do I need?</h3><p>A Bitcoin wallet that supports testnet4, such as Sparrow or Electrum, and <Ext href={ADENA}>Adena</Ext> on a computer, with a little over 1 GNOT for the deposit and gas.</p></div>
-              <div><h3>Where do I get test coins?</h3><p>Free, from the <Ext href={SATS_FAUCET}>bitcoin faucet</Ext>{GNOT_FAUCET ? <> and the <Ext href={GNOT_FAUCET}>GNOT faucet</Ext>. </> : ". The GNOT here is real, and no faucet gives it away. "}You can’t pay with real bitcoin here.</p></div>
+              <div><h3>Where do I get test coins?</h3><p>Free, from the <Ext href={SATS_FAUCET}>bitcoin faucet</Ext>{GNOT_FAUCET ? <> and the <Ext href={GNOT_FAUCET}>GNOT faucet</Ext>. </> : ". The GNOT here is real, and no faucet gives it away. "}{bitcoin === "open" ? <>The market takes only these. Real bitcoin works for <a href="#/bitcoin/gnomes">gnomes</a> and <a href="#/bitcoin/wall">the wall</a>.</> : "You can’t pay with real bitcoin here."}</p></div>
               <div><h3>What if I send the wrong amount?</h3><p>It reaches the seller but can’t release your GNOT, and nobody can return it for you. Scan the code rather than typing the amount.</p></div>
               <div><h3>What if I don’t pay in time?</h3><p>The seller gets your deposit, 1 GNOT for most orders, and the order goes back on sale later. Don’t pay after that.</p></div>
               <div><h3>Can someone take my coins?</h3><p>Nobody at Realm Tap ever holds them. Your sats go to the seller, and the GNOT is locked in public code until your payment is proven.</p></div>

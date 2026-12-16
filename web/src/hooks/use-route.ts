@@ -8,19 +8,25 @@ export type Route =
   | { page: "desk" }
   | { page: "relay" }
   | { page: "how"; section?: string }
-  | { page: "wall" }
-  | { page: "wallpost"; id: number }
-  | { page: "pay"; id: number }
+  | { page: "wall"; real?: boolean }
+  | { page: "wallpost"; id: number; real?: boolean }
+  | { page: "pay"; id: number; real?: boolean }
   | { page: "build"; section?: string }
-  | { page: "gnomes" }
+  | { page: "gnomes"; real?: boolean }
   | { page: "replay" }
   | { page: "sponsored"; id: number }
   | { page: "notfound"; path: string }
 
 // Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/orders, #/desk,
-// #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try
+// #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try.
+// #/bitcoin/gnomes, #/bitcoin/wall, #/bitcoin/wall/5 and #/bitcoin/pay/7 are the same pages for real bitcoin.
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "")
+  if (path.startsWith("bitcoin/")) {
+    const route = parseRoute(path.slice("bitcoin/".length))
+    const both = route.page === "wall" || route.page === "wallpost" || route.page === "pay" || route.page === "gnomes"
+    return both ? { ...route, real: true } : { page: "notfound", path }
+  }
   const [head, arg] = path.split("/")
   if (head === "order" && arg && /^\d+$/.test(arg)) return { page: "order", id: Number(arg) }
   if (head === "pay" && arg && /^\d+$/.test(arg)) return { page: "pay", id: Number(arg) }

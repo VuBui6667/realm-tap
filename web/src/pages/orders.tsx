@@ -24,7 +24,8 @@ type Row = { key: string; kind: Exclude<Tab, "all">; icon: React.ReactNode; titl
 const ICONS = { gnome: <SparklesIcon />, post: <MessageSquareTextIcon />, invoice: <ReceiptTextIcon /> }
 const quote = (s: string) => `“${[...s].length > 56 ? `${[...s].slice(0, 54).join("")}…` : s}”`
 const itemName = (i: Item) => (i.kind === "gnome" ? (i.gnome ? `Sats Gnome ${i.gnome}` : "A new Sats Gnome") : i.kind === "post" ? quote(i.text) : i.text || `Invoice ${i.id}`)
-const itemHref = (i: Item) => (i.kind === "post" ? `#/wall/${i.id}` : `#/pay/${i.id}`)
+const itemHref = (i: Item) => `#${i.realms.base}/${i.kind === "post" ? "wall" : "pay"}/${i.id}`
+const itemSats = (i: Item) => `${num(i.sats)} sats${i.realms.real ? " of real bitcoin" : ""}`
 const progress = (stage: Stage, confirmations: string) => (stage === "seen" ? "Paid. Waiting for a Bitcoin block" : stage === "ready" ? "Confirmed. Our bot finishes it within minutes" : `Paid. ${confirmations}`)
 
 export function OrdersPage({ listed }: { listed: boolean }) {
@@ -73,7 +74,7 @@ export function OrdersPage({ listed }: { listed: boolean }) {
     })),
     ...items.filter((i) => ["seen", "confirming", "ready"].includes(i.stage) || (i.kind === "invoice" && i.stage === "pay")).map((i): Row => ({
       key: i.key, kind: "rest", icon: ICONS[i.kind], title: itemName(i),
-      note: i.stage === "pay" ? `Waiting for someone to pay you ${num(i.sats)} sats` : progress(i.stage, "Waiting for its confirmation"), href: itemHref(i),
+      note: i.stage === "pay" ? `Waiting for someone to pay you ${itemSats(i)}` : progress(i.stage, "Waiting for its confirmation"), href: itemHref(i),
     })),
   ].filter((r) => on(r.kind))
   const sale = on("selling") ? selling.filter((o) => o.status === "open" || (o.status === "reserved" && !unpaid.some((u) => u.id === o.id))) : []
@@ -94,7 +95,7 @@ export function OrdersPage({ listed }: { listed: boolean }) {
             <div key={o.id} className="item urgent"><span className="icon"><ArrowLeftRightIcon /></span><div><b className="large">Buying {gnot(o.ugnot)} GNOT for {num(o.reservation!.sats)} sats</b><p className="warn">About {blocksToTime(o.reservation!.blocks_left)} left to pay</p></div><a className="btn" href={`#/order/${o.id}`}>Pay now</a></div>
           ))}
           {itemsToPay.map((i) => (
-            <div key={i.key} className="item urgent"><span className="icon">{ICONS[i.kind]}</span><div><b className="large">{i.kind === "gnome" ? "A Sats Gnome" : `Your post ${quote(i.text)}`} for {num(i.sats)} sats</b><p className="warn">About {blocksToTime(i.blocksLeft)} left to pay</p></div><a className="btn" href={itemHref(i)}>Pay now</a></div>
+            <div key={i.key} className="item urgent"><span className="icon">{ICONS[i.kind]}</span><div><b className="large">{i.kind === "gnome" ? "A Sats Gnome" : `Your post ${quote(i.text)}`} for {itemSats(i)}</b><p className="warn">About {blocksToTime(i.blocksLeft)} left to pay</p></div><a className="btn" href={itemHref(i)}>Pay now</a></div>
           ))}
           {toTake.map((o) => {
             const name = `Expire order ${o.id}`
@@ -153,9 +154,9 @@ function finished(orders: Order[], account: string | null, late: Order[], items:
     }),
   ].sort((a, b) => b.id - a.id)
   const rest = items.filter((i) => i.stage === "done" || i.stage === "late").map((i): Row => {
-    const row = { key: i.key, kind: "rest" as const, icon: i.gnome ? <GnomeImage id={i.gnome} /> : ICONS[i.kind], title: itemName(i) }
-    if (i.stage === "late") return { ...row, title: i.kind === "gnome" ? `Gnome for ${num(i.sats)} sats` : i.kind === "post" ? `Post for ${num(i.sats)} sats` : itemName(i), note: i.kind === "gnome" ? "You didn’t pay in time, so it wasn’t minted" : i.kind === "post" ? "You didn’t pay in time, so it wasn’t posted" : "Nobody paid it in time" }
-    return { ...row, note: i.kind === "gnome" ? `${num(i.sats)} sats, minted to you` : i.kind === "post" ? `${num(i.sats)} sats, on the wall` : `${num(i.sats)} sats paid to you`, href: itemHref(i), link: "See it" }
+    const row = { key: i.key, kind: "rest" as const, icon: i.gnome ? <GnomeImage id={i.gnome} from={i.realms} /> : ICONS[i.kind], title: itemName(i) }
+    if (i.stage === "late") return { ...row, title: i.kind === "gnome" ? `Gnome for ${itemSats(i)}` : i.kind === "post" ? `Post for ${itemSats(i)}` : itemName(i), note: i.kind === "gnome" ? "You didn’t pay in time, so it wasn’t minted" : i.kind === "post" ? "You didn’t pay in time, so it wasn’t posted" : "Nobody paid it in time" }
+    return { ...row, note: i.kind === "gnome" ? `${itemSats(i)}, minted to you` : i.kind === "post" ? `${itemSats(i)}, on the wall` : `${itemSats(i)} paid to you`, href: itemHref(i), link: "See it" }
   })
   return [...swaps, ...rest]
 }

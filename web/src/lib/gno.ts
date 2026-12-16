@@ -57,3 +57,18 @@ export async function qevalUints(pkg: string, expr: string): Promise<number[]> {
   const text = await qevalText(pkg, expr)
   return [...text.matchAll(/\((\d+) uint64\)/g)].map((m) => Number(m[1]))
 }
+
+/** Status of a package path: "live", "inert" (waiting for approval), "absent"; null when the chain can't say. */
+export async function packageStatus(path: string): Promise<string | null> {
+  const body = { jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qpkgmeta_json", data: btoa(path) } }
+  const res = await fetch(CONFIG.rpc, {
+    method: "POST",
+    signal: AbortSignal.timeout(8000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  const r = (await res.json())?.result?.response?.ResponseBase
+  if (!r || r.Error || !r.Data) return null
+  const meta = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(r.Data), (c) => c.charCodeAt(0))))
+  return typeof meta?.status === "string" ? meta.status : null
+}

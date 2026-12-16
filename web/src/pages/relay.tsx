@@ -2,8 +2,9 @@ import { useEffect, useState } from "react"
 import { CopyButton } from "@/components/copy-button"
 import { Ext, Lines, Pager, Tabs, usePages } from "@/components/kit"
 import { useChain } from "@/hooks/use-chain"
+import { useBitcoin } from "@/hooks/use-realms"
 import { bitcoinTip, blocksUpTo, isMinDifficulty } from "@/lib/btc"
-import { CONFIG, explorerFor } from "@/lib/config"
+import { BITCOIN_REALMS, CONFIG, explorerFor } from "@/lib/config"
 import { clock, num } from "@/lib/format"
 import { qevalJSON, qevalUints } from "@/lib/gno"
 import { relayFresh } from "@/lib/relay"
@@ -11,14 +12,18 @@ import type { BtcBlock, RelayStatus } from "@/lib/types"
 
 export function RelayPage() {
   const [network, setNetwork] = useState<"testnet4" | "mainnet">("testnet4")
+  const { state } = useBitcoin()
+  // On Gno.land mainnet the relay for real bitcoin takes payments; on the testnet one only shows that it works.
+  const paying = state === "open" && BITCOIN_REALMS ? BITCOIN_REALMS.relay : null
+  const real = paying ?? CONFIG.mainnetRelay
   return (
     <main>
-      {CONFIG.mainnetRelay && (
+      {real && (
         <div className="tabs-line">
-          <Tabs label="Which Bitcoin" value={network} onChange={setNetwork} options={[{ value: "testnet4", label: "Testnet4, used for payments" }, { value: "mainnet", label: "Real Bitcoin" }]} />
+          <Tabs label="Which Bitcoin" value={network} onChange={setNetwork} options={[{ value: "testnet4", label: paying ? "Test bitcoin" : "Testnet4, used for payments" }, { value: "mainnet", label: paying ? "Real bitcoin" : "Real Bitcoin" }]} />
         </div>
       )}
-      {network === "mainnet" && CONFIG.mainnetRelay ? <MainnetRelay pkg={CONFIG.mainnetRelay} /> : <PaymentRelay />}
+      {network === "mainnet" && real ? <MainnetRelay pkg={real} paying={!!paying} /> : <PaymentRelay />}
     </main>
   )
 }
@@ -64,7 +69,7 @@ function PaymentRelay() {
 }
 
 /** A second relay that follows real Bitcoin. Nothing is paid with it yet. */
-function MainnetRelay({ pkg }: { pkg: string }) {
+function MainnetRelay({ pkg, paying }: { pkg: string; paying: boolean }) {
   const [view, setView] = useState<{ status: RelayStatus; blocks: BtcBlock[] | null; tip: number | null } | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -100,10 +105,11 @@ function MainnetRelay({ pkg }: { pkg: string }) {
       <Verdict
         ok={ok}
         badge={behind === null ? "Can’t compare with Bitcoin" : ok ? "In step with Bitcoin" : `${num(behind)} blocks behind`}
-        title="Real Bitcoin, checked the same way"
+        title={paying ? (ok ? "Real bitcoin can be checked right now" : "Real bitcoin can’t be checked right now") : "Real Bitcoin, checked the same way"}
         figures={[["Newest block here", num(status.tip)], ["Bitcoin is at", tip === null ? "Unknown" : num(tip)]]}
       >
-        Nothing is paid with this one yet. It shows that the same checks work on Bitcoin’s main network. Payments here use testnet4.
+        {paying ? "Gnomes and wall posts paid for in real bitcoin are proven against these blocks. When they fall more than 3 hours behind, new ones are paused."
+          : "Nothing is paid with this one yet. It shows that the same checks work on Bitcoin’s main network. Payments here use testnet4."}
       </Verdict>
       <div className="two">
         <Blocks network={status.network} blocks={blocks ?? []} loaded={blocks !== null} />

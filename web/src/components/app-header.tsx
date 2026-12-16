@@ -5,6 +5,7 @@ import { useDismiss } from "@/components/kit"
 import { Mark } from "@/components/mark"
 import { useActivity } from "@/hooks/use-activity"
 import { useChain } from "@/hooks/use-chain"
+import { useBitcoin } from "@/hooks/use-realms"
 import type { Route } from "@/hooks/use-route"
 import { useWallet } from "@/hooks/use-wallet"
 import { CONFIG, switchNetwork, type NetworkId } from "@/lib/config"
@@ -103,12 +104,13 @@ const CHOICES: { id: NetworkId; label: string; note: string }[] = [
 
 function NetworkMenu({ close }: { close: () => void }) {
   const { relay } = useChain()
+  const { state: bitcoin } = useBitcoin()
   return (
     <div className="menu" role="group" aria-label="Gno.land network">
       <p className="quiet small">Gno.land network</p>
       {CHOICES.map((n) => (
         <button key={n.id} type="button" aria-pressed={n.id === CONFIG.network} onClick={() => (n.id === CONFIG.network ? close() : switchNetwork(n.id))}>
-          <span className="radio" /><span><b>{n.label}</b><span className="quiet small">{n.note}</span></span>
+          <span className="radio" /><span><b>{n.label}</b><span className="quiet small">{n.id === "mainnet" && bitcoin === "open" ? "GNOT has value. Pay in test bitcoin, or real for gnomes and the wall." : n.note}</span></span>
         </button>
       ))}
       <a href="#/relay" onClick={close}>
