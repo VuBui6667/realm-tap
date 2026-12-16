@@ -17,7 +17,13 @@
 #   NAMES=                btcnames example realm path under gno.land/r/<addr>/ (needs PAY; not deployed when empty)
 #   GNOMES=               btcgnomes (Sats Gnomes NFT) example realm path under gno.land/r/<addr>/ (needs PAY)
 #   NETWORK=mainnet       or testnet4: uses gno/r/btcrelay/networks/<NETWORK>.gno.txt
-#                         (testnet4-gnoland: testnet4 with a small window, for Gno.land mainnet)
+#                         (testnet4-gnoland: testnet4 with a small window, for Gno.land mainnet;
+#                         mainnet-gnoland: real bitcoin with a window that fits Gno.land mainnet's deposit)
+#   WALL_PAY_TO= GNOMES_PAY_TO=   Bitcoin addresses the wall and Sats Gnomes take payments at
+#                         (default: the test address in their source). Required for real bitcoin,
+#                         where each must be a bc1 address of its own: the two realms count amounts
+#                         separately, so one payment to a shared address could settle both.
+#   DRY_RUN=1             build the packages, print where, and stop before any transaction
 #   GNOKEY, REMOTE, CHAINID
 #   GAS_WANTED=300000000 GAS_FEE=300000ugnot   per package (the fee is charged in full)
 #   GNOWEB=https://onyx.testnets.gno.land   gnoweb host for the links printed at the end
@@ -61,6 +67,20 @@ N_PATH=""
 [ -n "${NAMES:-}" ] && N_PATH="gno.land/r/$ADDR/$NAMES"
 G_PATH=""
 [ -n "${GNOMES:-}" ] && G_PATH="gno.land/r/$ADDR/$GNOMES"
+case "$NETWORK" in
+  mainnet*)
+    # Real bitcoin: never let a realm go up with a test address, or with none that can be paid.
+    [ -z "$N_PATH" ] || { echo "btcnames has no address for real bitcoin; leave NAMES empty" >&2; exit 1; }
+    [ -z "$W_PATH" ] || [[ "${WALL_PAY_TO:-}" == bc1* ]] || { echo "WALL on real bitcoin needs WALL_PAY_TO=bc1..." >&2; exit 1; }
+    [ -z "$G_PATH" ] || [[ "${GNOMES_PAY_TO:-}" == bc1* ]] || { echo "GNOMES on real bitcoin needs GNOMES_PAY_TO=bc1..." >&2; exit 1; }
+    if [ -n "$W_PATH" ] && [ -n "$G_PATH" ] && [ "$WALL_PAY_TO" = "$GNOMES_PAY_TO" ]; then
+      echo "WALL_PAY_TO and GNOMES_PAY_TO must be two different addresses" >&2; exit 1
+    fi ;;
+  *)
+    for a in "${WALL_PAY_TO:-}" "${GNOMES_PAY_TO:-}"; do
+      [[ "$a" != bc1* ]] || { echo "$a is a real bitcoin address, but NETWORK is $NETWORK" >&2; exit 1; }
+    done ;;
+esac
 echo "Deploying as $ADDR for bitcoin $NETWORK"
 echo "  $P_PATH"
 echo "  $R_PATH"
@@ -86,6 +106,8 @@ fi
 [ -n "$PAY_PATH" ] && copy_pkg "$ROOT/gno/r/btcpay" "$BUILD/btcpay"
 [ -n "$N_PATH" ] && copy_pkg "$ROOT/gno/r/btcnames" "$BUILD/btcnames"
 [ -n "$G_PATH" ] && copy_pkg "$ROOT/gno/r/btcgnomes" "$BUILD/btcgnomes"
+[ -n "$W_PATH" ] && [ -n "${WALL_PAY_TO:-}" ] && "$ROOT/scripts/set_pay_to.sh" "$BUILD/btcwall/wall.gno" "$WALL_PAY_TO"
+[ -n "$G_PATH" ] && [ -n "${GNOMES_PAY_TO:-}" ] && "$ROOT/scripts/set_pay_to.sh" "$BUILD/btcgnomes/gnomes.gno" "$GNOMES_PAY_TO"
 for f in "$BUILD"/*/*; do
   sed -i.bak -e "s#gno.land/p/realmtap/btcspv#$P_PATH#g" \
     -e "s#gno.land/r/realmtap/btcrelay#$R_PATH#g" \
@@ -102,6 +124,11 @@ if [ -n "$H_PATH" ]; then
   grep -q "chainLabel      = \"$CHAIN_LABEL\"" "$BUILD/realmtap/home.gno" || { echo "could not set CHAIN_LABEL" >&2; exit 1; }
 fi
 for f in "$BUILD"/*/*.bak; do [ -e "$f" ] && rm "$f"; done
+
+if [ "${DRY_RUN:-}" = "1" ]; then
+  echo "Dry run: packages are in $BUILD"
+  exit 0
+fi
 
 pw_args=()
 if [ "${GNOKEY_EMPTY_PASSWORD:-}" = "1" ]; then

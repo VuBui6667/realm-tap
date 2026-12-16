@@ -12,7 +12,7 @@ import (
 )
 
 func TestNamePaidInBitcoin(cur realm, t *testing.T) {
-	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795763900, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977760, strings.Join(fixtureHeaders[:15], "")) // up to 977775
 	pay := fixtureP2WPKH
 	payTo, price = pay.address, pay.sats // the test relay follows mainnet: use the real payment's terms
@@ -32,7 +32,7 @@ func TestNamePaidInBitcoin(cur realm, t *testing.T) {
 	uassert.AbortsContains(t, cur, "3 to 20 characters", func() { Register(cross(cur), "ab") })
 
 	// The payment confirms; anyone submits it to btcpay; the name is alice's with no further call here.
-	testing.SetContext(testing.Context{Time: time.Unix(1795780000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795769000, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780
 	btcpay.Pay(cross(cur), id, pay.raw, pay.height, pay.proof, pay.pos)
 	owner, ok := Owner("satoshi")

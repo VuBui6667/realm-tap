@@ -20,7 +20,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"gno.land/p/nt/avl/v0"
 	btcspv "gno.land/p/realmtap/btcspv"
@@ -43,8 +42,6 @@ const (
 	MaxPriceSats     = 2_100_000_000_000_000     // all bitcoin that will ever exist
 	MinDepositUgnot  = 1_000_000                 // 1 GNOT
 	DepositBps       = 100                       // deposit is 1% of the order, at least MinDepositUgnot
-	MaxRelayLag      = 3 * 60 * 60               // refuse reservations while the relay's tip is older than this (seconds)
-	BlockSpacing     = 600                       // seconds per Bitcoin block, to turn relay lag into blocks
 )
 
 var (
@@ -190,13 +187,9 @@ func Reserve(cur realm, id uint64) uint64 {
 	}
 	// A lagging relay would put the deadline in the real chain's past: refuse
 	// when it is far behind, and otherwise extend the window by the lag.
-	lag := time.Now().Unix() - int64(btcrelay.TipTime())
-	if lag > MaxRelayLag {
+	window, ok := windowFor(PayWindow)
+	if !ok {
 		panic(ErrRelayStale)
-	}
-	var lagBlocks uint64
-	if lag > 0 {
-		lagBlocks = uint64(lag / BlockSpacing)
 	}
 	tip, tipHash := btcrelay.Tip()
 	o.Reservations++
@@ -205,7 +198,7 @@ func Reserve(cur realm, id uint64) uint64 {
 		Deposit:   deposit,
 		Sats:      o.PriceSats + o.Reservations, // unique per reservation, so an old payment never fits a new one
 		After:     tip,
-		Window:    PayWindow + lagBlocks,
+		Window:    window,
 		afterHash: tipHash,
 	}
 	reserved += o.Amount

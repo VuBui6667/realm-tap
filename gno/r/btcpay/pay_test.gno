@@ -11,7 +11,7 @@ import (
 )
 
 func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
-	testing.SetContext(testing.Context{Time: time.Unix(1795770000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795759400, 0)}) // just after block 977767
 	pay, other := fixtureP2WPKH, fixtureP2TR
 
 	// An invoice opened 13 blocks before its payment's block: the payment comes too late.
@@ -19,6 +19,7 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/late"))
 	late := Open(cross(cur), other.address, other.sats, "late", 1)
 	uassert.Equal(t, uint64(PayWindow), BlocksLeft(late))
+	testing.SetContext(testing.Context{Time: time.Unix(1795763900, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977767, strings.Join(fixtureHeaders[7:15], "")) // up to 977775
 	uassert.Equal(t, uint64(PayWindow-8), BlocksLeft(late))
 
@@ -45,12 +46,13 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	uassert.Equal(t, "", paid)
 
 	uassert.AbortsContains(t, cur, "at least 1,000", func() { Open(cross(cur), pay.address, 999, "", 1) })
+	uassert.AbortsContains(t, cur, "at most 10,000 in real bitcoin", func() { Open(cross(cur), pay.address, MaxInvoiceSats+1, "", 1) })
 	uassert.AbortsContains(t, cur, "between 1 and 6", func() { Open(cross(cur), pay.address, 5_000, "", 7) })
 	uassert.AbortsContains(t, cur, "at most 140", func() { Open(cross(cur), pay.address, 5_000, strings.Repeat("m", 141), 1) })
 
 	// Before the payment's block reaches the relay, it can't be verified.
 	uassert.False(t, IsPaid(id))
-	testing.SetContext(testing.Context{Time: time.Unix(1795780000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795769000, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977775, strings.Join(fixtureHeaders[15:20], "")) // up to 977780: 1 confirmation
 
 	uassert.AbortsContains(t, cur, "exact amount", func() { Pay(cross(cur), id, other.raw, other.height, other.proof, other.pos) })
@@ -92,7 +94,7 @@ func TestInvoicePaidByRealBitcoinTx(cur realm, t *testing.T) {
 	}
 
 	// Unpaid invoices expire after their window and grace, and free their amount.
-	testing.SetContext(testing.Context{Time: time.Unix(1796000000, 0)})
+	testing.SetContext(testing.Context{Time: time.Unix(1795808700, 0)})
 	btcrelay.SubmitHeaders(cross(cur), 977780, strings.Join(fixtureHeaders[20:80], "")) // up to 977840
 	uassert.Equal(t, "expired", Status(id2))
 	id4 := Open(cross(cur), pay.address, pay.sats+1, "", 1)
@@ -123,7 +125,7 @@ func TestStrangerCannotExhaustAMerchantsAmounts(cur realm, t *testing.T) {
 // window counts heights instead of work, so forcing such a reorg never lengthens it.
 func TestLostWindowStartCountsHeights(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop3"))
-	id := Open(cross(cur), fixtureP2TR.address, 50_000, "", 1)
+	id := Open(cross(cur), fixtureP2TR.address, 7_000, "", 1)
 	inv := mustGet(id)
 	tip, _ := btcrelay.Tip()
 	uassert.Equal(t, uint64(PayWindow), BlocksLeft(id))
@@ -132,4 +134,24 @@ func TestLostWindowStartCountsHeights(cur realm, t *testing.T) {
 	uassert.Equal(t, uint64(PayWindow-5), BlocksLeft(id))
 	inv.After = tip - (PayWindow + ClaimGrace + 1)
 	uassert.Equal(t, "expired", Status(id))
+}
+
+// An invoice opened while the relay is behind gets the blocks it is behind on top of its window, and
+// none opens while the relay is far behind: a payment made at once could be mined too late.
+func TestRelayLagLengthensTheWindow(cur realm, t *testing.T) {
+	tipTime := int64(btcrelay.TipTime())
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop4"))
+	for _, c := range []struct {
+		lag    int64
+		window uint64
+	}{{-60, PayWindow}, {BlockSpacing - 1, PayWindow}, {BlockSpacing, PayWindow + 1}, {MaxRelayLag, PayWindow + 18}} {
+		testing.SetContext(testing.Context{Time: time.Unix(tipTime+c.lag, 0)})
+		testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop4"))
+		id := Open(cross(cur), fixtureP2TR.address, 6_000, "", 1)
+		uassert.Equal(t, c.window, Get(id).Window)
+		uassert.Equal(t, c.window, BlocksLeft(id))
+		uassert.True(t, strings.Contains(InvoiceJSON(id), `"window":`+u64(c.window)+`,`))
+	}
+	testing.SetContext(testing.Context{Time: time.Unix(tipTime+MaxRelayLag+1, 0)})
+	uassert.AbortsContains(t, cur, "relay is behind", func() { Open(cross(cur), fixtureP2TR.address, 6_000, "", 1) })
 }

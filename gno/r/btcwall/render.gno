@@ -6,7 +6,13 @@ import (
 	"gno.land/r/realmtap/btcrelay"
 )
 
-const webApp = "https://vubui6667.github.io/realm-tap/#/wall"
+// webApp is this wall in the web app: the wall that takes real bitcoin has a page of its own.
+func webApp() string {
+	if realBitcoin() {
+		return "https://vubui6667.github.io/realm-tap/#/bitcoin/wall"
+	}
+	return "https://vubui6667.github.io/realm-tap/#/wall"
+}
 
 // Render shows how to post, the posts waiting for payment, and the paid wall.
 func Render(_ string) string {
@@ -29,17 +35,25 @@ func Render(_ string) string {
 		b.WriteString("> [!WARNING] Closed\n> This deployment has no valid Bitcoin address for " + network + ".\n\n")
 	} else {
 		b.WriteString("> [!NOTE] Three steps\n")
-		b.WriteString("> 1. Post your message below with an amount of sats: at least " + commas(MinSats) +
+		most := ""
+		if realBitcoin() {
+			most = ", at most " + commas(MaxPostSats)
+		}
+		b.WriteString("> 1. Post your message below with an amount of sats: at least " + commas(MinSats) + most +
 			", and not one already waiting for payment.\n")
 		b.WriteString("> 2. Pay exactly that amount to `" + payTo + "` from any Bitcoin wallet, within " +
 			commas(PayWindow) + " blocks (about 2 hours).\n")
 		b.WriteString("> 3. Once the payment has " + commas(Confirmations) + " confirmation, the relay bot publishes it. " +
 			"Anyone else may too, by calling `Confirm` with the payment's proof.\n\n")
+		if realBitcoin() {
+			b.WriteString("> [!WARNING] Real bitcoin\n> Payments can't be undone. A wrong amount, or one mined too late, " +
+				"still reaches the wall's address but publishes nothing.\n\n")
+		}
 		b.WriteString("<gno-form exec=\"Post\">\n")
 		b.WriteString("<gno-textarea name=\"message\" rows=\"3\" placeholder=\"Your message, up to 280 characters\" />\n")
 		b.WriteString("<gno-input name=\"sats\" type=\"number\" placeholder=\"Amount in sats, for example 1337\" />\n")
 		b.WriteString("</gno-form>\n\n")
-		b.WriteString("<gno-button href=\"" + webApp + "\" label=\"Or use the web app: QR code and live payment status\" variant=\"outline\" />\n\n")
+		b.WriteString("<gno-button href=\"" + webApp() + "\" label=\"Or use the web app: QR code and live payment status\" variant=\"outline\" />\n\n")
 	}
 
 	b.WriteString("## Waiting for payment\n\n")

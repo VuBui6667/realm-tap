@@ -100,12 +100,22 @@ block followed only by min-difficulty blocks has 0.
     confirms, and doesn't offer the seller the deposit of a buyer who paid in time. The agent desk
     looks for the payment before it ends a reservation, and keeps one that was paid in time. Other
     sellers can still call `Expire`.
-  - *The fix* needs new realm versions: a relay window longer than a payment window plus its grace,
-    and an `Expire` that counts heights when the first block was pruned, instead of treating the
-    window as over. It is planned before real bitcoin is accepted (see the roadmap).
+  - *The fix* is in the source and waits for new realm versions (the ones deployed can't change): a
+    window whose first block was pruned now counts heights instead of reading as over, and the relay
+    config for real bitcoin (`mainnet-gnoland`) keeps 72 blocks, more than the longest window plus its
+    grace (66), so a payment stays provable for as long as it may still be submitted.
+    `scripts/test_real_bitcoin.sh` checks both on real headers.
   - *A difficulty retarget inside a window* measures the work before and after it in different
     units, which moves the window's end by up to the difficulty ratio. A valid payment submitted
     much later could read as late; prompt submission keeps this well inside the window.
+- **Real bitcoin is capped (not deployed yet).** btcpay and btcwall accept one confirmation, and one
+  forged block could pay every open invoice at once. Forging one costs a miner the reward of a real
+  block, about 3 BTC. When their relay follows Bitcoin mainnet they therefore refuse invoices and
+  posts above 10,000 sats. The cap is per invoice, not in total: a realm that sells something worth
+  more should ask for up to 6 confirmations and limit how many invoices it keeps open.
+- **A lagging relay and btcpay or the wall.** The versions on chain today open invoices and posts
+  whatever the relay's lag, so a window can start in Bitcoin's past. The source now does what
+  `Reserve` does: it refuses when the relay is more than 3 hours behind, and adds the lag to the window.
 - **Late payment.** A buyer who pays after the deadline loses that bitcoin to the seller
   (the seller received it on Bitcoin) and cannot claim. The web page shows the block window.
 - **Reorg depth.** Reorganizations deeper than one batch (200 blocks), or forking within 10

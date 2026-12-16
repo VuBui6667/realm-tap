@@ -4,8 +4,9 @@
 // many confirmations it wants. btcpay gives the invoice an exact amount of its own (the asked
 // amount, or a few sats more if another open invoice to the same address already uses it), so
 // one payment can only ever settle one invoice. The payer sends that amount from any wallet
-// within PayWindow blocks (of work: see window.gno); anyone then submits the transaction and its Merkle proof with Pay,
-// and btcpay checks it against Bitcoin headers verified by the relay realm.
+// within the invoice's window, about PayWindow blocks (of work: see window.gno); anyone then
+// submits the transaction and its Merkle proof with Pay, and btcpay checks it against Bitcoin
+// headers verified by the relay realm.
 //
 // Integrating realms open invoices themselves and gate their action on IsPaid:
 //
@@ -19,7 +20,7 @@
 //
 // Off-chain apps can follow invoices through two events, InvoiceOpened and InvoicePaid (see
 // Open and Pay), instead of polling Status. Expiry is not a transaction, so it has no event: an
-// open invoice is expired once PayWindow + ClaimGrace blocks of work have been mined since it
+// open invoice is expired once its Window + ClaimGrace blocks of work have been mined since it
 // opened (BlocksLeft and the JSON say where it stands).
 package btcpay
 
@@ -39,6 +40,7 @@ import (
 const (
 	MinSats          = 1_000
 	MaxSats          = 2_100_000_000_000_000 // all bitcoin: a sanity bound only
+	MaxInvoiceSats   = 10_000                // most an invoice may ask for in real bitcoin (maxInvoice)
 	PayWindow        = 12                    // blocks of work after opening in which the payment must be mined (~2 h)
 	ClaimGrace       = 36                    // blocks of work after the window during which a mined payment can still be submitted
 	MinConfirmations = 1
@@ -48,7 +50,8 @@ const (
 )
 
 var (
-	ErrAmount        = errors.New("btcpay: amount must be at least 1,000 sats")
+	ErrAmount        = errors.New("btcpay: amount must be at least 1,000 sats, and at most 10,000 in real bitcoin")
+	ErrRelayStale    = errors.New("btcpay: the Bitcoin relay is behind; try again once it has caught up")
 	ErrConfirmations = errors.New("btcpay: confirmations must be between 1 and 6")
 	ErrMemo          = errors.New("btcpay: memo must be at most 140 characters")
 	ErrBusy          = errors.New("btcpay: too many open invoices near that amount to that address")
@@ -73,6 +76,7 @@ type Invoice struct {
 	Memo          string
 	Confirmations uint64
 	After         uint64 // relay tip when opened: the payment must be in a later block
+	Window        uint64 // blocks of work after After in which the payment must be mined (PayWindow, plus the relay's lag)
 	afterHash     string // that block's hash, where the payment window starts (window.gno)
 	PaidTx        string
 	PaidHeight    uint64
@@ -91,7 +95,7 @@ var (
 // address share an amount.
 func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations uint64) uint64 {
 	noCoins()
-	if sats < MinSats || sats > MaxSats {
+	if sats < MinSats || sats > maxInvoice() {
 		panic(ErrAmount)
 	}
 	if confirmations < MinConfirmations || confirmations > MaxConfirmations {
@@ -109,6 +113,10 @@ func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations 
 	if err != nil {
 		panic(err)
 	}
+	window, ok := windowFor(PayWindow)
+	if !ok {
+		panic(ErrRelayStale)
+	}
 	tip, tipHash := btcrelay.Tip()
 	caller := cur.Previous()
 	amount := freeAmount(caller.Address(), string(script), sats)
@@ -117,14 +125,26 @@ func Open(cur realm, btcAddress string, sats uint64, memo string, confirmations 
 	invoices.Set(be(count), &Invoice{
 		ID: count, Merchant: caller.Address(), MerchantPkg: caller.PkgPath(),
 		Address: btcAddress, script: string(script), AskedSats: sats, Sats: amount, Memo: memo,
-		Confirmations: confirmations, After: tip, afterHash: tipHash,
+		Confirmations: confirmations, After: tip, Window: window, afterHash: tipHash,
 	})
 	pending.Set(slotKey(caller.Address(), string(script), amount), count)
 	chain.Emit("InvoiceOpened", "id", u64(count), "merchant", caller.Address().String(),
 		"merchant_pkg", caller.PkgPath(), "address", btcAddress, "sats", u64(amount),
-		"after", u64(tip), "pay_window", u64(PayWindow))
+		"after", u64(tip), "pay_window", u64(window))
 	return count
 }
+
+// maxInvoice is the most an invoice may ask for. A proof here is as strong as the blocks on top of
+// the payment, and one forged block could pay every open invoice at once, so real bitcoin is capped
+// far below what forging a block costs. Test coins need no cap.
+func maxInvoice() uint64 {
+	if realBitcoin() {
+		return MaxInvoiceSats
+	}
+	return MaxSats
+}
+
+func realBitcoin() bool { return btcrelay.Network() == btcspv.Mainnet().Name }
 
 // freeAmount is the first amount from sats up that none of this merchant's open invoices to this
 // script uses.
@@ -198,7 +218,7 @@ func Pay(_ realm, id uint64, rawTxHex string, height uint64, proofHex string, in
 	if paidTo(tx, []byte(inv.script)) != inv.Sats {
 		panic(ErrWrongAmount)
 	}
-	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, inv.After, inv.afterHash, PayWindow, inv.Confirmations); !ok {
+	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, inv.After, inv.afterHash, inv.Window, inv.Confirmations); !ok {
 		if late {
 			panic(ErrWindow)
 		}
@@ -230,7 +250,7 @@ func Status(id uint64) string {
 // has passed). They are blocks of work: minimum-difficulty blocks don't count (window.gno).
 func BlocksLeft(id uint64) uint64 {
 	inv := mustGet(id)
-	return blocksLeft(inv.After, inv.afterHash, PayWindow)
+	return blocksLeft(inv.After, inv.afterHash, inv.Window)
 }
 
 // Terms returns who opened the invoice, where to pay, the exact amount, and the paying
@@ -276,7 +296,7 @@ func InvoicesJSON(status string, max int) string {
 func ConfigJSON() string {
 	tip, _ := btcrelay.Tip()
 	return `{"network":"` + btcrelay.Network() + `","relay_tip":` + u64(tip) + `,"min_sats":` + u64(MinSats) +
-		`,"pay_window":` + u64(PayWindow) + `,"claim_grace":` + u64(ClaimGrace) +
+		`,"max_sats":` + u64(maxInvoice()) + `,"pay_window":` + u64(PayWindow) + `,"claim_grace":` + u64(ClaimGrace) +
 		`,"min_confirmations":` + u64(MinConfirmations) + `,"max_confirmations":` + u64(MaxConfirmations) +
 		`,"invoices":` + u64(count) + `,"paid":` + u64(paidCount) + `}`
 }
@@ -285,7 +305,7 @@ func statusOf(inv *Invoice) string {
 	switch {
 	case inv.PaidTx != "":
 		return "paid"
-	case used(inv.After, inv.afterHash) > PayWindow+ClaimGrace:
+	case used(inv.After, inv.afterHash) > inv.Window+ClaimGrace:
 		return "expired"
 	default:
 		return "open"
@@ -296,10 +316,10 @@ func statusOf(inv *Invoice) string {
 // left. Minimum-difficulty blocks push it further out as they arrive.
 func deadline(inv *Invoice, status string) (estimate, left uint64) {
 	if status != "open" {
-		return inv.After + PayWindow, 0
+		return inv.After + inv.Window, 0
 	}
 	tip, _ := btcrelay.Tip()
-	left = blocksLeft(inv.After, inv.afterHash, PayWindow)
+	left = blocksLeft(inv.After, inv.afterHash, inv.Window)
 	return tip + left, left
 }
 
@@ -308,7 +328,7 @@ func invoiceJSON(inv *Invoice, status string) string {
 	return `{"id":` + u64(inv.ID) + `,"merchant":"` + inv.Merchant.String() + `","merchant_pkg":` + jsonString(inv.MerchantPkg) +
 		`,"address":"` + inv.Address + `","asked_sats":` + u64(inv.AskedSats) + `,"sats":` + u64(inv.Sats) +
 		`,"memo":` + jsonString(inv.Memo) + `,"confirmations":` + u64(inv.Confirmations) +
-		`,"after":` + u64(inv.After) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) + `,"status":"` + status +
+		`,"after":` + u64(inv.After) + `,"window":` + u64(inv.Window) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) + `,"status":"` + status +
 		`","paid_tx":"` + inv.PaidTx + `","paid_height":` + u64(inv.PaidHeight) + `}`
 }
 

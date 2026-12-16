@@ -1,6 +1,10 @@
 package btcswap
 
-import "gno.land/r/realmtap/btcrelay"
+import (
+	"time"
+
+	"gno.land/r/realmtap/btcrelay"
+)
 
 // Payment windows are measured in Bitcoin work, not in block heights.
 //
@@ -11,22 +15,39 @@ import "gno.land/r/realmtap/btcrelay"
 // blocks on mainnet), minimum-difficulty blocks add next to nothing, and a stalled network adds
 // nothing. A window opens at the relay's best block at that moment (height and hash).
 
-const expiredLong = ^uint64(0) >> 1
+const (
+	MaxRelayLag  = 3 * 60 * 60 // seconds: no window opens while the relay's best block is older than this
+	BlockSpacing = 600         // seconds per Bitcoin block, to turn the relay's lag into blocks
+)
+
+// windowFor returns how many blocks a window opened now gets. A lagging relay opens windows at a
+// block that is already in the real chain's past, so a payment made at once could be mined after
+// the window: the window is longer by the lag, and ok is false when the relay is far behind.
+func windowFor(blocks uint64) (window uint64, ok bool) {
+	lag := time.Now().Unix() - int64(btcrelay.TipTime())
+	if lag > MaxRelayLag {
+		return 0, false
+	}
+	if lag > 0 {
+		blocks += uint64(lag / BlockSpacing)
+	}
+	return blocks, true
+}
 
 // used returns how much of the window opened at (height, hash) has gone by, in blocks of work: the
-// work mined on top of that block. A window whose block the relay no longer stores ran out long ago.
+// work mined on top of that block.
 //
-// When the relay reports no work on top of that block, either the block left the best chain in a
-// reorg (cheap on testnet4 when it was itself a minimum-difficulty block), or nothing but easy
-// blocks came since. Both are rare and the first can be forced, so the window then falls back to
-// counting heights, as windows did before: forcing it never lengthens a window.
+// When the relay reports no work on top of that block, the block left the best chain in a reorg
+// (cheap on testnet4 when it was itself a minimum-difficulty block), the relay no longer stores it,
+// or nothing but easy blocks came since. The window then counts heights, as windows did before.
+// Heights run at least as fast as work, so forcing a reorg never lengthens a window; and a window
+// whose first block was pruned is not over for that reason alone, which would expire paid ones.
+// Payments stay provable only while the relay stores their block, so a relay should keep more
+// blocks than its longest window and grace together (see btcrelay's network configs).
 func used(height uint64, hash string) uint64 {
 	tip, _ := btcrelay.Tip()
 	if tip <= height {
 		return 0
-	}
-	if lowest, _ := btcrelay.Window(); height < lowest {
-		return expiredLong
 	}
 	if d := btcrelay.Confirmations(height, hash); d > 0 {
 		return d - 1

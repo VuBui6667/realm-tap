@@ -30,6 +30,7 @@ const (
 
 	MinSats       = 1_000                 // smallest payment a post can ask for
 	MaxSats       = 2_100_000_000_000_000 // all bitcoin: a sanity bound only
+	MaxPostSats   = 10_000                // most a post may ask for in real bitcoin (maxPost)
 	PayWindow     = 12                    // blocks of work after posting in which the payment must be mined (~2 h; window.gno)
 	ClaimGrace    = 36                    // blocks of work after the window during which a mined payment can still be submitted
 	Confirmations = 1                     // a message wall needs no more; counted by work on testnet4
@@ -39,7 +40,8 @@ const (
 
 var (
 	ErrMessage     = errors.New("btcwall: message must be 1 to 280 characters")
-	ErrAmount      = errors.New("btcwall: amount must be at least 1,000 sats")
+	ErrAmount      = errors.New("btcwall: amount must be at least 1,000 sats, and at most 10,000 in real bitcoin")
+	ErrRelayStale  = errors.New("btcwall: the Bitcoin relay is behind; try again once it has caught up")
 	ErrAmountTaken = errors.New("btcwall: another post is waiting for that exact amount; pick another")
 	ErrFull        = errors.New("btcwall: too many posts are waiting for payment; try again later")
 	ErrNoPost      = errors.New("btcwall: no such post")
@@ -59,6 +61,7 @@ type Note struct {
 	Message  string
 	Sats     uint64
 	After    uint64 // relay tip when posted: the payment must be in a later block
+	Window    uint64 // blocks of work after After in which the payment must be mined (PayWindow, plus the relay's lag)
 	afterHash string // that block's hash, where the payment window starts (window.gno)
 	PaidTx   string
 	Height   uint64 // block of the payment
@@ -95,7 +98,7 @@ func setPayTo(addr string) error {
 }
 
 // Post asks to publish message for sats. It returns the post's id; pay exactly
-// sats to PayTo in one transaction mined within PayWindow blocks of work.
+// sats to PayTo in one transaction mined within the post's window, about PayWindow blocks of work.
 func Post(cur realm, message string, sats uint64) uint64 {
 	if len(unsafe.OriginSend()) > 0 {
 		panic(ErrNoCoins)
@@ -107,8 +110,12 @@ func Post(cur realm, message string, sats uint64) uint64 {
 	if n := utf8.RuneCountInString(message); n == 0 || n > MaxMessage {
 		panic(ErrMessage)
 	}
-	if sats < MinSats || sats > MaxSats {
+	if sats < MinSats || sats > maxPost() {
 		panic(ErrAmount)
+	}
+	window, ok := windowFor(PayWindow)
+	if !ok {
+		panic(ErrRelayStale)
 	}
 	tip, tipHash := btcrelay.Tip()
 	if v := pending.Get(amountKey(sats)); v != nil {
@@ -124,7 +131,7 @@ func Post(cur realm, message string, sats uint64) uint64 {
 	count++
 	posts.Set(idKey(count), &Note{
 		ID: count, Author: cur.Previous().Address(), Message: message, Sats: sats,
-		After: tip, afterHash: tipHash,
+		After: tip, Window: window, afterHash: tipHash,
 	})
 	pending.Set(amountKey(sats), count)
 	return count
@@ -157,7 +164,7 @@ func Confirm(_ realm, id uint64, rawTxHex string, height uint64, proofHex string
 	if tx.PaidTo([]byte(payScript)) != p.Sats {
 		panic(ErrAmountPaid)
 	}
-	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, p.After, p.afterHash, PayWindow, Confirmations); !ok {
+	if ok, late := checkPaid(tx.TxID.Hex(), height, proofHex, index, p.After, p.afterHash, p.Window, Confirmations); !ok {
 		if late {
 			panic(ErrWindow)
 		}
@@ -171,6 +178,17 @@ func Confirm(_ realm, id uint64, rawTxHex string, height uint64, proofHex string
 		pending.Remove(amountKey(p.Sats))
 	}
 }
+
+// maxPost is the most a post may ask for: real bitcoin is capped, because one forged block could pay
+// every waiting post at once. Test coins need no cap.
+func maxPost() uint64 {
+	if realBitcoin() {
+		return MaxPostSats
+	}
+	return MaxSats
+}
+
+func realBitcoin() bool { return btcrelay.Network() == btcspv.Mainnet().Name }
 
 // Address is where payments go.
 func Address() string { return payTo }
@@ -216,7 +234,7 @@ func ConfigJSON() string {
 		open = "true"
 	}
 	return `{"network":"` + btcrelay.Network() + `","address":"` + payTo + `","open":` + open + `,"relay_tip":` + u64(tip) +
-		`,"min_sats":` + u64(MinSats) + `,"max_sats":` + u64(MaxSats) + `,"pay_window":` + u64(PayWindow) +
+		`,"min_sats":` + u64(MinSats) + `,"max_sats":` + u64(maxPost()) + `,"pay_window":` + u64(PayWindow) +
 		`,"claim_grace":` + u64(ClaimGrace) + `,"confirmations":` + u64(Confirmations) +
 		`,"max_message":` + u64(MaxMessage) + `,"posts":` + u64(count) + `,"paid":` + u64(paidCount) + `}`
 }
@@ -225,7 +243,7 @@ func statusOf(p *Note) string {
 	switch {
 	case p.PaidTx != "":
 		return "paid"
-	case used(p.After, p.afterHash) > PayWindow+ClaimGrace:
+	case used(p.After, p.afterHash) > p.Window+ClaimGrace:
 		return "expired"
 	default:
 		return "pending"
@@ -236,10 +254,10 @@ func statusOf(p *Note) string {
 // left. Minimum-difficulty blocks push it further out as they arrive.
 func deadline(p *Note, status string) (estimate, left uint64) {
 	if status != "pending" {
-		return p.After + PayWindow, 0
+		return p.After + p.Window, 0
 	}
 	tip, _ := btcrelay.Tip()
-	left = blocksLeft(p.After, p.afterHash, PayWindow)
+	left = blocksLeft(p.After, p.afterHash, p.Window)
 	return tip + left, left
 }
 
@@ -247,13 +265,13 @@ func deadline(p *Note, status string) (estimate, left uint64) {
 // has passed). They are blocks of work: minimum-difficulty blocks don't count (window.gno).
 func BlocksLeft(id uint64) uint64 {
 	p := mustPost(id)
-	return blocksLeft(p.After, p.afterHash, PayWindow)
+	return blocksLeft(p.After, p.afterHash, p.Window)
 }
 
 func postJSON(p *Note, status string) string {
 	est, left := deadline(p, status)
 	return `{"id":` + u64(p.ID) + `,"author":"` + p.Author.String() + `","message":` + jsonString(p.Message) +
-		`,"sats":` + u64(p.Sats) + `,"after":` + u64(p.After) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) +
+		`,"sats":` + u64(p.Sats) + `,"after":` + u64(p.After) + `,"window":` + u64(p.Window) + `,"deadline":` + u64(est) + `,"blocks_left":` + u64(left) +
 		`,"status":"` + status + `","paid_tx":"` + p.PaidTx + `","height":` + u64(p.Height) + `}`
 }
 

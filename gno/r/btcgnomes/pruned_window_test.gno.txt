@@ -1,0 +1,40 @@
+package btcgnomes
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"gno.land/p/nt/uassert/v0"
+	"gno.land/r/realmtap/btcpay"
+	"gno.land/r/realmtap/btcrelay"
+)
+
+// Run with scripts/test_real_bitcoin.sh, on a relay changed to keep as few blocks as the first
+// Gno.land mainnet relay did (24). Its invoices, posts and reservations read as expired as soon as
+// the block their window opened at was pruned, even when they were paid.
+func TestPrunedWindowIsNotExpired(cur realm, t *testing.T) {
+	relay := func(height uint64) {
+		tip, _ := btcrelay.Tip()
+		testing.SetContext(testing.Context{Time: time.Unix(realTimes[height-realCheckpoint-1]+30, 0)})
+		btcrelay.SubmitHeaders(cross(cur), tip, strings.Join(realHeaders[tip-realCheckpoint:height-realCheckpoint], ""))
+	}
+	const opened = realCheckpoint + 24
+	relay(opened)
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/shop"))
+	id := btcpay.Open(cross(cur), realPayTo, 5_000, "", 1)
+	full := uint64(btcpay.PayWindow + btcpay.ClaimGrace)
+	pruned := false
+	for used := uint64(1); used <= full; used++ {
+		relay(opened + used)
+		lowest, _ := btcrelay.Window()
+		pruned = pruned || lowest > opened
+		uassert.Equal(t, "open", btcpay.Status(id))
+		if used >= btcpay.PayWindow {
+			uassert.Equal(t, uint64(0), btcpay.BlocksLeft(id))
+		}
+	}
+	uassert.True(t, pruned) // its first block went long before that
+	relay(opened + full + 1)
+	uassert.Equal(t, "expired", btcpay.Status(id))
+}

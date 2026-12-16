@@ -10,6 +10,7 @@ import (
 	"chain/runtime/unsafe"
 	"errors"
 	"strconv"
+	"strings"
 
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/grc721/v0"
@@ -58,8 +59,12 @@ var (
 	price = uint64(Price)
 )
 
+// realBitcoin says whether this deployment sells for real bitcoin or for test coins.
+func realBitcoin(addr string) bool { return strings.HasPrefix(addr, "bc1") }
+
 // carried are the gnomes minted by this collection's first version (testnet4/btcgnomes, which
 // drew simpler art), minted here again to the same owners for the same Bitcoin payments.
+// They were paid for in test coins, so a collection sold for real bitcoin starts without them.
 var carried = []Order{
 	{Invoice: 3, Buyer: address("g1um5fs8rsj2lgrgjj66eg7fzhwm3pgszgqx60vv"), Gnome: "1", PaidTx: "4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c"},
 }
@@ -67,6 +72,12 @@ var carried = []Order{
 func init(cur realm) {
 	token, ledger = grc721.NewToken("Sats Gnomes", "SATGNOME", 0, cur)
 	teller = ledger.CallerTeller()
+	if !realBitcoin(PayTo) {
+		mintCarried()
+	}
+}
+
+func mintCarried() {
 	for i := range carried {
 		o := carried[i]
 		check(ledger.Mint(o.Buyer, grc721.TokenID(o.Gnome)))
