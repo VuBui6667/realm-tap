@@ -295,3 +295,18 @@ gnome. An invoice of 10,001 sats was refused. Cost:
 | Five packages (27.6 of it deposit; 3.9 less where btcspv/v2 is already on chain) | 29.1 |
 | 607 headers from the checkpoint, 79 blocks kept (mostly deposit) | 28.3 |
 | In all, less what the bot got back when it pruned | 56.7 |
+
+## A relay for Bitcoin Cash (2026-12-16)
+
+`r/bchrelay` is btcrelay with another difficulty rule (ASERT, `p/bchspv`), the same calls and no
+difficulty periods to keep. It is a realm of its own, so the Bitcoin relay's code did not change.
+
+- **Source of headers.** No Esplora serves Bitcoin Cash. `relay_bot.py --network bitcoin-cash` asks
+  four public Electrum servers for their tip each pass and reads from the one furthest ahead. One call
+  returns a whole batch.
+- **Window.** A stored header locks about 0.32 GNOT, so a first build that kept 144 blocks cost
+  46.7 GNOT to fill. The deployed one keeps 36.
+- **Rehearsed** on a local chain, then deployed on Onyx: the two packages cost about 5 GNOT and the
+  53 headers from checkpoint 981,890 cost 11. A package approver enabled both within a minute.
+- **Checked on Onyx.** A real payment in block 981,933 (`955f04c4…1441`) is proven at 11 confirmations
+  and refused at 12, or from another place in the block. The deployed code matches the repo.

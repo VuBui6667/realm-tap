@@ -16,7 +16,7 @@ itself, is meant for more:
 | Chain | Status | What it takes |
 |---|---|---|
 | Bitcoin | **Live**, paid in testnet4 coins | Real bitcoin is the next step |
-| Bitcoin Cash | **Next** | Its difficulty rule is written in Gno and gives the right answer on 280 real blocks; a real payment is proven with the same code as bitcoin ([`gno/p/bchspv`](gno/p/bchspv)). The relay is still to be built |
+| Bitcoin Cash | **Relay on the Onyx testnet** | It follows the real Bitcoin Cash chain and can prove a payment on it ([`bchrelay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay), [code](gno/r/bchrelay)). Paying with it comes next |
 | Cosmos chains | Planned | IBC on Gno.land |
 | Ethereum, with USDC and USDT | Planned | BLS12-381 signatures in Gno |
 | Solana, BNB Chain | Exploring | An affordable way to check validator votes |
@@ -73,6 +73,7 @@ Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2
 | Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) |
 | Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
 | Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
+| Relay, **Bitcoin Cash** (the real chain; nothing is paid with it yet) | [`bchrelay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay) |
 | Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
 | **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
 | Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://realm-tap.pages.dev/#/gnomes)) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
@@ -86,17 +87,18 @@ path and the older ones stay on chain: unversioned `testnet4/btcrelay` and `test
 predate the security-review fixes and must not be used, and every other older `vN` is superseded
 by the path in this table.
 
-Both relays are kept at the Bitcoin tip by `scripts/relay_bot.py`, which runs every 2 minutes on
+The Bitcoin relays are kept at the tip by `scripts/relay_bot.py`, which runs every 2 minutes on
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next);
 the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices.
-Two more layers keep it alive through an outage:
+The Bitcoin Cash relay gets a pass every fifth round, with headers from public Electrum servers.
+Two more layers keep the Bitcoin relays alive through an outage:
 
 - **Standby relay** (`scripts/relay_standby.sh`): a second bot with its own key that relays any
   block the primary has left waiting 30 minutes (`relay_bot.py --standby 30`). It runs every 5
   minutes from launchd ([plist](scripts/launchd/land.gno.realmtap.standby.plist)) or cron on
   another machine.
 - **Watchdog** ([`watchdog/`](watchdog)): a Cloudflare Worker that compares each relay's tip with
-  mempool.space every 10 minutes. If a block has waited 45 minutes, or the relay key is low on
+  the chain's (the Bitcoin Cash one too) every 10 minutes. If a block has waited 45 minutes, or the relay key is low on
   GNOT, it dispatches the relay workflow and opens a GitHub issue, which it closes once the relay
   catches up. It serves the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/) and the badge at the top of this page.
 
@@ -223,7 +225,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 | Fixed testnet4 stack on Onyx | `testnet4/btcrelay/v2` synced 1,038 real testnet4 headers (163297–164334) and is kept at the tip by the bot |
 | Relay on Onyx | 600+ mainnet and 990+ testnet4 real headers accepted; `VerifyTx` true for real txs, false for wrong index / too few confirmations |
 
-`gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 74 tests (about 20 s);
+`gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/bchrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes` — 87 tests (about 20 s);
 `scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `scripts/test_real_bitcoin.sh` — the deployment for real bitcoin: a real
@@ -246,8 +248,9 @@ profile and the three storage layouts that got here are in
 
 ```
 gno/p/btcspv/            light-client package (+ tests on real data)
-gno/p/bchspv/            Bitcoin Cash difficulty rule, groundwork for its relay (+ tests on real data)
+gno/p/bchspv/            Bitcoin Cash difficulty rule (+ tests on real data)
 gno/r/btcrelay/          header relay; network.gno = mainnet config, networks/testnet4.gno.txt
+gno/r/bchrelay/          header relay for Bitcoin Cash
 gno/r/btcswap/           GNOT <-> BTC order book
 gno/r/btcinvoice/        integration example
 gno/r/btcwall/           Bitcoin wall: a second realm that takes bitcoin
@@ -272,7 +275,7 @@ docs/                    engineering log, demo script
 ```bash
 git clone --depth 1 --branch chain/mainnet https://github.com/gnolang/gno.git ../gno
 (cd ../gno/gnovm && go install ./cmd/gno)
-cd gno && GNOROOT=../../gno gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
+cd gno && GNOROOT=../../gno gno test ./p/btcspv ./p/bchspv ./r/btcrelay ./r/bchrelay ./r/btcswap ./r/btcinvoice ./r/btcwall ./r/realmtap ./r/btcpay ./r/btcnames ./r/btcgnomes
 ```
 
 Mutation testing: `GNOROOT=../gno scripts/mutants.sh` applies each mutant to a temporary copy,
@@ -297,7 +300,8 @@ python3 scripts/relay_bot.py --network testnet4 --key mykey \
 ```
 
 Budget ~75 GNOT for the testnet4 stack (packages ~12 GNOT, header storage ~55 GNOT refundable,
-initial sync gas ~3 GNOT). Onyx paths must end in the package name or `vN`, hence
+initial sync gas ~3 GNOT). `BCH_RELAY=bchrelay` adds the Bitcoin Cash relay (~17 GNOT, mostly
+header storage); feed it with `relay_bot.py --network bitcoin-cash`. Onyx paths must end in the package name or `vN`, hence
 `testnet4/btcrelay`. Packages and realms are immutable: new versions need new paths. A new package
 shows "Not Yet Enabled" on gnoweb until Onyx's package approver enables it, which took about a minute.
 
@@ -400,8 +404,8 @@ btcnames, the SDK, the MCP server and the web app.
 
 **Next taps: more chains.** Bitcoin is the first tap, not the last.
 - Bitcoin Cash: the same 80-byte headers and SHA-256 proof-of-work, so `btcspv` carries over. Its own
-  difficulty rule (ASERT) is in [`gno/p/bchspv`](gno/p/bchspv), tested on real blocks. Next: a relay
-  that uses it, then btcpay.
+  difficulty rule (ASERT) is in [`gno/p/bchspv`](gno/p/bchspv), and the relay that uses it,
+  [`gno/r/bchrelay`](gno/r/bchrelay), runs on Onyx. Next: btcpay on top of it.
 - Cosmos chains through IBC, as Gno.land adds it.
 - Ethereum, once Gno can check BLS12-381 signatures for a sync-committee light client. ERC-20 coins
   such as USDC and USDT come with it.
