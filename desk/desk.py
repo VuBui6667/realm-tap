@@ -11,8 +11,8 @@ and have buyers pay only addresses from desk/payouts.<market>.txt, a list the ow
 can compare with the orders on chain. (One list per market: an address used on two would let one
 bitcoin payment settle an order on each.) The spend limit is what bounds a desk that breaks them.
 
-Gno.land mainnet has two markets: one paid in testnet bitcoin, and one paid in bitcoin (--btc). A
-session names one swap realm, so the owner's session decides which of them the desk serves.
+Gno.land mainnet has two markets: one paid in testnet bitcoin, and one paid in bitcoin (--btc). Each
+gets a desk key of its own (--key) with its own session, so neither can use up the other's limit.
 
 Each round:
   1. reads the session: live, and how much of its limit is left;
