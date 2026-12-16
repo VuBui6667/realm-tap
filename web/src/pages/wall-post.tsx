@@ -62,8 +62,8 @@ export function WallPostPage({ id }: { id: number }) {
   const txid = post.paid_tx || payment?.txid
   const [title, text] = {
     seen: ["Your payment was found. Don’t send it again", "It isn’t in a Bitcoin block yet. Your message goes up after that."],
-    confirming: ["Your payment was found. Don’t send it again", real ? "It’s in a Bitcoin block. That block reaches Gno.land within about 10 minutes." : "It’s in a block and needs a little more work on top. On testnet4 that can be slow."],
-    ready: ["Your payment is confirmed", "Our bot puts your message up within about 10 minutes."],
+    confirming: ["Your payment was found. Don’t send it again", real ? "It’s in a Bitcoin block. That block reaches Gno.land within about half an hour." : "It’s in a block and needs a little more work on top. On testnet4 that can be slow."],
+    ready: ["Your payment is confirmed", `Our bot puts your message up within about ${real ? "half an hour" : "10 minutes"}.`],
     late: ["Time ran out. Don’t pay for this post now", "No payment got into a block in time, so it wasn’t posted. Write it again for a new amount."],
     done: [`Post ${post.id} is on the wall`, "Gno.land checked the bitcoin payment by itself, and it stays up."],
   }[stage]
