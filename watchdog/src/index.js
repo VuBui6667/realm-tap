@@ -36,6 +36,9 @@ function connections(max = 6) {
       const timeout = AbortSignal.timeout(ms);
       const res = await fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
       return { ok: res.ok, status: res.status, text: await res.text() };
+    } catch (e) {
+      if (e.name !== "TimeoutError") throw e;
+      throw new Error(`${new URL(url).host} did not answer in ${ms / 1000} seconds`);
     } finally {
       const next = waiting.shift();
       if (next) next();
@@ -65,22 +68,24 @@ async function abci(get, chain, path, data) {
 }
 
 async function explorer(get, base, path, signal) {
-  const res = await get(base + path, 8000, { headers: { "user-agent": "realm-tap-watchdog" }, signal });
+  const res = await get(base + path, 4000, { headers: { "user-agent": "realm-tap-watchdog" }, signal });
   if (!res.ok) throw new Error(`${base}${path}: HTTP ${res.status}`);
   return res.text;
 }
 
-// From a Worker, mempool.space sometimes answers 522 or stalls; Blockstream serves the same API.
-// Both are asked at once and the first answer wins, so one flaky server never raises a false alarm.
+// From a Worker, mempool.space stalls about half the time; Blockstream serves the same API.
+// Both are asked at once and the first answer wins. When both stall, they get a second try.
 async function esplora(get, bases, path) {
-  const done = new AbortController();
-  try {
-    return await Promise.any(bases.map((base) => explorer(get, base, path, done.signal)));
-  } catch (e) {
-    throw e.errors?.[0] ?? e;
-  } finally {
-    done.abort(); // frees the slower one's connection
-  }
+  return twice(async () => {
+    const done = new AbortController();
+    try {
+      return await Promise.any(bases.map((base) => explorer(get, base, path, done.signal)));
+    } catch (e) {
+      throw e.errors ? new Error(e.errors.map((x) => x.message).join("; ")) : e;
+    } finally {
+      done.abort(); // frees the slower one's connection
+    }
+  });
 }
 
 // Gno.land mainnet parks a new package until a GPAS approver enables it ("inert").
