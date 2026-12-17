@@ -109,7 +109,8 @@ by the path in this table.
   165,312 and keeps only 24 blocks (`networks/testnet4-gnoland.gno.txt`), because each stored header
   locks about 0.3 GNOT of storage deposit. So a reservation there can end after 4 to 6 hours, sometimes
   sooner, even if it was paid, when the confirmations are slow ([details](SECURITY.md#known-limits)). The
-  relay for BTC keeps 72 blocks, longer than a reservation lasts.
+  relay for BTC keeps 72 blocks, longer than a reservation lasts. We will deploy a new testnet bitcoin
+  relay and market with the same fix in Q1 2027 ([roadmap](#roadmap)).
 - **New versions wait for approval.** Mainnet uses the "inert" code policy: Gno.land's package approvers
   (GPAS) enable each package, as they did for all of these by 2026-12-16.
   `gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443` shows the status.
@@ -411,6 +412,9 @@ where the market, gnomes and the wall take BTC: the light client, relays for Bit
 btcnames, the SDK, the MCP server and the web app.
 
 **Q1 2027: BTC for more realms.**
+- A new testnet bitcoin relay and market on Gno.land mainnet, where a paid reservation no longer ends
+  early. The fix is written and tested, and the market for BTC already runs with it. Our agent desk
+  moves there.
 - `btcpay` for BTC is live and open to any realm. The cap of 10,000 sats per invoice stays
   until the audit is done, so a mistake can only cost a little. Testnet4 stays for testing.
 - Faster release. The bot serves the BTC relay on mainnet about every 22 minutes today. It will check for paid
@@ -422,7 +426,7 @@ btcnames, the SDK, the MCP server and the web app.
     realm checks it against the hash, and the GNOT could be released in seconds.
   - One confirmation for small orders, when the seller agrees to the extra risk of a reorg.
 - The relay bot in one command (a container image and a reusable GitHub Action), so independent
-  operators can each run one.
+  operators can each run one. Today only our own bots do; we will help the first operators set theirs up.
 - The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
   SDK and the AI prompt on [`#/build`](https://realm-tap.pages.dev/#/build) are made for this.
 

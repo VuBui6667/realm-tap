@@ -102,7 +102,8 @@ block followed only by min-difficulty blocks has 0.
     confirms, and doesn't offer the seller the deposit of a buyer who paid in time. The agent desk
     looks for the payment before it ends a reservation, and keeps one that was paid in time. Other
     sellers can still call `Expire`.
-  - *The fix* is in the source and waits for new realm versions (the ones deployed can't change): a
+  - *The fix* is in the source, runs in the realms for BTC, and comes to testnet bitcoin on mainnet with new
+    realm versions in Q1 2027 (the ones deployed can't change): a
     window whose first block was pruned now counts heights instead of reading as over, and the relay
     config for BTC (`mainnet-gnoland`) keeps 72 blocks, more than the longest window plus its
     grace (66), so a payment stays provable for as long as it may still be submitted.
