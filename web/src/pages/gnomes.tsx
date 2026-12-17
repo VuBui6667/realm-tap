@@ -27,7 +27,7 @@ function useGnomes() {
     try {
       const [c, g] = await Promise.all([qevalJSON<GnomesConfig>(pkg, "ConfigJSON()"), qevalJSON<Gnome[]>(pkg, "GnomesJSON(210)")])
       setConfig(c)
-      setGnomes(g)
+      setGnomes(g.sort((a, b) => Number(b.id) - Number(a.id))) // the realm sorts ids as text, which puts 10 after 2
       setFailed(false)
     } catch {
       setFailed(true)
