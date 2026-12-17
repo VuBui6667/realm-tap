@@ -39,7 +39,8 @@ function compare(o: Order, lowest: number) {
 export function MarketPage() {
   const { realms, orders, relay, loading, updatedAt } = useMarket()
   const { real, base } = realms
-  const { refresh } = useBitcoin()
+  const trial = !real && CONFIG.network === "mainnet"
+  const { swap, refresh } = useBitcoin()
   const { account, restoring } = useWallet()
   const [tab, setTab] = useState<"sale" | "going" | "sold">("sale")
   const [sort, setSort] = useState<Sort>("rate")
@@ -72,7 +73,7 @@ export function MarketPage() {
     <main>
       <BackToTestnet page="market" />
       <div className="page-head head-side">
-        <div><h1 className="with-tag">{real ? "Buy GNOT with bitcoin" : <>Buy GNOT with testnet bitcoin{CONFIG.network === "mainnet" && <span className="tag warm">Closing soon</span>}</>}</h1><p className="quiet">{real ? "You send BTC straight to the seller. Gno.land checks the payment itself and releases the GNOT." : CONFIG.network === "mainnet" ? "The GNOT is real, and you pay in testnet bitcoin (testnet4), which is free. Gno.land checks the payment and releases the GNOT."
+        <div><h1>{real ? "Buy GNOT with bitcoin" : <>Buy GNOT with testnet bitcoin</>}</h1>{trial && (swap === "open" ? <a className="trial" href="#/bitcoin/"><b>Trial</b>Go to the official BTC market<ChevronRightIcon /></a> : <span className="trial"><b>Trial</b></span>)}<p className="quiet">{real ? "You send BTC straight to the seller. Gno.land checks the payment itself and releases the GNOT." : CONFIG.network === "mainnet" ? "This is a trial run: the GNOT is real, but you pay in testnet bitcoin (testnet4), which is free. Gno.land checks the payment and releases the GNOT."
           : <>Practice for free: you pay in testnet bitcoin (testnet4) and get test GNOT, and neither has value. <a href="#/chains">More chains are planned.</a></>}</p></div>
         {(state === "open" || state === "loading") && <div className="row"><a className="btn line" href={`#${base}/sell`}>Sell GNOT</a></div>}
       </div>

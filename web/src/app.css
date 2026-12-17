@@ -1694,15 +1694,34 @@ tr.on .tag {
   width: 16px;
   height: 16px;
 }
-.app .with-tag {
-  display: flex;
-  flex-wrap: wrap;
+.app .trial {
+  display: inline-flex;
   align-items: center;
-  gap: 6px 12px;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 32px;
+  margin: 4px 0;
+  padding: 0 8px 0 4px;
+  border: 1px solid var(--warm-line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
 }
-.app .with-tag .tag {
-  letter-spacing: 0;
-  line-height: 1.5;
+.app a.trial:hover {
+  background: var(--brand-wash);
+}
+.app .trial b {
+  border-radius: 5px;
+  background: var(--brand-wash);
+  color: var(--warn);
+  padding: 2px 8px;
+}
+.app .trial svg {
+  width: 16px;
+}
+.app span.trial {
+  padding-right: 4px;
 }
 .app .menu b .tag {
   margin-left: 8px;
@@ -2317,6 +2336,16 @@ tr.on .tag {
   .app .head-side p {
     grid-column: 1/-1;
     grid-row: 2;
+  }
+  .app .head-side .trial {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-self: start;
+    min-height: 40px;
+    margin: 0;
+  }
+  .app .head-side .trial~p {
+    grid-row: 3;
   }
   .app .head-side>.row {
     width: auto;
