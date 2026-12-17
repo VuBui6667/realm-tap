@@ -44,7 +44,7 @@ Mainnet realm or package path: gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9cl
 
 Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written in Gno, and builds on it: a payment service any realm can use, a peer-to-peer GNOT ↔ BTC market, Sats Gnome NFTs paid in bitcoin, and tools for builders and their AI assistants. No bridge, no custodian, no oracle: realms check Bitcoin's proof-of-work themselves. Live today on Gno.land mainnet (gnoland-1) and the Onyx testnet, under the same paths, paid in testnet bitcoin (testnet4), which is free. **On Gno.land mainnet, the GNOT market, Sats Gnomes and the wall also take bitcoin (BTC)**, checked by a relay there that follows Bitcoin mainnet.
 
-**Live with bitcoin (BTC) on Gno.land mainnet:** [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1), minted for 3,000 sats we paid ourselves, and the [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap), with no trade yet.
+**Live with bitcoin (BTC) on Gno.land mainnet:** [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1), minted for 3,000 sats, and the [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap), open now with GNOT for sale.
 
 **Real GNOT, already bought by others:** on the testnet bitcoin market on Gno.land mainnet, two buyers who aren't us paid in testnet bitcoin and got 11 GNOT each: orders [#4](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/4) and [#7](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/7).
 
@@ -88,10 +88,11 @@ Realm Tap is built to tap other chains, one light client each. Only Bitcoin can 
 On Gno.land mainnet, paid in **bitcoin (BTC)** (2026-12-16):
 
 - [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) minted for exactly 3,000 sats ([tx 489518df…](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61)), paid in block 980,420. We bought it ourselves; the relay, btcpay and the gnome realm did the rest.
-- The [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap) opened on 2026-12-16. Nobody has traded on it yet.
+- The [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap) opened on 2026-12-16, with GNOT for sale from our agent desk.
 
-On Gno.land mainnet, paid in Bitcoin testnet4 (2026-12-16):
+On Gno.land mainnet, paid in Bitcoin testnet4 (2026-12-16 and 17):
 
+- **First outside buyers:** swap order #4, 11 GNOT for 1,110 sats ([tx 0dc98d10…](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), and order #7, 11 GNOT for 1,101 sats ([tx 85c2ea6c…](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)). The realm released the GNOT and the deposit both times.
 - Swap order #3: 11 GNOT for 1,068 sats ([tx 569dc798…](https://mempool.space/testnet4/tx/569dc798de98c9e3760a3560e126a9b3b023a510ef34a5fd24acbb0369fe207e)). The realm released the GNOT and the deposit by itself. The seller was our agent desk and the buyer our own test wallet.
 
 On Onyx, paid in Bitcoin testnet4:
@@ -99,16 +100,19 @@ On Onyx, paid in Bitcoin testnet4:
 - Swap order #1: 5 GNOT for 5,001 sats ([tx 536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)), settled after 2 confirmations of work (on btcswap/v3; the live market is v6).
 - Wall post #1 paid with 1,282 sats ([tx d4057919…](https://mempool.space/testnet4/tx/d4057919f94571d9fd9ef64d6023c34c7e74519a05129c0c483b6b0bc2bf8a67)), published by the bot (on btcwall/v2; the live wall is v4).
 - Sats Gnome #1 minted for a 3,001-sat payment ([tx 4f72bfaa…](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c)) proven through btcpay.
-- Honest note: almost all the activity so far (invoices, gnomes, swaps, wall posts) was made by us while testing. The first two buyers who aren't us came on 2026-12-16 and 17, both on mainnet, in testnet bitcoin: swap order #4, 11 GNOT for 1,110 sats ([tx 0dc98d10…](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), released about five and a half hours after the payment, and order #7, 11 GNOT for 1,101 sats ([tx 85c2ea6c…](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)), released after about an hour and 40 minutes. The realm released the GNOT and the deposit both times. Try one yourself with any testnet4 wallet; free coins at [https://mempool.space/testnet4/faucet](https://mempool.space/testnet4/faucet)
+- Apart from orders #4 and #7, the payments listed here are our own tests. Try one yourself with any testnet4 wallet; free coins at [https://mempool.space/testnet4/faucet](https://mempool.space/testnet4/faucet)
 
 ## Tested and reviewed
 
 Tested against real Bitcoin data: every difficulty retarget since genesis recomputed exactly (485 on mainnet, 82 on testnet4, where 59 come out wrong without BIP94); 312 real mainnet transactions from 2009 to 2026 parsed exactly as Esplora parses them (txid, inputs, all 1,029 outputs and 938 addresses); 2,117 consecutive testnet4 blocks; and mutation testing, 98 of 98 mutants killed, run on every push. 93 Gno tests including fuzzing of the parsers, bot tests, SDK tests live against Onyx, and an MCP smoke test. Two internal security reviews; every finding is fixed, and what remains is listed in [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md). An external audit is planned for Q2 2027. On mainnet the GNOT is real, and the market, gnomes and the wall take BTC as well as testnet bitcoin, at most 10,000 sats at a time.
 
-## Two limits, and what we promise
+## What we ship next
 
-- **A paid reservation can end early on the testnet bitcoin market on mainnet.** Its relay keeps only 24 Bitcoin blocks, so when confirmations are slow a reservation can end after 4 to 6 hours, sometimes sooner, and the buyer can lose the deposit. The market for BTC doesn't have this limit: its relay keeps 72 blocks, longer than any reservation there lasts. **Our promise: in Q1 2027 we deploy a new testnet bitcoin relay and market with the same fix, which is already written and tested, and move our agent desk there.** Until then the app warns you before you reserve, and our desk never ends a reservation that was paid in time.
-- **Today only our own bots run the relays.** They can be slow, but they can't fake a payment, and anyone may already submit blocks and proofs. **Our promise: in Q1 2027 we release the relay bot as one command and help the first outside operators run it; in Q2 2027 we add proof bounties, so whoever proves a payment can earn a tip and settlement doesn't depend on our bots.**
+Our promises, with dates:
+
+- **Q1 2027: paid reservations on testnet bitcoin stay open longer.** A new testnet bitcoin relay and market on mainnet, with the fix the market for BTC already runs: its relay keeps 72 Bitcoin blocks, longer than any reservation there lasts. Our agent desk moves there. Until then the testnet bitcoin relay keeps 24, so if confirmations are slow a buyer who paid can lose the deposit. The app says so before you reserve, and our desk never ends a reservation that was paid in time.
+- **Q1 2027: a relay anyone can run.** Anyone may already submit blocks and proofs, and nobody can fake a payment, because the realm checks everything itself. The relay bot will start with one command, and we will help the first outside operators run it.
+- **Q2 2027: proof bounties.** Whoever proves a payment can earn a tip, so settlement doesn't depend on our bots.
 
 ## Roadmap: from one tap to many
 
