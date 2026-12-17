@@ -50,7 +50,7 @@ No wallet needed for the first four.
 
 | Claim | Check it yourself |
 |---|---|
-| Gno checks Bitcoin itself | The [testnet4 relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and the [mainnet relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) show the tip header they verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/testnet4), or read the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/). |
+| Gno checks Bitcoin itself | The [relay for BTC on Gno.land mainnet](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) shows the tip header it verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/). On the Onyx testnet, relays follow [testnet4](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and [Bitcoin mainnet](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) too. The [live status](https://realm-tap-watchdog.vubui6667.workers.dev/) shows them all. |
 | BTC, taken by a realm | [Sats Gnome #1 for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) was minted on Gno.land mainnet on 2026-12-16 because Bitcoin transaction [`489518…594c61`](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61) paid its invoice's exact 3,000 sats in block 980,420. We bought it ourselves, as the first test with real money. |
 | A testnet4 payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
 | Tested on real Bitcoin data | 93 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
@@ -109,7 +109,8 @@ by the path in this table.
   165,312 and keeps only 24 blocks (`networks/testnet4-gnoland.gno.txt`), because each stored header
   locks about 0.3 GNOT of storage deposit. So a reservation there can end after 4 to 6 hours, sometimes
   sooner, even if it was paid, when the confirmations are slow ([details](SECURITY.md#known-limits)). The
-  relay for BTC keeps 72 blocks, longer than a reservation lasts.
+  relay for BTC keeps 72 blocks, longer than a reservation lasts. We will deploy a new testnet bitcoin
+  relay and market with the same fix in Q1 2027 ([roadmap](#roadmap)).
 - **New versions wait for approval.** Mainnet uses the "inert" code policy: Gno.land's package approvers
   (GPAS) enable each package, as they did for all of these by 2026-12-16.
   `gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443` shows the status.
@@ -411,6 +412,9 @@ where the market, gnomes and the wall take BTC: the light client, relays for Bit
 btcnames, the SDK, the MCP server and the web app.
 
 **Q1 2027: BTC for more realms.**
+- A new testnet bitcoin relay and market on Gno.land mainnet, where a paid reservation no longer ends
+  early. The fix is written and tested, and the market for BTC already runs with it. Our agent desk
+  moves there.
 - `btcpay` for BTC is live and open to any realm. The cap of 10,000 sats per invoice stays
   until the audit is done, so a mistake can only cost a little. Testnet4 stays for testing.
 - Faster release. The bot serves the BTC relay on mainnet about every 22 minutes today. It will check for paid
@@ -422,7 +426,7 @@ btcnames, the SDK, the MCP server and the web app.
     realm checks it against the hash, and the GNOT could be released in seconds.
   - One confirmation for small orders, when the seller agrees to the extra risk of a reorg.
 - The relay bot in one command (a container image and a reusable GitHub Action), so independent
-  operators can each run one.
+  operators can each run one. Today only our own bots do; we will help the first operators set theirs up.
 - The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
   SDK and the AI prompt on [`#/build`](https://realm-tap.pages.dev/#/build) are made for this.
 
