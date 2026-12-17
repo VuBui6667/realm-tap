@@ -1362,7 +1362,9 @@ tr.on .tag {
   display: none;
 }
 .app .pager {
+  container: pager / inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 9px 16px;
@@ -1403,6 +1405,15 @@ tr.on .tag {
   background: var(--muted);
   border-color: var(--line);
   color: var(--foreground);
+}
+/* In a narrow column, such as the desk's log, the count gets a line of its own above the buttons. */
+@container pager (max-width: 520px) {
+  .app .pager .pager-text {
+    flex: 1 0 100%;
+  }
+  .app .pager .pager-nums {
+    margin: 0 auto;
+  }
 }
 .app .pager .btn[disabled] {
   background: none;
