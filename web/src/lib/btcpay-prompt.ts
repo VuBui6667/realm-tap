@@ -51,7 +51,7 @@ say so instead of guessing.
   window up. \`BlocksLeft(id)\` says how many remain. An unpaid invoice expires about 36 blocks after that.
 - **Trust only invoices you opened.** Anyone can open an invoice. Store the ids your app opened, or
   check \`Get(id).MerchantPkg\` (realm) / \`Get(id).Merchant\` (account), plus \`Address\` and \`AskedSats\`.
-- **Confirmations**: 1 for small things, 6 for real value. On testnet4 they are counted by work.
+- **Confirmations**: 1 for a small sale (a BTC invoice takes at most 10,000 sats), more, up to 6, when you sell a lot at once. On testnet4 they are counted by work.
 - **Coins**: \`Open\` and \`Pay\` take no coins. Opening an invoice costs gas plus a storage deposit
   (about 17M gas and ~0.55 GNOT).
 - Payments use Bitcoin testnet4, whose coins have no value.

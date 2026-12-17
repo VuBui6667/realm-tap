@@ -78,8 +78,9 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
 - **Stay under the cap with BTC.** A btcpay whose relay follows Bitcoin mainnet (`bitcoin/btcpay`,
   live on Gno.land mainnet) refuses invoices above 10,000 sats; read `max_sats` in `ConfigJSON`. Testnet
   bitcoin has no such cap.
-- **Pick confirmations for the value at stake.** 1 for a message or a name, 6 for real money on
-  mainnet. A miner who can outpace the network for that many blocks could fake a payment.
+- **Pick confirmations for the value at stake.** 1 for a message, a name or a small sale (a BTC
+  invoice takes at most 10,000 sats), more, up to 6, when you sell a lot at once. A
+  miner who can outpace the network for that many blocks could fake a payment.
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are
   easy to tell apart.
 - On Gno.land mainnet the GNOT is real, and `bitcoin/btcpay` takes BTC. Start with small amounts, and

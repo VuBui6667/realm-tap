@@ -280,7 +280,7 @@ export default function Landing() {
           <div className="deal wrap">
             <div className="say">
               <h2>This one passed all four</h2>
-              <p className="lead">Someone we don’t know paid for 11 GNOT in testnet bitcoin. The market checked it and let the GNOT go by itself.</p>
+              <p className="lead">Someone from the Gno.land community paid for 11 GNOT in testnet bitcoin. We had sent 1.5 GNOT for the deposit and fees. The market checked the payment and let the GNOT go by itself.</p>
             </div>
             <div className="receipt">
               <p>Order 7, filled on 17 December 2026</p>

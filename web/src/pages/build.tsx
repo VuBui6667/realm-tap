@@ -95,7 +95,7 @@ export function BuildPage({ section }: { section?: string }) {
           <dt>Amount</dt><dd>Show the invoice’s sats, not your price. It can be a few sats more, so no two invoices match.</dd>
           <dt>Deadline</dt><dd>About 2 hours, or 12 Bitcoin blocks.</dd>
           <dt>Trust</dt><dd>Anyone can open an invoice. Accept only ids that your app opened.</dd>
-          <dt>Confirmations</dt><dd>1 is fine for a message. Use 6 for real money.</dd>
+          <dt>Confirmations</dt><dd>1 is enough for a small sale: one BTC invoice takes at most 10,000 sats. Ask for more, up to 6, when you sell a lot at once.</dd>
         </dl>
       </section>
       <section className="guide" id="live">
