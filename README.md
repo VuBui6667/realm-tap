@@ -129,7 +129,7 @@ Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,31
 a window, **a reservation there can end after 4 to 6 hours, sometimes sooner, even if it was paid**,
 when the confirmations are slow ([details](SECURITY.md#known-limits)). Testnet
 bitcoin has no value, so never sell mainnet GNOT on `testnet4/btcswap/v6` for more than a test: that
-market closes soon, and `bitcoin/btcswap` takes BTC. The
+market is a trial run, and `bitcoin/btcswap`, which takes BTC, is the official one. The
 web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
 Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
 blocks, or while the realms wait for GPAS approval.
