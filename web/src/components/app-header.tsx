@@ -13,6 +13,7 @@ import { CONFIG, switchNetwork, type NetworkId } from "@/lib/config"
 import { blocksToTime, num, shortAddress } from "@/lib/format"
 import { relayFresh } from "@/lib/relay"
 import { cn } from "@/lib/utils"
+import { SECTIONS } from "@/landing/where"
 
 const NAV = [
   { page: "market", href: "#/", label: "Market", icon: ChartLineIcon },
@@ -51,8 +52,9 @@ function usePayingRelay() {
 }
 const here = (on: boolean) => (on ? ("page" as const) : undefined)
 
+/** Leads to the landing page, like the logo there. The market has its own entry in the navigation. */
 export function Logo() {
-  return <a className="logo" href={usePageLink()("#/")}><Mark />Realm Tap</a>
+  return <a className="logo" href={`#${SECTIONS.top}`}><Mark />Realm Tap</a>
 }
 
 export function AppHeader({ page }: { page: Route["page"] }) {
