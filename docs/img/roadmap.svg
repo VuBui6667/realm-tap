@@ -48,10 +48,10 @@
   <g font-size="12.5" fill="#374151">
     <circle cx="304" cy="246" r="2.5" fill="#9ca3af"/>
     <text x="314" y="250">btcpay is open to any realm,</text>
-    <text x="314" y="268">for up to 10,000 sats</text>
+    <text x="314" y="268">with low caps until the audit</text>
     <circle cx="304" cy="294" r="2.5" fill="#9ca3af"/>
-    <text x="314" y="298">Low caps per invoice</text>
-    <text x="314" y="316">until the audit is done</text>
+    <text x="314" y="298">Faster release: a quicker bot,</text>
+    <text x="314" y="316">and research into Lightning</text>
     <circle cx="304" cy="342" r="2.5" fill="#9ca3af"/>
     <text x="314" y="346">Relay bot in one command,</text>
     <text x="314" y="364">for independent operators</text>

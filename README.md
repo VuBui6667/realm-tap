@@ -390,6 +390,14 @@ btcnames, the SDK, the MCP server and the web app.
 **Q1 2027: BTC for more realms.**
 - `btcpay` for BTC is live and open to any realm. The cap of 10,000 sats per invoice stays
   until the audit is done, so a mistake can only cost a little. Testnet4 stays for testing.
+- Faster release. The bot serves the BTC relay on mainnet about every 22 minutes today. It will check for paid
+  orders in between, and submit the blocks and the proof as soon as a payment has its confirmations.
+  By our estimate the usual wait drops from about 30 minutes to about 20, with the same two
+  confirmations.
+- Research into faster ways to check a payment, to build only what keeps the rule above:
+  - Lightning: the GNOT is locked to the hash of a payment's secret. Paying reveals the secret, the
+    realm checks it against the hash, and the GNOT could be released in seconds.
+  - One confirmation for small orders, when the seller agrees to the extra risk of a reorg.
 - The relay bot in one command (a container image and a reusable GitHub Action), so independent
   operators can each run one.
 - The first realms we didn't write, selling for bitcoin through btcpay. The integration guide, the
