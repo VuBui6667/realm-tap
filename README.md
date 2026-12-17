@@ -47,7 +47,7 @@ No wallet needed for the first four.
 | A testnet4 payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
 | Tested on real Bitcoin data | 87 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
-| Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A standby bot with its own key takes over for any block that waits 30 minutes; a last-resort relay on Cloudflare (`sponsor/`) submits any block that waits 25 minutes, so the relay keeps up even when Actions stalls; and a watchdog on Cloudflare (`watchdog/`) restarts the bots and opens an issue if a relay falls behind. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
+| Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A watchdog on Cloudflare (`watchdog/`) restarts it and opens an issue if any relay falls behind, on mainnet and on Onyx. On Onyx two more bots submit headers themselves when Actions stalls: one on Cloudflare (`sponsor/`, testnet4) for a block that waits 25 minutes, and a standby bot with its own key, on our own machine while it is awake, for one that waits 30. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
 | Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself above. |
 
 
@@ -97,10 +97,10 @@ The relay for BTC on Gno.land mainnet gets one every tenth, about every half hou
 when the key has less than 6 GNOT left (`--reserve`), so the testnet4 relay there keeps going.
 Two more layers keep the Bitcoin relays alive through an outage:
 
-- **Standby relay** (`scripts/relay_standby.sh`): a second bot with its own key that relays any
-  block the primary has left waiting 30 minutes (`relay_bot.py --standby 30`). It runs every 5
-  minutes from launchd ([plist](scripts/launchd/land.gno.realmtap.standby.plist)) or cron on
-  another machine.
+- **Standby relay** (`scripts/relay_standby.sh`), on Onyx only: a second bot with its own key that
+  relays any block the primary has left waiting 30 minutes (`relay_bot.py --standby 30`). It runs
+  every 5 minutes on a Mac while it is awake (`scripts/install_standby.sh` sets it up with launchd)
+  or from cron on another machine.
 - **Watchdog** ([`watchdog/`](watchdog)): a Cloudflare Worker that compares each relay's tip with
   the chain's (the Bitcoin Cash one too) every 10 minutes. If a block has waited 45 minutes (2 hours for the BTC one on mainnet), or the relay key is low on
   GNOT, it dispatches the relay workflow and opens a GitHub issue, which it closes once the relay
