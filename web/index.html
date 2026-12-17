@@ -6,7 +6,12 @@
 <title>Realm Tap</title>
 <meta name="description" content="Trade GNOT for bitcoin on Gno.land with no custodian: a Bitcoin light client running in a Gno realm verifies every payment.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>html.on-landing{background:#0d0b0b;color-scheme:dark}</style>
 <script>
+  // The bare address is the landing page, which is always dark (src/landing/where.ts decides for real).
+  if (location.hash.length < 2 && !/[?&](network|rpc)=/.test(location.search)) {
+    document.documentElement.classList.add('on-landing')
+  }
   // Follow the system's light or dark setting.
   (function () {
     var media = window.matchMedia('(prefers-color-scheme: dark)')
