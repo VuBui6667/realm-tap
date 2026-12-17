@@ -36,7 +36,7 @@ No wallet needed for the first four.
 4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **Start and watch** under "Let us pay for one". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day. It needs one confirmation, and testnet4's easy blocks hardly count, so it can take from minutes to a few hours; the replay in step 1 shows the same thing at once.
 5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint a gnome** (3,000 sats), and pay from any testnet4 wallet (fee at least 1 sat/vB; free coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
 
-**Demo video:** [2:28, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
+**Demo video:** [2:19, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
 
 ## Is it real?
 

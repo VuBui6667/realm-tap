@@ -62,7 +62,7 @@ jobs:
       - name: Add the demo video
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download demo-video-2026-12-03 --repo "${GITHUB_REPOSITORY}" --pattern realm-tap-demo-1080p.mp4 --output dist/demo.mp4
+        run: gh release download demo-video-2026-12-17 --repo "${GITHUB_REPOSITORY}" --pattern realm-tap-demo-1080p.mp4 --output dist/demo.mp4
 
       - name: Publish to gh-pages
         env:
