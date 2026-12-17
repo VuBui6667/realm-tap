@@ -8,6 +8,7 @@ import type { Route } from "@/hooks/use-route"
 import { CONFIG, gnowebUrl, switchNetwork, type Realms } from "@/lib/config"
 import { ago } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { SECTIONS } from "@/landing/where"
 
 const TITLES: Record<Route["page"], string> = {
   market: "Buy GNOT with bitcoin",
@@ -107,6 +108,7 @@ export function Chrome({ page, menu = page, children }: { page: Route["page"]; m
         <div>
           <span>Realm Tap on <Ext className="link" href={gnowebUrl(realm)}>gnoweb</Ext>: <span className="mono">{realm.split("/").slice(-2).join("/")}</span></span>
           <span>Hackathon build, unaudited. {coins}</span>
+          <a className="link" href={`#${SECTIONS.top}`}>What is Realm Tap?</a>
         </div>
       </footer>
       <TabBar page={menu} />

@@ -362,6 +362,9 @@ npm run dev            # http://localhost:5173
 npm run build          # static site in web/dist (relative paths: any static host works)
 ```
 
+The bare address opens the landing page (`web/src/landing/`), which loads none of the app; `#/` is the
+market, and a link with `?network=` opens the app too.
+
 Screens: Market (orders for sale and sold), Sell, an order's reserve / pay / confirm / released pages,
 My orders (everything the connected account is buying, selling or minting), Agent desk, Gnomes, Wall,
 Relay (Bitcoin mainnet and testnet4), Learn, Build and Try it (replay a payment, or check any one). It

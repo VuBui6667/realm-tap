@@ -20,6 +20,7 @@ export type Route =
   | { page: "sponsored"; id: number }
   | { page: "notfound"; path: string }
 
+// The address without a hash is the landing page, not the app (src/landing/where.ts).
 // Hash routes keep the build a plain static site: #/ (the market), #/sell, #/order/12, #/order/12/watch, #/orders, #/desk,
 // #/gnomes, #/wall, #/wall/5 (pay for a post), #/pay/7 (any btcpay invoice), #/relay, #/how, #/build, #/try.
 // The market, #/sell, orders, gnomes, the wall and #/pay have the same page for real bitcoin under #/bitcoin/:
