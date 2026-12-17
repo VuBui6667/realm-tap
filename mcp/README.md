@@ -52,5 +52,5 @@ npm test         # starts the server over stdio with the official MCP client and
 npm run typecheck
 ```
 
-Built on [`sdk/`](../sdk), the zero-dependency TypeScript client. Unaudited hackathon software, test
-networks only.
+Built on [`sdk/`](../sdk), the zero-dependency TypeScript client. Reviews so far
+and known limits: [SECURITY.md](../SECURITY.md).

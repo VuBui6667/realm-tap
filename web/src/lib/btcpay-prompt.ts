@@ -54,7 +54,7 @@ say so instead of guessing.
 - **Confirmations**: 1 for small things, 6 for real value. On testnet4 they are counted by work.
 - **Coins**: \`Open\` and \`Pay\` take no coins. Opening an invoice costs gas plus a storage deposit
   (about 17M gas and ~0.55 GNOT).
-- Unaudited hackathon software. Payments use Bitcoin testnet4, whose coins have no value.
+- Payments use Bitcoin testnet4, whose coins have no value.
 
 ## API (Gno)
 

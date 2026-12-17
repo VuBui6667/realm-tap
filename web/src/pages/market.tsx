@@ -387,7 +387,7 @@ export function Ticket({ order, behind, open, onClose, onTaken, alone }: {
                   ) : !account && GNOT_FAUCET ? <Ext className="link" href={GNOT_FAUCET}>Get test GNOT</Ext> : null}</span></li>
                   <li><ClockIcon /><span>About {blocksToTime(config?.pay_window ?? 12).replace(" h", " hours")} to get your payment into a block. If it’s late, the seller keeps the deposit.</span></li>
                   <li><HourglassIcon /><span>The GNOT and your deposit arrive after {config?.min_confirmations ?? 2} confirmations, {real ? "usually about half an hour after you pay, sometimes over an hour" : "often a few hours later"}.</span></li>
-                  {real && <li><TriangleAlertIcon className="warn" /><span><b>A late payment or a wrong amount still goes to the seller, and nobody can give it back.</b> You’d get no GNOT. This code has had no outside audit.</span></li>}
+                  {real && <li><TriangleAlertIcon className="warn" /><span><b>A late payment or a wrong amount still goes to the seller, and nobody can give it back.</b> You’d get no GNOT. <a className="link" href="#/how/trust">What you’re trusting</a></span></li>}
                   {reservationBlocks && <li><TriangleAlertIcon className="warn" /><span><b>If the confirmations come too late, you can lose the deposit and get no GNOT, even though you paid.</b> You usually have 4 to 6 hours, sometimes less, so pay right away. <a className="link" href="#/how/early">Why?</a></span></li>}
                 </ul>
               </div>

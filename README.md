@@ -9,7 +9,7 @@
 realm can take bitcoin and release GNOT the moment a payment is proven, with no bridge, multisig,
 oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with testnet bitcoin**
 (testnet4, free and without value). **On Gno.land mainnet the GNOT market, the Sats Gnomes and the
-wall also take bitcoin (BTC)**, up to 10,000 sats at a time while the code is unaudited.
+wall also take bitcoin (BTC)**, up to 10,000 sats at a time for now.
 
 <p align="center">
   <a href="https://realm-tap.pages.dev/"><img src="docs/img/landing.jpg" alt="The Realm Tap front page: &quot;Open the tap. Let bitcoin in.&quot; Bitcoin pours from a golden tap into a barrel while four gnomes watch" width="100%"></a>
@@ -44,7 +44,7 @@ No wallet needed for the first four.
 4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/?network=onyx#/gnomes)**, on Onyx: press **Start and watch** under "Let us pay for one". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day. It needs one confirmation, and testnet4's easy blocks hardly count, so it can take from minutes to a few hours; the replay in step 1 shows the same thing at once.
 5. **Pay yourself.** Connect [Adena](https://adena.app).
    - With testnet bitcoin, which is free: on [Onyx](https://realm-tap.pages.dev/?network=onyx#/gnomes), mint a gnome for 3,000 sats from any testnet4 wallet (fee at least 1 sat/vB; free coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). It is minted once the payment has a confirmation.
-   - With BTC: [buy GNOT](https://realm-tap.pages.dev/#/bitcoin/), [mint a gnome](https://realm-tap.pages.dev/#/bitcoin/gnomes) or [post on the wall](https://realm-tap.pages.dev/#/bitcoin/wall), on Gno.land mainnet. It is real money and the code is unaudited, so read what the page says before you pay.
+   - With BTC: [buy GNOT](https://realm-tap.pages.dev/#/bitcoin/), [mint a gnome](https://realm-tap.pages.dev/#/bitcoin/gnomes) or [post on the wall](https://realm-tap.pages.dev/#/bitcoin/wall), on Gno.land mainnet. It is real money and a payment can't be undone, so read what the page says before you pay.
 
 ## Is it real?
 
@@ -404,8 +404,9 @@ Point it elsewhere with URL parameters, e.g.
 </p>
 
 Every step keeps the rule the project is built on: a realm checks the other chain itself, with no
-bridge, multisig or oracle in between. Today this is hackathon code: tested, internally reviewed,
-not audited, and paid in testnet bitcoin, or in BTC on Gno.land mainnet with low limits.
+bridge, multisig or oracle in between. Today the code is tested against real Bitcoin data and has
+had two internal security reviews. It is paid in testnet bitcoin, or in BTC on Gno.land mainnet with
+low limits until the external audit planned for Q2 2027.
 
 **Live now (December 2026): Bitcoin, tapped.** Everything above runs on Onyx and on Gno.land mainnet,
 where the market, gnomes and the wall take BTC: the light client, relays for Bitcoin mainnet and testnet4, btcpay, the GNOT ↔ BTC market, the wall, Sats Gnomes,

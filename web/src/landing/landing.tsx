@@ -332,8 +332,8 @@ export default function Landing() {
       </main>
 
       <footer className="wrap">
-        <p>Live on Gno.land mainnet. Built for a hackathon and not audited yet, so start small.</p>
-        <div><a href="#/relay">Relay</a><a href="#/how">Learn</a><a href="https://github.com/VuBui6667/realm-tap">Source on GitHub</a></div>
+        <p>Live on Gno.land mainnet. Payments can’t be undone, so start small.</p>
+        <div><a href="#/relay">Relay</a><a href="#/how">Learn</a><a href="https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md">Security</a><a href="https://github.com/VuBui6667/realm-tap">Source on GitHub</a></div>
       </footer>
     </div>
   )

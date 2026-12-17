@@ -82,8 +82,8 @@ source `gno/r/btcgnomes`) mints a standard GRC-721 token once its invoice is pai
   mainnet. A miner who can outpace the network for that many blocks could fake a payment.
 - **Use an address you control**, and preferably a fresh one per realm, so payments to it are
   easy to tell apart.
-- Unaudited hackathon software. On Gno.land mainnet the GNOT is real, and `bitcoin/btcpay` takes
-  BTC.
+- On Gno.land mainnet the GNOT is real, and `bitcoin/btcpay` takes BTC. Start with small amounts, and
+  read the reviews so far and the known limits in [SECURITY.md](../SECURITY.md).
 
 ## From an app off chain, in any language
 

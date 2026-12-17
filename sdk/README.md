@@ -71,4 +71,4 @@ npm test             # Node 22.18+: offline tests, plus live reads of Onyx and m
 OFFLINE=1 npm test   # offline only
 ```
 
-Unaudited hackathon software, test networks only.
+Reviews so far and known limits: [SECURITY.md](https://github.com/VuBui6667/realm-tap/blob/main/SECURITY.md).

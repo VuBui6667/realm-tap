@@ -181,11 +181,12 @@ block followed only by min-difficulty blocks has 0.
   the spend limit, and the owner can revoke the session at any time.
 - **Coins sent by mistake.** Calls that never pay coins out (`Claim`, `Expire`, `CancelOrder`,
   invoice calls) refuse attached coins instead of keeping them.
-- **Unaudited.** This is hackathon code. It has tests against real Bitcoin data, fuzz tests of the
+- **Reviews so far.** The code has tests against real Bitcoin data, fuzz tests of the
   transaction, header and address parsers, and two internal reviews: the first found
   one critical and eight lesser issues (all fixed, see docs/ENGINEERING_LOG.md); the second, of
   btcpay, the work-counted windows and the off-chain tools, found the issues fixed in btcpay/v4,
-  btcswap/v6 and btcwall/v4 and the limits listed above. There is no external audit.
+  btcswap/v6 and btcwall/v4 and the limits listed above. Both
+  reviews were internal; an external audit is planned for Q2 2027.
 
 ## Reporting
 
