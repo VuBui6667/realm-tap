@@ -71,7 +71,7 @@ export function LearnPage({ section }: { section?: string }) {
           <section className="article" id="trust">
             <h2>What you’re trusting</h2>
             <p>Bitcoin’s proof-of-work, <Ext href={REPO}>code anyone can read</Ext>, and a starting block you can compare with any explorer. The bot that brings the headers can delay a payout, never fake one.</p>
-            <p>This is hackathon software and hasn’t been audited, so each order is capped at {cap} GNOT{market?.config && `, and at ${gnot(market.config.max_order_ugnot)} GNOT and ${(market.config.max_price_sats ?? 0).toLocaleString("en-US")} sats when it’s paid in BTC`}.</p>
+            <p>The code has had two internal security reviews, and an outside audit is planned for 2027. Until then, each order is capped at {cap} GNOT{market?.config && `, and at ${gnot(market.config.max_order_ugnot)} GNOT and ${(market.config.max_price_sats ?? 0).toLocaleString("en-US")} sats when it’s paid in BTC`}.</p>
           </section>
         </div>
       </div>

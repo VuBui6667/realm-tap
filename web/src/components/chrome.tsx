@@ -5,7 +5,7 @@ import { useChain } from "@/hooks/use-chain"
 import { useNetworkHealth, type NetworkHealth } from "@/hooks/use-network-health"
 import { useBitcoin, useRealms } from "@/hooks/use-realms"
 import type { Route } from "@/hooks/use-route"
-import { CONFIG, gnowebUrl, switchNetwork, type Realms } from "@/lib/config"
+import { CONFIG, REPO, gnowebUrl, switchNetwork, type Realms } from "@/lib/config"
 import { ago } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { SECTIONS } from "@/landing/where"
@@ -107,8 +107,9 @@ export function Chrome({ page, menu = page, children }: { page: Route["page"]; m
       <footer className="footer">
         <div>
           <span>Realm Tap on <Ext className="link" href={gnowebUrl(realm)}>gnoweb</Ext>: <span className="mono">{realm.split("/").slice(-2).join("/")}</span></span>
-          <span>Hackathon build, unaudited. {coins}</span>
+          <span>{coins}</span>
           <a className="link" href={`#${SECTIONS.top}`}>What is Realm Tap?</a>
+          <Ext className="link" href={`${REPO}/blob/main/SECURITY.md`}>Security</Ext>
         </div>
       </footer>
       <TabBar page={menu} />

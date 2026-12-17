@@ -86,7 +86,7 @@ All of them take `--network mainnet|onyx|local` (mainnet by default), and all bu
 
 **Selling for BTC.** Take receive addresses (`bc1…`) from your own wallet and put them in `payouts.btc.txt`, one per
 line; with an empty list the desk posts nothing. `payouts` refuses to make them, because its key code is for test coins
-only. Then `grant --btc --limit 50`. No swap realm here has had an outside audit: keep the limit small.
+only. Then `grant --btc --limit 50`. Keep the limit small: it is the most this key can spend.
 
 **Choosing the limit.** An order uses it up by its GNOT plus about 0.6 GNOT of storage deposit and
 gas, and withdrawing the order does not give that back. 50 GNOT is about four orders of 11.
