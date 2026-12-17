@@ -101,7 +101,7 @@ Tested against real Bitcoin data: every difficulty retarget since genesis recomp
 
 ## Roadmap: from one tap to many
 
-![Realm Tap roadmap: live now, BTC for more realms (Q1 2027), harden (Q2 2027), pay and trade (H2 2027), next taps](https://raw.githubusercontent.com/VuBui6667/realm-tap/afa161350458fa0caaa623dbaf2929481a1b3b30/docs/img/roadmap.png)
+![Realm Tap roadmap: live now, BTC for more realms (Q1 2027), harden (Q2 2027), pay and trade (H2 2027), next taps](https://raw.githubusercontent.com/VuBui6667/realm-tap/a6f9c3d665bbc464f1411bd40bb0e050ffdf7768/docs/img/roadmap.png)
 
 Every step keeps the one rule: a realm checks the other chain itself. No bridge, no multisig, no oracle.
 
