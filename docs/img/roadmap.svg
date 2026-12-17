@@ -50,8 +50,8 @@
     <text x="314" y="250">btcpay is open to any realm,</text>
     <text x="314" y="268">with low caps until the audit</text>
     <circle cx="304" cy="294" r="2.5" fill="#9ca3af"/>
-    <text x="314" y="298">Faster release: the bot acts as</text>
-    <text x="314" y="316">soon as BTC is confirmed</text>
+    <text x="314" y="298">Faster release: a quicker bot,</text>
+    <text x="314" y="316">and research into Lightning</text>
     <circle cx="304" cy="342" r="2.5" fill="#9ca3af"/>
     <text x="314" y="346">Relay bot in one command,</text>
     <text x="314" y="364">for independent operators</text>
