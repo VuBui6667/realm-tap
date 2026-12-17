@@ -90,8 +90,8 @@ On Gno.land mainnet, paid in Bitcoin testnet4 (2026-12-16):
 
 On Onyx, paid in Bitcoin testnet4:
 
-- Swap order #1: 5 GNOT for 5,001 sats ([tx 536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)), settled after 2 confirmations of work.
-- Wall post #1 paid with 1,282 sats ([tx d4057919…](https://mempool.space/testnet4/tx/d4057919f94571d9fd9ef64d6023c34c7e74519a05129c0c483b6b0bc2bf8a67)), published by the bot.
+- Swap order #1: 5 GNOT for 5,001 sats ([tx 536a6dfa…](https://mempool.space/testnet4/tx/536a6dfae8b45f640a2195e5bde19dfe1b93100bb73bc57140b6e04f0ede8cd9)), settled after 2 confirmations of work (on btcswap/v3; the live market is v6).
+- Wall post #1 paid with 1,282 sats ([tx d4057919…](https://mempool.space/testnet4/tx/d4057919f94571d9fd9ef64d6023c34c7e74519a05129c0c483b6b0bc2bf8a67)), published by the bot (on btcwall/v2; the live wall is v4).
 - Sats Gnome #1 minted for a 3,001-sat payment ([tx 4f72bfaa…](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c)) proven through btcpay.
 - Honest note: almost all the activity so far (invoices, gnomes, swaps, wall posts) was made by us while testing. The first two buyers who aren't us came on 2026-12-16 and 17, both on mainnet, in testnet bitcoin: swap order #4, 11 GNOT for 1,110 sats ([tx 0dc98d10…](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), released about five and a half hours after the payment, and order #7, 11 GNOT for 1,101 sats ([tx 85c2ea6c…](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)), released after about an hour and 40 minutes. The realm released the GNOT and the deposit both times. Try one yourself with any testnet4 wallet; free coins at [https://mempool.space/testnet4/faucet](https://mempool.space/testnet4/faucet)
 
