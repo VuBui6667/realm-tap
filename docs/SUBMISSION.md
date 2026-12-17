@@ -38,6 +38,8 @@ Mainnet deployment link: [https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf
 
 Mainnet realm or package path: gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6
 
+![Realm Tap: Open the tap. Let bitcoin in. Pay from any Bitcoin wallet and Gno.land checks the payment itself. GNOT market, Sats Gnomes, the wall, btcpay and the agent desk, live on Gno.land mainnet.](https://raw.githubusercontent.com/VuBui6667/realm-tap/e8ad35bd373a4572c576c01c7e7753c091d334de/docs/img/overview.jpg)
+
 ## What it is
 
 Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written in Gno, and builds on it: a payment service any realm can use, a peer-to-peer GNOT ↔ BTC market, Sats Gnome NFTs paid in bitcoin, and tools for builders and their AI assistants. No bridge, no custodian, no oracle: realms check Bitcoin's proof-of-work themselves. Live today on Gno.land mainnet (gnoland-1) and the Onyx testnet, under the same paths, paid in testnet bitcoin (testnet4), which is free. **On Gno.land mainnet, the GNOT market, Sats Gnomes and the wall also take bitcoin (BTC)**, checked by a relay there that follows Bitcoin mainnet.
