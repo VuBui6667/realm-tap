@@ -67,10 +67,11 @@ block followed only by min-difficulty blocks has 0.
 
 ## Known limits
 
-- **SPV security.** A miner (or group) with enough hash power could build 6 fake-but-valid
-  blocks containing a fake payment. The cost on mainnet is several block rewards; on testnet4 it
-  is low. `MaxOrderUgnot` (1,000 GNOT) caps what one proof can release. Use testnet4 only with
-  test value.
+- **SPV security.** A miner (or group) with enough hash power could build fake-but-valid blocks
+  containing a fake payment, as many as the confirmations asked for: 2 for the markets, 1 for the
+  gnomes and the wall, 1 to 6 for a btcpay invoice. On Bitcoin mainnet each one costs a block
+  reward, so the BTC realms cap what it could win (see "BTC is capped" below); on testnet4 the cost
+  is low. `MaxOrderUgnot` caps what one proof can release. Use testnet4 only with test value.
 - **Relay liveness.** If nobody submits headers, claims wait. `Reserve` refuses while the relay's
   tip header is more than 3 hours old, and otherwise extends the payment window by the relay's
   lag (in 10-minute blocks), so a lagging relay cannot put the deadline in Bitcoin's past.

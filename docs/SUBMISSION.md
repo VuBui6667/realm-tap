@@ -38,15 +38,15 @@ Mainnet deployment link: [https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf
 
 Mainnet realm or package path: gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6
 
+**Also live on mainnet, paid in bitcoin (BTC):** the [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap), open now with GNOT for sale, and [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1), minted for 3,000 sats. The front page linked above shows the testnet bitcoin versions.
+
 ![Realm Tap: Open the tap. Let bitcoin in. Pay from any Bitcoin wallet and Gno.land checks the payment itself. GNOT market, Sats Gnomes, the wall, btcpay and the agent desk, live on Gno.land mainnet.](https://raw.githubusercontent.com/VuBui6667/realm-tap/e8ad35bd373a4572c576c01c7e7753c091d334de/docs/img/overview.jpg)
 
 ## What it is
 
 Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written in Gno, and builds on it: a payment service any realm can use, a peer-to-peer GNOT ↔ BTC market, Sats Gnome NFTs paid in bitcoin, and tools for builders and their AI assistants. No bridge, no custodian, no oracle: realms check Bitcoin's proof-of-work themselves. Live today on Gno.land mainnet (gnoland-1) and the Onyx testnet, under the same paths, paid in testnet bitcoin (testnet4), which is free. **On Gno.land mainnet, the GNOT market, Sats Gnomes and the wall also take bitcoin (BTC)**, checked by a relay there that follows Bitcoin mainnet.
 
-**Live with bitcoin (BTC) on Gno.land mainnet:** [Sats Gnome #1](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1), minted for 3,000 sats, and the [GNOT market for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap), open now with GNOT for sale.
-
-**Real GNOT, already bought by others:** on the testnet bitcoin market on Gno.land mainnet, two buyers who aren't us paid in testnet bitcoin and got 11 GNOT each: orders [#4](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/4) and [#7](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/7).
+**Real GNOT, already bought by others:** on the testnet bitcoin market on Gno.land mainnet, two buyers from the Gno.land community paid in testnet bitcoin and got 11 GNOT each (orders [#4](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/4) and [#7](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6:order/7)). We had sent 1.5 GNOT for each purchase's deposit and fees.
 
 **No wallet? One minute:** [watch a bitcoin payment get proven on Gno](https://realm-tap.pages.dev/#/try). It replays a real testnet4 payment with the proof-of-work and Merkle checks redone in your browser, then asks the relay realm about any recent Bitcoin transaction, live, and shows it refusing a tampered proof ([41-second clip](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-03/realm-tap-replay-1080p.mp4)).
 
@@ -92,7 +92,7 @@ On Gno.land mainnet, paid in **bitcoin (BTC)** (2026-12-16):
 
 On Gno.land mainnet, paid in Bitcoin testnet4 (2026-12-16 and 17):
 
-- **First outside buyers:** swap order #4, 11 GNOT for 1,110 sats ([tx 0dc98d10…](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), and order #7, 11 GNOT for 1,101 sats ([tx 85c2ea6c…](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)). The realm released the GNOT and the deposit both times.
+- **First buyers from the community** (we sent 1.5 GNOT for each purchase's deposit and fees): swap order #4, 11 GNOT for 1,110 sats ([tx 0dc98d10…](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), and order #7, 11 GNOT for 1,101 sats ([tx 85c2ea6c…](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)). The realm released the GNOT and the deposit both times.
 - Swap order #3: 11 GNOT for 1,068 sats ([tx 569dc798…](https://mempool.space/testnet4/tx/569dc798de98c9e3760a3560e126a9b3b023a510ef34a5fd24acbb0369fe207e)). The realm released the GNOT and the deposit by itself. The seller was our agent desk and the buyer our own test wallet.
 
 On Onyx, paid in Bitcoin testnet4:
