@@ -210,8 +210,8 @@ function page(status) {
   </table></div>
   ${status.problems.length ? `<ul>${status.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
   <ul>
-    <li>A relay bot on GitHub Actions sends new headers every 2 minutes (every 10 for Bitcoin Cash and Gno.land mainnet); a standby bot with its own key takes over for any Bitcoin block that waits 30 minutes.</li>
-    <li>A last-resort relay on Cloudflare submits a Bitcoin block that has waited 25 minutes; this watchdog dispatches the bots and opens a GitHub issue at ${status.staleMinutes} minutes.</li>
+    <li>A relay bot on GitHub Actions sends new headers every 2 minutes (every 10 for Bitcoin Cash and Gno.land mainnet); on Onyx a standby bot with its own key takes over for any Bitcoin block that waits 30 minutes.</li>
+    <li>A last-resort relay on Cloudflare submits a testnet4 block to Onyx when it has waited 25 minutes; this watchdog dispatches the bots and opens a GitHub issue at ${status.staleMinutes} minutes.</li>
     <li>Relay key balance: ${Object.entries(status.relayKeyGnot).map(([c, g]) => `${CHAINS[c].label} ${g === null ? "unknown" : `${num(g)} GNOT`}`).join(" · ")}.</li>
   </ul>
   <footer><span>Checked ${esc(status.checkedAt.replace("T", " ").slice(0, 19))} UTC</span><a href="/status.json">JSON</a><a href="https://github.com/${REPO}">Source</a><a href="https://realm-tap.pages.dev/#/replay">Watch a payment get proven</a></footer>

@@ -48,7 +48,7 @@ Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written 
 
 **Try it in 3 minutes:** [front page on gnoweb](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) · [web app](https://realm-tap.pages.dev/) · [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) · [demo video](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-17/realm-tap-demo-1080p.mp4)
 
-Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://realm-tap-watchdog.vubui6667.workers.dev) (each relay's tip against its chain's). Four layers keep the relays at the tip through judging: the primary bot on GitHub Actions every 2 minutes, a Cloudflare Worker that submits the testnet4 headers itself once a block has waited 25 minutes, a standby bot with its own key that relays any block left waiting 30 minutes, and a watchdog on Cloudflare that restarts the bots and opens a GitHub issue if a relay falls behind or its key runs low.
+Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://realm-tap-watchdog.vubui6667.workers.dev) (each relay's tip against its chain's). Two layers keep every relay at the tip through judging, on mainnet and on Onyx: a bot on GitHub Actions (every 2 minutes on Onyx, less often on mainnet, where each block costs GNOT) and a watchdog on Cloudflare that restarts it and opens a GitHub issue if a relay falls behind or its key runs low. On Onyx two more bots step in: a Cloudflare Worker for a testnet4 block that has waited 25 minutes, and a standby bot with its own key for any block that has waited 30.
 
 ## Bitcoin first, then more chains
 

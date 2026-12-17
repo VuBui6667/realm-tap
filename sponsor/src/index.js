@@ -221,7 +221,7 @@ async function deliver(env, record, gnome) {
   await env.STATE.delete(`deliver:${record.invoice}`);
 }
 
-const BACKUP_AFTER = 25; // minutes; the standby bot on Actions steps in at 30, the watchdog at 45
+const BACKUP_AFTER = 25; // minutes; the standby bot steps in at 30, the watchdog at 45
 
 /** Cron: submits the headers the testnet4 relay lacks, when both relay bots are late. */
 async function backupRelay(env) {
