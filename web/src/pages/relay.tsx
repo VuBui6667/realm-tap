@@ -168,11 +168,21 @@ function Blocks({ network, blocks, loaded }: { network: string; blocks: BtcBlock
 function KeepGoing({ flag }: { flag: string }) {
   const command = `python3 scripts/relay_bot.py \\\n  --network ${flag} \\\n  --key <your-gnokey>`
   return (
-    <aside className="stack" style={{ gap: 20 }}>
-      <h2>If our bot stops</h2>
-      <p className="quiet">Anyone can keep {flag === "mainnet" ? "it" : "payouts"} moving. Headers are public, and a wrong one is refused, so a bad relayer can be slow but never fake a payment.</p>
-      <pre>{command}</pre>
-      <div className="row"><CopyButton text={command}>Copy command</CopyButton><a className="btn ghost" href="#/how/checks">What it checks</a></div>
+    <aside>
+      <h2>What if our bot stops?</h2>
+      <div className="answers">
+        <div><h3>If you already paid</h3><p className="quiet">Your payment waits. It’s checked as soon as the bot is back and the missing blocks are in.</p></div>
+        <div><h3>Who starts it again</h3><p className="quiet">A separate monitor looks every 10 minutes. If blocks are missing for too long, it starts the bot again.</p></div>
+        <div><h3>Can someone cheat in the meantime?</h3><p className="quiet">No. Gno.land checks every block itself and refuses a wrong one, so nobody can fake a payment.</p></div>
+        <details>
+          <summary>For developers: run the bot yourself</summary>
+          <div className="stack">
+            <p className="quiet">Anyone can run it. You need Python 3, gnokey and a little GNOT for gas.</p>
+            <pre>{command}</pre>
+            <div className="row"><CopyButton text={command}>Copy command</CopyButton><a className="btn ghost" href="#/how/checks">What it checks</a></div>
+          </div>
+        </details>
+      </div>
     </aside>
   )
 }
