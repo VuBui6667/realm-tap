@@ -11,6 +11,18 @@ oracle or custodian. **Live today on Gno.land mainnet and the Onyx testnet with 
 (testnet4, free and without value). **On Gno.land mainnet the GNOT market, the Sats Gnomes and the
 wall also take bitcoin (BTC)**, up to 10,000 sats at a time while the code is unaudited.
 
+<p align="center">
+  <a href="https://realm-tap.pages.dev/"><img src="docs/img/landing.jpg" alt="The Realm Tap front page: &quot;Open the tap. Let bitcoin in.&quot; Bitcoin pours from a golden tap into a barrel while four gnomes watch" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://realm-tap.pages.dev/"><b>realm-tap.pages.dev</b></a> ·
+  <a href="https://realm-tap.pages.dev/#/bitcoin/">Buy GNOT with BTC</a> ·
+  <a href="https://realm-tap.pages.dev/#/try">Watch a payment, no wallet</a> ·
+  <a href="https://vubui6667.github.io/realm-tap/demo.mp4">Demo video (2:19)</a> ·
+  <a href="https://realm-tap.pages.dev/#/build">Build with it</a>
+</p>
+
 **Bitcoin is the first chain, not the only one.** The same idea, a realm that checks the other chain
 itself, is meant for more:
 
@@ -22,21 +34,17 @@ itself, is meant for more:
 | Ethereum, with USDC and USDT | Planned | BLS12-381 signatures in Gno |
 | Solana, BNB Chain | Exploring | An affordable way to check validator votes |
 
-<p align="center">
-  <a href="https://realm-tap.pages.dev/#/gnomes"><img src="docs/img/gnomes.png" alt="The Sats Gnomes page of the Realm Tap web app: gnome 6 in 3D, its look drawn from the Bitcoin transaction that paid for it, next to the six minted so far" width="100%"></a>
-</p>
-
 ## Try it in 3 minutes
 
 No wallet needed for the first four.
 
-1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/replay)** (one minute). It replays a testnet bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
-2. **[The front page on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts.
-3. **[The app](https://realm-tap.pages.dev/#/gnomes)**: drag the 3D gnome, then open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
-4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/#/gnomes)**: press **Start and watch** under "Let us pay for one". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day. It needs one confirmation, and testnet4's easy blocks hardly count, so it can take from minutes to a few hours; the replay in step 1 shows the same thing at once.
-5. **Pay yourself.** Connect [Adena](https://adena.app) on Onyx, press **Mint a gnome** (3,000 sats), and pay from any testnet4 wallet (fee at least 1 sat/vB; free coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). The gnome is minted a few minutes after the payment's block.
-
-**Demo video:** [2:19, the whole flow](https://vubui6667.github.io/realm-tap/demo.mp4).
+1. **[Watch a payment get proven](https://realm-tap.pages.dev/#/try)** (one minute). It replays a testnet bitcoin payment with every check redone in your browser, then lets you ask the relay realm about any recent Bitcoin transaction, live.
+2. **[The front page on gnoweb](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**, on Gno.land mainnet: the relays' tips, btcpay, the Sats Gnomes, the swap and the wall, with live counts ([the same page on Onyx](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)).
+3. **[The web app](https://realm-tap.pages.dev/)**: the front page explains it in pictures, and **Open the app** leads to the market. [Try to break the agent desk](https://realm-tap.pages.dev/#/desk), or open [Build](https://realm-tap.pages.dev/#/build): a realm takes bitcoin in about three calls, with a prompt you can paste into an AI assistant to do the integration for you.
+4. **[Watch a real gnome get minted, no wallet](https://realm-tap.pages.dev/?network=onyx#/gnomes)**, on Onyx: press **Start and watch** under "Let us pay for one". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. The link can be shared and opened again later. With [Adena](https://adena.app) connected, the gnome is then sent to your address. One per visitor a day. It needs one confirmation, and testnet4's easy blocks hardly count, so it can take from minutes to a few hours; the replay in step 1 shows the same thing at once.
+5. **Pay yourself.** Connect [Adena](https://adena.app).
+   - With testnet bitcoin, which is free: on [Onyx](https://realm-tap.pages.dev/?network=onyx#/gnomes), mint a gnome for 3,000 sats from any testnet4 wallet (fee at least 1 sat/vB; free coins from a [testnet4 faucet](https://mempool.space/testnet4/faucet)). It is minted once the payment has a confirmation.
+   - With BTC: [buy GNOT](https://realm-tap.pages.dev/#/bitcoin/), [mint a gnome](https://realm-tap.pages.dev/#/bitcoin/gnomes) or [post on the wall](https://realm-tap.pages.dev/#/bitcoin/wall), on Gno.land mainnet. It is real money and the code is unaudited, so read what the page says before you pay.
 
 ## Is it real?
 
@@ -45,11 +53,11 @@ No wallet needed for the first four.
 | Gno checks Bitcoin itself | The [testnet4 relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) and the [mainnet relay](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) show the tip header they verified (proof-of-work, difficulty rules, chain work). Compare with [mempool.space](https://mempool.space/testnet4), or read the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/). |
 | BTC, taken by a realm | [Sats Gnome #1 for BTC](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes:1) was minted on Gno.land mainnet on 2026-12-16 because Bitcoin transaction [`489518…594c61`](https://mempool.space/tx/489518dff806a84fae9fc4b7875343b2d616f92bcf9120597998f279b5594c61) paid its invoice's exact 3,000 sats in block 980,420. We bought it ourselves, as the first test with real money. |
 | A testnet4 payment, proven on chain | [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) was minted because testnet4 transaction [`4f72bf…eac65c`](https://mempool.space/testnet4/tx/4f72bfaa8ea249518a951c280cbc22dd06dfb04592cb5107c9bd81c90eeac65c) paid the invoice's exact 3,001 sats, and only after the relay verified its Merkle proof against a header it had checked. Its art is drawn from that transaction's hash. |
-| Tested on real Bitcoin data | 87 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
+| Tested on real Bitcoin data | 93 Gno tests on real headers and transactions: **every difficulty retarget since genesis** recomputed exactly (485 mainnet, 82 testnet4), 2,117 consecutive testnet4 blocks, **312 real transactions from 2009 to 2026 parsed exactly as Esplora parses them**, Merkle proofs of legacy, segwit and Taproot transactions, and **98 of 98 mutants killed** by [mutation testing](scripts/mutants.sh) ([details](#verified-against-real-bitcoin-data)). CI runs all of it on every push. |
 | Threat model and review | [SECURITY.md](SECURITY.md): what is trusted, the SPV limits, and the review findings fixed in the current versions. |
-| Kept alive | A relay bot submits headers every 2 minutes from GitHub Actions. A watchdog on Cloudflare (`watchdog/`) restarts it and opens an issue if any relay falls behind, on mainnet and on Onyx. On Onyx two more bots submit headers themselves when Actions stalls: one on Cloudflare (`sponsor/`, testnet4) for a block that waits 25 minutes, and a standby bot with its own key, on our own machine while it is awake, for one that waits 30. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
-| Activity so far | Honest note: the invoices, gnomes, swaps and wall posts so far were made by us while testing. Try one yourself above. |
-
+| Kept alive | A relay bot submits headers from GitHub Actions: every 2 minutes on Onyx, less often on mainnet, where each block costs GNOT. A watchdog on Cloudflare (`watchdog/`) restarts it and opens an issue if any relay falls behind, on mainnet and on Onyx. On Onyx two more bots submit headers themselves when Actions stalls: one on Cloudflare (`sponsor/`, testnet4) for a block that waits 25 minutes, and a standby bot with its own key, on our own machine while it is awake, for one that waits 30. [Live status](https://realm-tap-watchdog.vubui6667.workers.dev/). A bot can be slow but cannot lie: the realm checks everything it sends. |
+| Bought by someone else | The first two buyers who aren't us came on 2026-12-16 and 17, on Gno.land mainnet, in testnet bitcoin: 11 GNOT for 1,110 sats (order 4, [`0dc98d…1d8546`](https://mempool.space/testnet4/tx/0dc98d10f538e8cca946fc8c16cfd815572b534ee587117bf9bf446a7d1d8546)), released about five and a half hours after the payment, and 11 GNOT for 1,101 sats (order 7, [`85c2ea…3b98af`](https://mempool.space/testnet4/tx/85c2ea6c60a901c8d405417d406ef16578a01ce08b4be0796f9da21bed3b98af)), after about an hour and 40 minutes. |
+| Activity so far | Honest note: almost everything else, invoices, gnomes, swaps and wall posts, was made by us while testing. The market for BTC opened on 2026-12-16 and nobody had traded on it as of 2026-12-17. |
 
 Where the code is: [`gno/p/btcspv`](gno/p/btcspv) (Bitcoin in Gno) ·
 [`gno/r/btcrelay`](gno/r/btcrelay) (the light client) · [`gno/r/btcpay`](gno/r/btcpay) (invoices
@@ -65,36 +73,60 @@ for any realm) · [`gno/r/btcgnomes`](gno/r/btcgnomes) (a 3,000-sat NFT built on
 The relay bot only carries data. Every header and every payment proof is checked by Gno code on
 chain, so a bot can be slow but cannot lie; anyone can run another one.
 
-## Live on Gno.land Onyx (testnet)
+## Live on Gno.land
 
-Start here: **[Realm Tap on gnoweb](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**, a front page with live numbers from every realm below.
+Start with the front page on gnoweb, which shows live numbers from the realms paid in testnet bitcoin:
+**[Gno.land mainnet](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)** (`gnoland-1`) or **[Onyx](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)**, the testnet.
 
-| What | Link |
-|---|---|
-| Front page | [`realmtap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) |
-| Swap, Bitcoin **testnet4** | [`testnet4/btcswap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) |
-| Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
-| Relay, Bitcoin **mainnet** (real Bitcoin, verified on Gno) | [`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2) |
-| Relay, **Bitcoin Cash** (the real chain; nothing is paid with it yet) | [`bchrelay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay) |
-| Bitcoin wall, **testnet4** (pay sats, post a message; posts from gnoweb too) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
-| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
-| Example integration: **Sats Gnomes**, GRC-721 collectibles paid in bitcoin ([gallery](https://realm-tap.pages.dev/#/gnomes)) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
-| Example integration: names paid in bitcoin | [`testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
-| Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| Web app | **https://realm-tap.pages.dev/** (source `web/`; see [Run the web app](#run-the-web-app)) |
-| For developers | [`#/build`](https://realm-tap.pages.dev/#/build) guide with a prompt for AI assistants · [TypeScript SDK](sdk/) · [MCP server](mcp/) |
+| What | BTC, on Gno.land mainnet | Testnet bitcoin, on Gno.land mainnet | Testnet bitcoin, on Onyx |
+|---|---|---|---|
+| Front page on gnoweb | | [`realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) | [`realmtap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) |
+| **Market**: GNOT for bitcoin | [`bitcoin/btcswap`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap) | [`testnet4/btcswap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) (a trial run) | [`testnet4/btcswap/v6`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) |
+| **Sats Gnomes**: GRC-721 collectibles, an example built on btcpay | [`bitcoin/btcgnomes`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes) | [`testnet4/btcgnomes/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) | [`testnet4/btcgnomes/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) |
+| **Wall**: pay sats, post a message | [`bitcoin/btcwall`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcwall) | [`testnet4/btcwall/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) | [`testnet4/btcwall/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) |
+| **btcpay**: take bitcoin in any realm ([how to integrate](docs/INTEGRATING.md)) | [`bitcoin/btcpay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcpay) | [`testnet4/btcpay/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) | [`testnet4/btcpay/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
+| Names, an example built on btcpay | | [`testnet4/btcnames/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) | [`testnet4/btcnames/v4`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
+| **Relay**, the light client | [`bitcoin/btcrelay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) | [`testnet4/btcrelay/v2`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) | [`testnet4/btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
+
+Onyx also has a relay that follows Bitcoin **mainnet** ([`btcrelay/v2`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcrelay/v2)) and one that follows
+**Bitcoin Cash** ([`bchrelay`](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bchrelay), the real chain; nothing is paid with it yet). The light-client package is
+`gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` on both networks.
+
+Off chain: the **[web app](https://realm-tap.pages.dev/)** (source [`web/`](web); see [Run the web app](#run-the-web-app)),
+the [`#/build`](https://realm-tap.pages.dev/#/build) guide with a prompt for AI assistants, the [TypeScript SDK](sdk/)
+and the [MCP server](mcp/).
 
 These are the **current paths**. Realms on Gno.land are immutable, so each fix ships as a new `vN`
 path and the older ones stay on chain: unversioned `testnet4/btcrelay` and `testnet4/btcswap`
 predate the security-review fixes and must not be used, and every other older `vN` is superseded
 by the path in this table.
 
-The Bitcoin relays are kept at the tip by `scripts/relay_bot.py`, which runs every 2 minutes on
+### What is different on Gno.land mainnet
+
+- **`bitcoin/btcswap`, which takes BTC, is the official market.** Testnet bitcoin has no value, so
+  `testnet4/btcswap/v6` there is a trial run: never sell GNOT on it for more than a test.
+- **A paid reservation can end early on the testnet bitcoin market.** Its relay starts at testnet4 block
+  165,312 and keeps only 24 blocks (`networks/testnet4-gnoland.gno.txt`), because each stored header
+  locks about 0.3 GNOT of storage deposit. So a reservation there can end after 4 to 6 hours, sometimes
+  sooner, even if it was paid, when the confirmations are slow ([details](SECURITY.md#known-limits)). The
+  relay for BTC keeps 72 blocks, longer than a reservation lasts.
+- **New versions wait for approval.** Mainnet uses the "inert" code policy: Gno.land's package approvers
+  (GPAS) enable each package, as they did for all of these by 2026-12-16.
+  `gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443` shows the status.
+
+The web app reads mainnet by default; the switch in its header (or `?network=onyx`) moves it to
+Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
+blocks, or while the realms wait for approval.
+
+### Kept at the tip
+
+The Bitcoin relays are kept at the tip by `scripts/relay_bot.py`, which makes a round every 2 minutes or so on
 GitHub Actions (`.github/workflows/relay.yml`: each run loops for ~6 hours, then starts the next);
 the testnet4 run also settles paid swaps, publishes paid wall posts and settles btcpay invoices.
-The Bitcoin Cash relay gets a pass every fifth round, with headers from public Electrum servers.
-The relay for BTC on Gno.land mainnet gets one every tenth, about every half hour, and pauses
-when the key has less than 6 GNOT left (`--reserve`), so the testnet4 relay there keeps going.
+Every fifth round also serves the testnet4 realms on Gno.land mainnet, in batches, and the Bitcoin Cash
+relay, with headers from public Electrum servers. Every tenth, about every 22 minutes, serves the realms
+for BTC on Gno.land mainnet; it pauses when the key has less than 6 GNOT left (`--reserve`), so the
+testnet4 relay there keeps going.
 Two more layers keep the Bitcoin relays alive through an outage:
 
 - **Standby relay** (`scripts/relay_standby.sh`), on Onyx only: a second bot with its own key that
@@ -105,34 +137,6 @@ Two more layers keep the Bitcoin relays alive through an outage:
   the chain's (the Bitcoin Cash one too) every 10 minutes. If a block has waited 45 minutes (2 hours for the BTC one on mainnet), or the relay key is low on
   GNOT, it dispatches the relay workflow and opens a GitHub issue, which it closes once the relay
   catches up. It serves the [live status](https://realm-tap-watchdog.vubui6667.workers.dev/) and the badge at the top of this page.
-
-## Also on Gno.land mainnet (gnoland-1)
-
-The same realms are deployed on Gno.land mainnet, under the same paths:
-**[`gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6)** is the front page.
-All eight packages are live there: Gno.land's package approvers (GPAS) enabled the last of them on
-2026-12-15. Mainnet uses the "inert" code policy, so any new version waits for approval again
-(`gnokey query vm/qpkgmeta_json -data <path> -remote https://rpc.gno.land:443` shows the status).
-
-| What | Path on gnoland-1 |
-|---|---|
-| Front page | [`realmtap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) |
-| Relay, Bitcoin **testnet4** | [`testnet4/btcrelay/v2`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcrelay/v2) |
-| Swap · wall · btcpay | [`testnet4/btcswap/v6`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcswap/v6) · [`testnet4/btcwall/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4) · [`testnet4/btcpay/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4) |
-| Sats Gnomes · names | [`testnet4/btcgnomes/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4) · [`testnet4/btcnames/v4`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcnames/v4) |
-| Light-client package | `gno.land/p/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/btcspv/v2` |
-| **BTC** (live since 2026-12-16): relay · market · btcpay · wall · Sats Gnomes | [`bitcoin/btcrelay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcrelay) · [`bitcoin/btcswap`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcswap) · [`bitcoin/btcpay`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcpay) · [`bitcoin/btcwall`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcwall) · [`bitcoin/btcgnomes`](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/bitcoin/btcgnomes) |
-
-Differences from Onyx: the relay follows Bitcoin testnet4 from checkpoint 165,312 and keeps a
-24-block window (`networks/testnet4-gnoland.gno.txt`), because each stored header locks about
-0.3 GNOT of storage deposit; the relay workflow feeds it in batches every fifth round. With so short
-a window, **a reservation there can end after 4 to 6 hours, sometimes sooner, even if it was paid**,
-when the confirmations are slow ([details](SECURITY.md#known-limits)). Testnet
-bitcoin has no value, so never sell mainnet GNOT on `testnet4/btcswap/v6` for more than a test: that
-market is a trial run, and `bitcoin/btcswap`, which takes BTC, is the official one. The
-web app reads mainnet by default; the network switch in its header (or `?network=onyx`) moves it to
-Onyx. A banner says when the chosen network's RPC stops answering, when the chain stops making
-blocks, or while the realms wait for GPAS approval.
 
 ## An agent that sells, on a leash the chain holds
 
@@ -152,14 +156,27 @@ or a payout address, so those two rules are the desk's own, and the limit is the
 
 <table>
   <tr>
-    <td width="50%"><a href="https://realm-tap.pages.dev/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: 2,000 sats for a name, with a QR code, the exact amount, the testnet4 address and the time left to pay"></a></td>
-    <td width="50%"><a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 on gnoweb: its 3D render, owner, the 3,001-sat Bitcoin transaction that paid for it, invoice and token id"></a></td>
+    <td width="50%"><a href="https://realm-tap.pages.dev/#/bitcoin/"><img src="docs/img/market.png" alt="The market for BTC: two orders for sale, 12 GNOT for 1,090 sats and 11 GNOT for 1,038 sats, and what a buyer needs before reserving one"></a></td>
+    <td width="50%"><a href="https://realm-tap.pages.dev/?network=onyx#/gnomes"><img src="docs/img/gnomes.png" alt="The Sats Gnomes page: gnome 11 in 3D next to the latest of the 11 minted so far on Onyx"></a></td>
   </tr>
   <tr>
+    <td><b>Market.</b> GNOT for BTC, straight from the seller, with what you need and what can go wrong said before you reserve.</td>
+    <td><b>Sats Gnomes.</b> Hat, coat, what it holds and the sky all come from the Bitcoin transaction that paid for it.</td>
+  </tr>
+  <tr>
+    <td><a href="https://realm-tap.pages.dev/#/desk"><img src="docs/img/desk.png" alt="The Agent desk page: 38.41 of 50 GNOT left to sell, its two orders, and a table of what Gno.land lets its key do and refuses"></a></td>
+    <td><a href="https://realm-tap.pages.dev/#/build/live"><img src="docs/img/checkout.png" alt="btcpay checkout page: 2,000 sats for a name, with a QR code, the exact amount, the testnet4 address and the time left to pay"></a></td>
+  </tr>
+  <tr>
+    <td><b>Agent desk.</b> What its key may do, read from the chain, with a button to try breaking it.</td>
     <td><b>Checkout.</b> One page for every realm that uses btcpay: exact amount, QR code, a payment window counted in blocks of work, and a fee hint.</td>
-    <td><b>On gnoweb.</b> The realm's own page shows the same 3D gnome as the app, the Bitcoin transaction that paid for it, and the SVG it computes on chain from the same traits.</td>
   </tr>
 </table>
+
+<p align="center">
+  <a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1"><img src="docs/img/gnoweb-gnome.png" alt="Sats Gnome #1 on gnoweb: its 3D render, owner, the 3,001-sat Bitcoin transaction that paid for it, invoice and token id" width="70%"></a><br>
+  <sub>On gnoweb, the realm's own page shows the same 3D gnome as the app, the Bitcoin transaction that paid for it, and the SVG it computes on chain from the same traits.</sub>
+</p>
 
 <p align="center">
   <a href="https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcwall/v4"><img src="docs/img/gnoweb-wall.png" alt="The Bitcoin wall on gnoweb: post #1, gm from Bitcoin testnet4, paid with 1,282 sats in block 164,377" width="70%"></a><br>
@@ -178,7 +195,7 @@ sequenceDiagram
     participant Bot as Relay bot
     S->>W: CreateOrder(price in sats, fresh tb1/bc1 address) + lock GNOT
     B->>W: Reserve(order) + 1% deposit
-    W-->>B: pay exactly N sats, in blocks (tip, tip+12]
+    W-->>B: pay exactly N sats within 12 blocks (24 for BTC)
     B->>BTC: pay N sats to the seller's address (any wallet)
     loop every Bitcoin block
         Bot->>R: SubmitHeaders (realm checks PoW, difficulty, timestamps, chain work)
@@ -238,7 +255,7 @@ lesser ones, all fixed; see the end of [docs/ENGINEERING_LOG.md](docs/ENGINEERIN
 `scripts/mutants.sh` — 98 mutants, 98 killed (about 2 min with 4 jobs);
 `scripts/test_testnet4.sh` — the relay with the testnet4 config (work-based confirmations on real
 testnet4 headers); `scripts/test_real_bitcoin.sh` — the deployment for BTC: a real
-3,000-sat payment through relay, btcpay and Sats Gnomes, and windows that outlive pruning; `python3 -m unittest scripts/test_relay_bot.py` — 17 tests for the bot.
+3,000-sat payment through relay, btcpay and Sats Gnomes, and windows that outlive pruning; `python3 -m unittest scripts/test_relay_bot.py` — 29 tests for the bot.
 
 ## Cost on Onyx
 
@@ -267,16 +284,18 @@ gno/r/realmtap/          front page on gnoweb (reads the other realms)
 gno/r/btcpay/            invoices any realm can open: the integration layer
 gno/r/btcnames/          example btcpay integration: names paid in bitcoin
 gno/r/btcgnomes/         example btcpay integration: Sats Gnomes, GRC-721 NFTs paid in bitcoin
-web/                     web app: React + shadcn/ui (Onyx RPC + mempool.space + Adena)
+web/                     web app: React + shadcn/ui (Gno.land RPC + mempool.space + Adena); src/landing/ is its front page
 sdk/                     @realmtap/btcpay: zero-dependency TypeScript client for btcpay
 mcp/                     MCP server on the SDK, for AI agents (claude mcp add btcpay -- node mcp/server.ts)
 desk/                    agent desk: sells GNOT on the swap with a limited session key
+sponsor/                 Cloudflare Worker: pays the test sats for no-wallet mints, backs up the testnet4 relay
+watchdog/                Cloudflare Worker: relay status page, restarts the relay bot when it falls behind
 scripts/relay_bot.py     keeps a relay at the tip; --swap also settles reservations
 scripts/deploy_onyx.sh   deploys under your address namespace (NETWORK, SPV, REALM, SWAP)
 scripts/mutants.sh       mutation testing of btcspv and the relay
 scripts/rehearse_real_bitcoin.py   deploys the BTC realms on a local chain and settles live payments
 scripts/*                fixture generators, batch relayer, local end-to-end run
-docs/                    engineering log, demo script
+docs/                    integration guide, engineering log, demo script, submission text
 ```
 
 ## Run the tests
@@ -365,10 +384,11 @@ npm run build          # static site in web/dist (relative paths: any static hos
 The bare address opens the landing page (`web/src/landing/`), which loads none of the app; `#/` is the
 market, and a link with `?network=` opens the app too.
 
-Screens: Market (orders for sale and sold), Sell, an order's reserve / pay / confirm / released pages,
+Screens: Market (orders for sale, in progress and sold), Sell, an order's reserve / pay / confirm / released pages,
 My orders (everything the connected account is buying, selling or minting), Agent desk, Gnomes, Wall,
-Relay (Bitcoin mainnet and testnet4), Learn, Build and Try it (replay a payment, or check any one). It
-reads the realms straight from the chain's RPC and watches payments on mempool.space, both from the
+Relay (Bitcoin mainnet and testnet4), Chains (what comes after Bitcoin), Learn, Build and Try it (replay
+a payment, or check any one). The market, gnomes, the wall and their payment pages have a twin for BTC under
+`#/bitcoin/`. It reads the realms straight from the chain's RPC and watches payments on mempool.space, both from the
 browser (no backend). It follows the system's light or dark theme, on the palette in
 `web/src/theme.css`; the layout is in `web/src/app.css`. `npm run build:canvas` bundles the shadcn/ui
 components on the same palette for the design canvas.
