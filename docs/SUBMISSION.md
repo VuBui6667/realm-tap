@@ -19,9 +19,9 @@ proof-of-work itself. Next: Bitcoin Cash (relay live on Onyx), then Cosmos chain
 - Try it with no wallet (one minute): https://realm-tap.pages.dev/#/try, a real payment replayed
   with every check redone in the browser, then a live read-only query to the relay realm
 - 41-second clip of that page: https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-03/realm-tap-replay-1080p.mp4
-- Demo video (2:28): https://vubui6667.github.io/realm-tap/demo.mp4 (DoraHacks counts a video
+- Demo video (2:19): https://vubui6667.github.io/realm-tap/demo.mp4 (DoraHacks counts a video
   only from YouTube, Vimeo, Loom or a direct file off github.com, so the deploy-web workflow
-  copies the 1080p release asset to Pages; 4K: https://github.com/VuBui6667/realm-tap/releases/tag/demo-video-2026-12-03)
+  copies the 1080p release asset to Pages; the first video: https://github.com/VuBui6667/realm-tap/releases/tag/demo-video-2026-12-03)
 - For builders (guide, AI prompt, SDK, MCP): https://realm-tap.pages.dev/#/build
 - btcpay, take bitcoin in any realm: https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcpay/v4 (guide: https://github.com/VuBui6667/realm-tap/blob/main/docs/INTEGRATING.md)
 - Sats Gnomes, GRC-721 NFTs paid in bitcoin (example integration): https://realm-tap.pages.dev/#/gnomes · https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4
@@ -46,7 +46,7 @@ Gno.land had no trustless way to touch Bitcoin. **Realm Tap** adds one, written 
 
 **No wallet, a real gnome:** on [https://realm-tap.pages.dev/#/gnomes](https://realm-tap.pages.dev/#/gnomes) press "Get one on the testnet", then "Start and watch". A sponsor account orders a gnome on Gno.land and pays the exact sats on testnet4, then a shareable page follows it live: the block, the relay checking its header, btcpay proving the payment, and the gnome appearing in 3D. It needs one confirmation of real work on testnet4, which can take from minutes to a few hours; one per visitor a day. Connect Adena first and the gnome is then sent to your own wallet with the realm's TransferFrom: Sats Gnome #6 went that way to g1wfpq…clma.
 
-**Try it in 3 minutes:** [front page on gnoweb](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) · [web app](https://realm-tap.pages.dev/) · [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) · [demo video](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-03/realm-tap-demo-1080p.mp4)
+**Try it in 3 minutes:** [front page on gnoweb](https://gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/realmtap/v6) · [web app](https://realm-tap.pages.dev/) · [Sats Gnome #1](https://onyx.testnets.gno.land/r/g1wfpq2adp2wyrylesqrqyxjnav5jjzcphf9clma/testnet4/btcgnomes/v4:1) · [demo video](https://github.com/VuBui6667/realm-tap/releases/download/demo-video-2026-12-17/realm-tap-demo-1080p.mp4)
 
 Live relay status: [https://realm-tap-watchdog.vubui6667.workers.dev](https://realm-tap-watchdog.vubui6667.workers.dev) (each relay's tip against its chain's). Four layers keep the relays at the tip through judging: the primary bot on GitHub Actions every 2 minutes, a Cloudflare Worker that submits the testnet4 headers itself once a block has waited 25 minutes, a standby bot with its own key that relays any block left waiting 30 minutes, and a watchdog on Cloudflare that restarts the bots and opens a GitHub issue if a relay falls behind or its key runs low.
 
